@@ -293,9 +293,8 @@ class Oda {
         metin = hata || M.baglaniyor;
       }
       this.lobi && this.lobi.arkadas(arkadas);
-      const vardi = this.arkadasVardi;
-      this.arkadasVardi = arkadas;
-      $('uyari').hidden = arkadas || !vardi || !this.oda.durum.yapboz;
+      if (arkadas) this.arkadasGeldi = true;
+      $('uyari').hidden = arkadas || !this.arkadasGeldi || !this.oda.durum.yapboz;
       $('uyari').textContent = M.arkadasKoptu;
     }
     durumYaz($('oyun-durum'), sinif, metin);

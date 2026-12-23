@@ -107,6 +107,23 @@ win.RTCPeerConnection = RTCPeerConnection;
 win.matchMedia = () => ({ matches: false, addEventListener() {} });
 g.matchMedia = win.matchMedia;
 
+// sekme deposu (sessionStorage): "sayfa yenileme" testi için dosyada saklanır
+const DEPO = process.env.DEPO_DOSYA;
+if (DEPO && fs.existsSync(DEPO)) {
+  const o = JSON.parse(fs.readFileSync(DEPO, 'utf8'));
+  for (const [k, v] of Object.entries(o)) win.sessionStorage.setItem(k, v);
+}
+if (DEPO) {
+  setInterval(() => {
+    const o = {};
+    for (let i = 0; i < win.sessionStorage.length; i++) {
+      const k = win.sessionStorage.key(i);
+      o[k] = win.sessionStorage.getItem(k);
+    }
+    fs.writeFileSync(DEPO, JSON.stringify(o));
+  }, 200);
+}
+
 // --- sayfa ---
 const html = fs.readFileSync(path.join(kok, 'index.html'), 'utf8');
 const govde = html.slice(html.indexOf('<body>') + 6, html.indexOf('</body>')).replace(/<script[\s\S]*?<\/script>/g, '');
@@ -122,6 +139,13 @@ const { testGorseli } = await import('./test-gorseli.mjs');
 const { durumOzeti } = await import(path.join(kok, 'js/cekirdek/durum.js'));
 const { ekrana } = await import(path.join(kok, 'js/cizim/sahne.js'));
 uygulamaBaslat({ Peer: peerjs.Peer });
+const olaylar = [];
+const dinleBekle = setInterval(() => {
+  if (win.__yapboz) {
+    clearInterval(dinleBekle);
+    win.__yapboz.oda.dinle((o) => olaylar.push(o.tip === 'ozel' ? `ozel:${o.mesaj && o.mesaj.t}` : o.tip));
+  }
+}, 20);
 
 const $ = (id) => win.document.getElementById(id);
 const gorunen = () => [...win.document.querySelectorAll('.ekran')].filter((e) => !e.hidden).map((e) => e.id);
@@ -155,6 +179,12 @@ process.on('message', async (m) => {
           tutma: app ? app.oda.oturum.tutma : null,
           hatalar: hatalar.slice(-5),
           gorselHazir: app ? app.oyun.gorselHazirMi() : false,
+          olaylar: olaylar.slice(-40),
+          yapbozNo: d ? d.yapbozNo : null,
+          oyuncuSayisi: d ? Object.keys(d.oyuncular).length : 0,
+          uyari: $('uyari').hidden ? null : $('uyari').textContent,
+          gorunenEkran: gorunen()[0],
+          oturan: d && d.yapboz ? Object.values(d.gruplar).filter((g) => g.o).reduce((t, g) => t + g.p.length, 0) : 0,
         };
         break;
       }
@@ -195,6 +225,42 @@ process.on('message', async (m) => {
         c = { gid, tutuyor };
         break;
       }
+      case 'hepsiniYerlestir': {
+        // test kısayolu: host bütün parçaları kendi eliyle yerine koyar (toplama penceresi beklenmeden)
+        const h = app.oda.host;
+        const ot = app.oda.oturum;
+        const pen = h.pencere;
+        h.pencere = () => 0;
+        for (const k of Object.keys(h.durum.gruplar).map(Number)) {
+          const gr = ot.durum.gruplar[k];
+          if (!gr || gr.o || gr.t !== null) continue;
+          ot.elHareket(gr.x, gr.y);
+          ot.tut(k, gr.x, gr.y);
+          ot.elHareket(0, 0);
+          ot.birak();
+        }
+        h.pencere = pen;
+        break;
+      }
+      case 'eliKarsiyaGotur': {
+        // kendi elimi karşı elin üstüne getir (ekranda)
+        const o = app.oyun;
+        const diger = (o.sonEller || []).find((e) => !e.ben);
+        if (diger) olay($('tuval'), 'pointermove', { clientX: diger.x + 5, clientY: diger.y });
+        c = { bulundu: !!diger };
+        break;
+      }
+      case 'panel': {
+        $('d-baglanti').click();
+        await new Promise((r) => setTimeout(r, 300));
+        await app.panelGuncelle();
+        c = { acik: $('baglanti-paneli').open, sunucu: $('bp-sunucu').textContent, arkadas: $('bp-arkadas').textContent, gecikme: $('bp-gecikme').textContent, tur: $('bp-tur').textContent };
+        $('baglanti-paneli').close();
+        break;
+      }
+      case 'birak':
+        olay($('tuval'), 'pointerup', { clientX: 10, clientY: 10 });
+        break;
       case 'tus':
         win.dispatchEvent(new win.KeyboardEvent('keydown', { key: m.tus, bubbles: true }));
         break;

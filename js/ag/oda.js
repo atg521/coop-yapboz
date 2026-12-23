@@ -114,7 +114,8 @@ export class HostOda extends OdaTemel {
       }
       kanal.oid = m.o;
       this.kanallar.set(m.o, kanal);
-      if (typeof m.gorselHash === 'string') this.host.gorselHazir[m.o] = m.gorselHash;
+      // misafirin elindeki görsel (yenilemeden sonra yoksa null: host tekrar yollar)
+      this.host.gorselHazir[m.o] = typeof m.gorselHash === 'string' ? m.gorselHash : null;
       this.host.oyuncuGeldi(m.o);
       kanal.gonder({ t: 'durum', durum: this.host.anlikDurum() });
       kanal.hazir = true;

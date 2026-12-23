@@ -10,7 +10,7 @@ export function peerSecenekleri() {
 }
 
 // PeerJS DataConnection -> kanal { gonder, kapat, onMesaj, onKapan }
-export function kanalSar(conn, { zamanAsimi = 15000 } = {}) {
+export function kanalSar(conn, { zamanAsimi = 8000 } = {}) {
   const k = {
     conn,
     acik: true,

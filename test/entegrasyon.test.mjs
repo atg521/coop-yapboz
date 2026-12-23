@@ -112,7 +112,15 @@ test('gerçek WebRTC: bağlantı, eşzamanlı tutma, 500 hamle, kopma, yenileme'
     const hb0 = await host.komut('bilgi');
     assert.equal(hb0.asama, 'aktarim', 'misafir hazır olmadan oyun başlamamalı');
     const { h, m } = await ozetlerEsit(host, misafir, 'görsel sonrası');
-    await kosulBekle(async () => ({ tamam: (await host.komut('bilgi')).asama === 'oyun' }), 30000, 'oyun başlamadı');
+    await kosulBekle(
+      async () => {
+        const hb = await host.komut('bilgi');
+        const mb = await misafir.komut('bilgi');
+        return { tamam: hb.asama === 'oyun', h: [hb.asama, hb.gorselHazir, hb.oranlar.slice(-3)], m: [mb.asama, mb.oranlar.slice(-3), mb.alinanBoyut, mb.bagli] };
+      },
+      30000,
+      'oyun başlamadı',
+    );
     const mb = await misafir.komut('bilgi');
     console.log(`  ${g.bayt} bayt, ${g.boyut.join('x')}, misafirde yüzde adımları: ${mb.oranlar.length}, son ${mb.oranlar[mb.oranlar.length - 1]}`);
     assert.deepEqual(mb.alinanBoyut, g.boyut);
@@ -168,6 +176,7 @@ test('gerçek WebRTC: bağlantı, eşzamanlı tutma, 500 hamle, kopma, yenileme'
   await t.test('kopma: tutulan parça serbest kalır, kendiliğinden yeniden bağlanır, tam eşitleme', async () => {
     const mb = await misafir.komut('bilgi');
     void mb;
+    await bekle(600); // önceki testin son tıklamaları karara bağlansın
     const h0 = await host.komut('bilgi');
     const bos = Object.keys(JSON.parse(JSON.stringify(h0.oyuncular))).length;
     void bos;

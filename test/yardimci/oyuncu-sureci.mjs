@@ -54,12 +54,25 @@ const rndGec = rastgeleUret(OYUNCU.charCodeAt(0) * 7 + 1);
 function gecikmeli(k) {
   if (!GECIKME) return k;
   const asil = k.gonder.bind(k);
+  // sıra kesin korunur: tek kuyruk, tek zamanlayıcı
+  const kuyruk = [];
   let son = 0;
+  let calisiyor = false;
+  const isle = () => {
+    const simdi = performance.now();
+    while (kuyruk.length && kuyruk[0].varis <= simdi) asil(kuyruk.shift().m);
+    if (kuyruk.length) setTimeout(isle, Math.max(0, kuyruk[0].varis - simdi));
+    else calisiyor = false;
+  };
   k.gonder = (m) => {
     const simdi = performance.now();
     const varis = Math.max(son, simdi + GECIKME + (rndGec() * 2 - 1) * DALGA);
     son = varis;
-    setTimeout(() => asil(m), varis - simdi);
+    kuyruk.push({ varis, m });
+    if (!calisiyor) {
+      calisiyor = true;
+      setTimeout(isle, Math.max(0, varis - simdi));
+    }
   };
   return k;
 }
@@ -131,6 +144,7 @@ function bilgi() {
     geriYuklendi: !!ag.geriYuklendi,
     izler: izler.slice(-8),
     oranlar: oranlar.slice(),
+    gorselHazir: ROL === 'host' ? oda.host.gorselHazir : null,
     alinanBoyut,
     gorselHash: d.yapboz ? d.yapboz.gorselHash : null,
     boyut: d.yapboz ? [d.yapboz.gen, d.yapboz.yuk] : null,

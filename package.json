@@ -4,7 +4,7 @@
   "type": "module",
   "description": "İki kişilik online yapboz. Oyun düz statik dosyalar; bu dosya sadece testler için.",
   "scripts": {
-    "test": "node --test test/"
+    "test": "node --test --test-concurrency=1 test/"
   },
   "devDependencies": {
     "@napi-rs/canvas": "^0.1.80",

@@ -147,8 +147,10 @@ export class HostMantik {
     }
   }
 
+  // Karara bağlanmamış ve henüz bırakılmamış tutma isteği var mı? (bırakılmış olan, karar anında
+  // tutulup hemen bırakılır; oyuncu bu arada başka parçaya tıklayabilir)
   bekleyenTalebi(oid) {
-    for (const liste of this.bekleyenTut.values()) if (liste.some((t) => t.oid === oid)) return true;
+    for (const liste of this.bekleyenTut.values()) if (liste.some((t) => t.oid === oid && !t.birak)) return true;
     return false;
   }
 

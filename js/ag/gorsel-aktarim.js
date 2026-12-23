@@ -53,11 +53,22 @@ export class GorselGonderici {
     if (!g || !yb || yb.gorselHash !== g.hash) return;
     if (this.oda.host.gorselHazir[oid] === g.hash) return;
     const toplam = Math.ceil(g.b64.length / this.parcaBoyu);
-    const d = { gonderilen: 0, onaylanan: 0, toplam };
+    const eski = this.durumlar.get(oid);
+    if (eski) clearInterval(eski.bekci);
+    const d = { gonderilen: 0, onaylanan: 0, toplam, sonIlerleme: Date.now() };
     this.durumlar.set(oid, d);
     this.oda.ozel(oid, { t: 'gorselBilgi', hash: g.hash, mime: g.mime, toplam, uzunluk: g.b64.length });
     this.pompala(oid);
     this.bildir({ oid, oran: 0 });
+    // 4 sn hiç onay gelmezse onaylanmayan yerden tekrar gönder (alıcı eldekileri saklar)
+    d.bekci = setInterval(() => {
+      if (this.durumlar.get(oid) !== d || d.onaylanan >= d.toplam) return clearInterval(d.bekci);
+      if (Date.now() - d.sonIlerleme < 4000) return;
+      d.sonIlerleme = Date.now();
+      d.gonderilen = d.onaylanan;
+      this.oda.ozel(oid, { t: 'gorselBilgi', hash: g.hash, mime: g.mime, toplam, uzunluk: g.b64.length });
+      this.pompala(oid);
+    }, 1000);
   }
 
   pompala(oid) {
@@ -74,6 +85,7 @@ export class GorselGonderici {
     if (m.t !== 'gorselOnay') return false;
     const d = this.durumlar.get(oid);
     if (!d || !this.gorsel || m.hash !== this.gorsel.hash) return true;
+    if (m.i + 1 > d.onaylanan) d.sonIlerleme = Date.now();
     d.onaylanan = Math.max(d.onaylanan, m.i + 1);
     this.pompala(oid);
     this.bildir({ oid, oran: d.onaylanan / d.toplam });
@@ -100,8 +112,11 @@ export class GorselAlici {
 
   mesaj(m) {
     if (m.t === 'gorselBilgi') {
-      this.bekleyen = { hash: m.hash, mime: m.mime, toplam: m.toplam, gelen: 0, parcalar: new Array(m.toplam) };
-      this.bildir({ oran: 0 });
+      // aynı görsel tekrar başlarsa (yeniden gönderim) eldeki parçalar korunur
+      if (!this.bekleyen || this.bekleyen.hash !== m.hash) {
+        this.bekleyen = { hash: m.hash, mime: m.mime, toplam: m.toplam, gelen: 0, parcalar: new Array(m.toplam) };
+        this.bildir({ oran: 0 });
+      }
       return true;
     }
     if (m.t === 'gorselParca') {

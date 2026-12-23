@@ -61,10 +61,10 @@ export function parcaResimleri({ kesim, gorsel, olcek, canvasOlustur, yollar }) 
     a.translate(-p.kutu.x, -p.kutu.y);
     a.save();
     a.clip(yol);
-    a.fillStyle = '#b8946a';
+    a.fillStyle = '#ddd2bd'; // gri karton: masadan ayrı görünsün
     a.fillRect(p.kutu.x, p.kutu.y, p.kutu.w, p.kutu.h);
     const rnd = rastgeleUret(p.id * 2654435761);
-    a.strokeStyle = 'rgba(90,62,36,0.18)';
+    a.strokeStyle = 'rgba(90,70,50,0.16)';
     a.lineWidth = 1.2 / k;
     for (let i = 0; i < 26; i++) {
       const y = p.kutu.y + rnd() * p.kutu.h;

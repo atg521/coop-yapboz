@@ -177,6 +177,7 @@ process.on('message', async (m) => {
           asama: d && d.asama,
           ozet: d && d.yapboz ? durumOzeti(d) : null,
           tutma: app ? app.oda.oturum.tutma : null,
+          tersSayisi: d && d.yapboz ? Object.values(d.gruplar).filter((g) => g.r).length : 0,
           hatalar: hatalar.slice(-5),
           gorselHazir: app ? app.oyun.gorselHazirMi() : false,
           olaylar: olaylar.slice(-40),
@@ -240,6 +241,38 @@ process.on('message', async (m) => {
           ot.birak();
         }
         h.pencere = pen;
+        break;
+      }
+      case 'eliParcayaGotur': {
+        // tek parçalı serbest bir grubun ortasına eli getir
+        const o = app.oyun;
+        const d = app.oda.durum;
+        const yb = d.yapboz;
+        const gid = Object.keys(d.gruplar).map(Number).find((k) => d.gruplar[k].t === null && !d.gruplar[k].o && d.gruplar[k].p.length === 1 && !d.gruplar[k].r);
+        const gr = d.gruplar[gid];
+        const pid = gr.p[0];
+        const [sx, sy] = ekrana(o.kam, (pid % yb.sutun) * yb.pw + yb.pw / 2 + gr.x, Math.floor(pid / yb.sutun) * yb.ph + yb.ph / 2 + gr.y);
+        olay($('tuval'), 'pointermove', { clientX: sx, clientY: sy });
+        c = { gid, sx, sy };
+        break;
+      }
+      case 'ciftTikla':
+        olay($('tuval'), 'pointermove', { clientX: m.sx, clientY: m.sy });
+        olay($('tuval'), 'dblclick', { clientX: m.sx, clientY: m.sy });
+        break;
+      case 'karsininParcasinaTikla': {
+        // karşının tuttuğu parçaya bas, sonra hızlı tıkla
+        const o = app.oyun;
+        const diger = (o.sonEller || []).find((e) => !e.ben);
+        const t = $('tuval');
+        olay(t, 'pointermove', { clientX: diger.x, clientY: diger.y });
+        olay(t, 'pointerdown', { clientX: diger.x, clientY: diger.y });
+        olay(t, 'pointerup', { clientX: diger.x, clientY: diger.y });
+        for (let i = 0; i < (m.tik || 0); i++) {
+          await new Promise((r) => setTimeout(r, 60));
+          olay(t, 'pointerdown', { clientX: diger.x, clientY: diger.y });
+          olay(t, 'pointerup', { clientX: diger.x, clientY: diger.y });
+        }
         break;
       }
       case 'eliKarsiyaGotur': {

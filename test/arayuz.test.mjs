@@ -104,6 +104,38 @@ test('arayüz: oda kur, link, katıl, görsel seç, başla, parça taşı', { ti
   m = await misafir.komut('bilgi');
   assert.ok(m.olaylar.includes('beslik'), `beşlik: ${m.olaylar.join(',')}`);
 
+  // ters çevirme: host F'ye basar, misafir çift tıklayıp düzeltir
+  const hedef = await host.komut('eliParcayaGotur');
+  await bekle(300);
+  await host.komut('tus', { tus: 'f' });
+  await kosulBekle(async () => ({ tamam: (await misafir.komut('bilgi')).tersSayisi === 1 }), 5000, 'parça ters dönmedi');
+  await host.komut('eliKarsiyaGotur');
+  await bekle(300);
+  await host.komut('goruntu', { dosya: path.join(cikti, 'arayuz-ters.png') });
+  console.log(`  ters çevrilen parça ekranda: ${Math.round(hedef.sx)},${Math.round(hedef.sy)}`);
+  const mHedef = await misafir.komut('eliParcayaGotur');
+  void mHedef;
+  // misafir aynı (ters) parçaya gitsin: ters olanı bulamaz, bu yüzden host'un koordinatına göre değil kendi kamerasıyla
+  await misafir.komut('ciftTikla', { sx: hedef.sx, sy: hedef.sy });
+  await kosulBekle(async () => ({ tamam: (await host.komut('bilgi')).tersSayisi === 0 }), 5000, 'çift tıkla düzelmedi');
+
+  // kapma: host bir parça tutar, misafir parçaya tıklayıp hızlı tıklar
+  await bekle(1200);
+  const tut = await host.komut('parcaSurukle', { birakma: true });
+  assert.ok(tut.tutuyor);
+  await bekle(600);
+  await misafir.komut('eliKarsiyaGotur');
+  await bekle(400);
+  await misafir.komut('karsininParcasinaTikla', { tik: 12 });
+  await bekle(2500);
+  h = await host.komut('bilgi');
+  m = await misafir.komut('bilgi');
+  assert.ok(m.olaylar.includes('cekisme') && m.olaylar.includes('cekismeSonu'), `çekişme: ${m.olaylar.join(',')}`);
+  assert.ok(m.tutma && m.tutma.g === tut.gid, 'hızlı tıklayan misafir parçayı aldı');
+  assert.ok(!h.tutma, 'host parçayı kaptırdı');
+  await misafir.komut('birak');
+  await bekle(500);
+
   // misafir sayfayı yeniler: aynı oyuncu olarak döner, görsel tekrar gelir
   misafir.kill('SIGKILL');
   await kosulBekle(async () => {

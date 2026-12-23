@@ -92,3 +92,34 @@ Sesler, bitiş sahnesi, 4 kişi, yayınlama.
 ## Riskler
 - Bu bulut ortamında tarayıcı indirilemiyor (indirme kapalı). Tarayıcıya özgü kısımlar (DOM, dosya seçme, Ctrl+V, PeerJS'in tarayıcı WebRTC'si) burada çalıştırılamaz. Çekirdek, ağ ve çizim kodu Node'da gerçek WebRTC ve gerçek Canvas 2D (napi-rs/canvas) ile test edilir. Tarayıcıda test edilemeyenler SABAH.md'de açıkça yazılır.
 - Dış PeerJS sunucusu bu ortamdan kapalı; testler yerel PeerServer ile.
+
+## Kabul şartlarının durumu (gece sonu)
+
+Kanıt: `npm install && npm test` → 39 test, hepsi geçiyor (son çalıştırma bu gece). Dosya adları `test/` altında.
+
+| Aşama | Şart | Durum | Kanıt |
+|---|---|---|---|
+| 1 | 1 iki süreç, gerçek WebRTC | geçti | `entegrasyon.test.mjs` |
+| 1 | 2 bağlantı testi: durum, gecikme, tür | geçti | `entegrasyon` (rtt ~335-350 ms, "dogrudan"), `arayuz` (panel: Bağlı / 2 ms / Doğrudan) |
+| 1 | 3 tut, taşı, bırak, birleş, otur | geçti | `cekirdek.test.mjs` |
+| 1 | 4 aynı anda tutma, tek kazanan | geçti | `senkron` 200 tekrar, `entegrasyon` 50 tekrar |
+| 1 | 5 150 ± 50 ms, 500 hamle, özet aynı | geçti | `senkron` (15 tohum), `entegrasyon` (gerçek WebRTC) |
+| 1 | 6 kopma, serbest kalma, tam eşitleme | geçti | `senkron`, `entegrasyon` |
+| 1 | 7 misafir yenileme | geçti | `senkron`, `entegrasyon`, `arayuz` |
+| 1 | 8 host yenileme | geçti (çekirdek), görselin geri gelmesi test edilemedi | `senkron`, `entegrasyon`; IndexedDB happy-dom'da yok |
+| 1 | 9 ara kare: sapma < %25, tahmin ≤ 60 ms | geçti | `aradeger.test.mjs` (en büyük hata ~1 birim, el 150) |
+| 2 | 1 dosya / sürükle / Ctrl+V | kod yazıldı, tarayıcıda denenmedi | `js/arayuz/lobi.js` |
+| 2 | 2 12/24/60/100, kareye yakın | geçti (sayı ±%10) | `gorsel.test.mjs`, `cekirdek.test.mjs` |
+| 2 | 3 yatay, dikey, kare, 12 MP, saydam | geçti | `gorsel.test.mjs` |
+| 2 | 4 kesim iki tarafta aynı | geçti | `cekirdek.test.mjs` |
+| 2 | 5 ortak kenar eşleşmesi | geçti | `cekirdek.test.mjs` |
+| 2 | 6 12 MP aktarım, yüzde, SHA-256, hazır olmadan başlamaz | geçti | `entegrasyon` (214 KB, 25 yüzde adımı) |
+| 2 | 7 aynı odada yeni görsel | geçti | `arayuz` (bitti → yeni görsel → dikey 12 parça) |
+| 2 | 8 el ve masa ekran görüntüleri | bakıldı | `test/gorsel/*.mjs`, `test/cikti/` |
+| 3 | 1-3 kapma, aynı sonuç, bekleme ve koruma | geçti | `saka.test.mjs` (200 çekişme), `arayuz` (ekrandan) |
+| 4 | 1 ele vurma, kaçma | geçti | `saka.test.mjs`, `arayuz` |
+| 4 | 2 ters çevirme, çift tıkla düzeltme | geçti | `saka.test.mjs`, `arayuz` |
+| 4 | 3 türetilen şakalar | geçti | fiske, gıdıklama, beşlik |
+| 4 | 4 oturmuş parçaya dokunulmaz | geçti | `saka.test.mjs` |
+| 4 | 5 kapalı / az / çok | geçti | `saka.test.mjs` |
+| 4 | 6 şakalarla 500 hamle | geçti | `saka.test.mjs` |

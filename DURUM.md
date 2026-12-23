@@ -1,17 +1,21 @@
 # DURUM
 
-Son güncelleme: 2026-12-23 ~23:45 (TR)
+Son güncelleme: 2026-12-24 ~01:40 (TR)
 
 ## Biten
-- Repo açıldı (özel), main'de README, gece-1 dalı.
-- Aşama 0: ARASTIRMA.md, PLAN.md, KARARLAR.md, KAYNAKLAR.md, NOTLAR.md.
-
-## Şu an
-- Aşama 1: senkron çekirdeği.
+- Aşama 0: araştırma ve plan.
+- Aşama 1: senkron (host karar verir, sıralı olaylar, iyimser tutma, adil tutma yarışı, ara kare, yeniden bağlanma, yenileme).
+- Aşama 2: görsel seçme, küçültme, kesim önizlemesi, gerçek girinti-çıkıntı, birleşen gruplar, bağlantıdan aktarım (yüzde + SHA-256), aynı odada yeni görsel, animasyonlu eller.
+- Aşama 3: parça kapma (çekişme, hızlı tıklayan alır).
+- Aşama 4: ele vurma, ters çevirme, fiske, gıdıklama, beşlik; bekleme süreleri, koruma, kapalı/az/çok.
+- 39 test geçiyor (`npm test`).
 
 ## Sıradaki
-- Çekirdek durum + host + istemci, sahte ağ testleri, gerçek WebRTC testleri.
+- Gerçek tarayıcıda iki bilgisayarla deneme (SABAH.md'deki 5 adım).
+- Repo herkese açık yapılıp GitHub Pages açılması (Emre yapacak).
 
-## Bilinen sorunlar
-- Repo özel; Pages için herkese açık yapılmalı.
-- Bu ortamda tarayıcı yok; tarayıcıya özgü kısımlar burada çalıştırılamıyor.
+## Bilinen sorunlar ve riskler
+- Gerçek tarayıcıda hiç çalıştırılmadı (bu ortamda tarayıcı yok). DOM akışı happy-dom ile, çizim napi-rs/canvas ile denendi.
+- TURN yok: bazı ağlarda (mobil veri, sıkı şirket/okul ağı) doğrudan bağlantı kurulamayabilir. Bağlantı paneli bunu söyler.
+- Host yenilemede görselin IndexedDB'den geri gelmesi denenmedi.
+- Yakınlaştırma/kaydırma yok; 100 parça küçük ekranda küçük kalır.

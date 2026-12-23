@@ -107,6 +107,25 @@ test('gerçek WebRTC: bağlantı, eşzamanlı tutma, 500 hamle, kopma, yenileme'
     assert.ok(['dogrudan', 'bilinmiyor'].includes(tur.tur));
   });
 
+  await t.test('12 MP görsel bağlantıdan gider: yüzde görünür, SHA-256 aynı, ikisi hazır olmadan başlamaz', async () => {
+    const g = await host.komut('gorselYapboz', { w: 4000, h: 3000, adet: 60 }, 60000);
+    const hb0 = await host.komut('bilgi');
+    assert.equal(hb0.asama, 'aktarim', 'misafir hazır olmadan oyun başlamamalı');
+    const { h, m } = await ozetlerEsit(host, misafir, 'görsel sonrası');
+    await kosulBekle(async () => ({ tamam: (await host.komut('bilgi')).asama === 'oyun' }), 30000, 'oyun başlamadı');
+    const mb = await misafir.komut('bilgi');
+    console.log(`  ${g.bayt} bayt, ${g.boyut.join('x')}, misafirde yüzde adımları: ${mb.oranlar.length}, son ${mb.oranlar[mb.oranlar.length - 1]}`);
+    assert.deepEqual(mb.alinanBoyut, g.boyut);
+    assert.equal(mb.gorselHash, g.hash);
+    assert.ok(mb.oranlar.length > 5, 'yüzde adım adım artmalı');
+    for (let i = 1; i < mb.oranlar.length; i++) assert.ok(mb.oranlar[i] >= mb.oranlar[i - 1]);
+    assert.equal(mb.oranlar[mb.oranlar.length - 1], 1);
+    const hb = await host.komut('bilgi');
+    assert.equal(hb.oranlar[hb.oranlar.length - 1], 1, 'host da yüzdeyi görür');
+    void h;
+    void m;
+  });
+
   await t.test('aynı parçayı aynı anda tutma (50 tekrar): tek kazanan', async () => {
     const kazanan = { H: 0, M: 0 };
     for (let i = 0; i < 50; i++) {
@@ -159,7 +178,15 @@ test('gerçek WebRTC: bağlantı, eşzamanlı tutma, 500 hamle, kopma, yenileme'
       if (r.tamam) g = i;
     }
     assert.notEqual(g, null);
-    await kosulBekle(async () => ({ tamam: (await host.komut('bilgi')).tutulan.some(([k, o]) => k === g && o === 'M') }), 10000, 'host tutmayı görmedi');
+    await kosulBekle(
+      async () => {
+        const hb = await host.komut('bilgi');
+        const mbb = await misafir.komut('bilgi');
+        return { tamam: hb.tutulan.some(([k, o]) => k === g && o === 'M'), g, htut: hb.tutulan, mtut: mbb.tutma, asama: hb.asama, masama: mbb.asama, bagli: mbb.bagli, ag: mbb.agOlaylari };
+      },
+      10000,
+      'host tutmayı görmedi',
+    );
     await misafir.komut('kopar');
     await kosulBekle(async () => ({ tamam: !(await host.komut('bilgi')).tutulan.some(([k]) => k === g) }), 25000, 'parça serbest kalmadı');
     await kosulBekle(async () => ({ tamam: (await misafir.komut('bilgi')).bagli }), 30000, 'yeniden bağlanmadı');

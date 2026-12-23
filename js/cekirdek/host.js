@@ -72,6 +72,11 @@ export class HostMantik {
   istek(oid, ist) {
     const d = this.durum;
     if (!d.oyuncular[oid] || !d.oyuncular[oid].bagli) return;
+    // eski yapboza ait istek (yeni yapboz başlamadan yola çıkmış): yok say
+    if (ist.yn !== undefined && ist.yn !== d.yapbozNo && ist.tur !== 'gorselHazir' && ist.tur !== 'ayar') {
+      if (ist.tur === 'tut') this.ozel(oid, { t: 'ret', no: ist.no, g: ist.g });
+      return;
+    }
     switch (ist.tur) {
       case 'tut': {
         const g = d.gruplar[ist.g];

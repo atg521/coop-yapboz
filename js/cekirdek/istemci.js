@@ -52,7 +52,7 @@ export class Oturum {
           if (t && t.g === o.g && t.no === o.no) t.onayli = true;
           else if (!this.birakGiden.has(o.no)) {
             // bu tutmayı artık istemiyorum (ör. bağlantı koparken verilmiş): hemen bırak
-            this.gonder({ t: 'istek', ist: { tur: 'birak', g: o.g, x: this.durum.gruplar[o.g].x, y: this.durum.gruplar[o.g].y } });
+            this.gonder({ t: 'istek', ist: { tur: 'birak', g: o.g, x: this.durum.gruplar[o.g].x, y: this.durum.gruplar[o.g].y, yn: this.durum.yapbozNo } });
           }
           this.birakGiden.delete(o.no);
         } else if (t && t.g === o.g) this.tutma = null;
@@ -93,7 +93,7 @@ export class Oturum {
     const oy = hy - g.y;
     this.tutma = { g: gid, no, ox, oy, onayli: false };
     delete this.birakilan[gid];
-    this.gonder({ t: 'istek', ist: { tur: 'tut', g: gid, no, ox, oy, ts: Math.round(this.zamanDamgasi()) } });
+    this.gonder({ t: 'istek', ist: { tur: 'tut', g: gid, no, ox, oy, ts: Math.round(this.zamanDamgasi()), yn: d.yapbozNo } });
     return true;
   }
 
@@ -105,12 +105,13 @@ export class Oturum {
     this.tutma = null;
     if (!t.onayli) this.birakGiden.add(t.no);
     this.birakilan[t.g] = { x, y };
-    this.gonder({ t: 'istek', ist: { tur: 'birak', g: t.g, x, y } });
+    this.gonder({ t: 'istek', ist: { tur: 'birak', g: t.g, x, y, yn: this.durum.yapbozNo } });
     return { g: t.g, x, y };
   }
 
   istekGonder(ist) {
     ist.no = ++this.istekNo;
+    if (ist.yn === undefined) ist.yn = this.durum.yapbozNo;
     this.gonder({ t: 'istek', ist });
     return ist.no;
   }

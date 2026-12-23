@@ -13,6 +13,10 @@ globalThis.RTCIceCandidate = RTCIceCandidate;
 globalThis.window = globalThis;
 globalThis.navigator ??= { userAgent: 'node', platform: 'node' };
 const { default: peerjs } = await import('peerjs');
+const { createCanvas, loadImage } = await import('@napi-rs/canvas');
+const { GorselGonderici, GorselAlici, sha256 } = await import('../../js/ag/gorsel-aktarim.js');
+const { gorselHazirla } = await import('../../js/cizim/gorsel.js');
+const { testGorseli } = await import('./test-gorseli.mjs');
 const Peer = peerjs.Peer;
 
 const ROL = process.env.ROL;
@@ -74,6 +78,22 @@ const ag = oyunBaglantisiKur({
 });
 ag.baslat();
 const oda = ag.oda;
+const oranlar = [];
+let gonderici = null;
+let alinanBoyut = null;
+if (ROL === 'host') {
+  gonderici = new GorselGonderici(oda, { bildir: (b) => oranlar.push(Math.round(b.oran * 1000) / 1000) });
+} else {
+  new GorselAlici(oda, {
+    bildir: (b) => oranlar.push(b.hata ? b.hata : Math.round(b.oran * 1000) / 1000),
+    tamam: async ({ hash, baytlar }) => {
+      const img = await loadImage(Buffer.from(baytlar));
+      alinanBoyut = [img.width, img.height];
+      oda.gorselHash = hash;
+      oda.oturum.istekGonder({ tur: 'gorselHazir', hash });
+    },
+  });
+}
 
 function bilgi() {
   const d = oda.durum;
@@ -97,6 +117,10 @@ function bilgi() {
     yapbozNo: d.yapbozNo,
     yeniSayisi,
     geriYuklendi: !!ag.geriYuklendi,
+    oranlar: oranlar.slice(),
+    alinanBoyut,
+    gorselHash: d.yapboz ? d.yapboz.gorselHash : null,
+    boyut: d.yapboz ? [d.yapboz.gen, d.yapboz.yuk] : null,
   };
 }
 
@@ -177,6 +201,19 @@ process.on('message', async (m) => {
       case 'yapboz': {
         const dz = parcaDuzeni(1600, 1200, m.adet);
         oda.host.yeniYapboz({ tohum: m.tohum, sutun: dz.sutun, satir: dz.satir, gen: 1600, yuk: 1200, gorselHash: null, adet: dz.adet });
+        break;
+      }
+      case 'gorselYapboz': {
+        const kaynak = testGorseli(m.w, m.h, { tohum: m.w });
+        const kodla = async (c, mime, q) => new Uint8Array(mime === 'image/png' ? c.toBuffer('image/png') : c.toBuffer('image/jpeg', Math.round(q * 100)));
+        const g = await gorselHazirla(kaynak, m.w, m.h, { canvasOlustur: (w, h) => createCanvas(w, h), kodla });
+        const hash = await sha256(g.baytlar);
+        const { baytlardanBase64 } = await import('../../js/ag/gorsel-aktarim.js');
+        gonderici.ayarla({ hash, mime: g.mime, b64: baytlardanBase64(g.baytlar) });
+        const dz = parcaDuzeni(g.gen, g.yuk, m.adet);
+        oranlar.length = 0;
+        oda.host.yeniYapboz({ tohum: 11, sutun: dz.sutun, satir: dz.satir, gen: g.gen, yuk: g.yuk, gorselHash: hash, adet: dz.adet });
+        cevap = { hash, bayt: g.baytlar.length, boyut: [g.gen, g.yuk] };
         break;
       }
       case 'tut': {

@@ -2,6 +2,7 @@
 // Tarayıcıda kanal PeerJS DataConnection, testte sahte ağ ya da Node içinde gerçek WebRTC.
 
 import { HostMantik } from '../cekirdek/host.js';
+import { SakaHost } from '../cekirdek/sakalar.js';
 import { Oturum } from '../cekirdek/istemci.js';
 import { bosDurum, kopya } from '../cekirdek/durum.js';
 import { Aradeger, SaatFarki } from './aradeger.js';
@@ -61,6 +62,7 @@ export class HostOda extends OdaTemel {
       yayinla: (o) => this.yayinla(o),
       ozel: (oid, m) => this.ozel(oid, m),
     });
+    this.saka = new SakaHost(this.host);
     // Yenilemeden sonra: önceki bağlantıların hepsi kopmuş sayılır
     for (const k of Object.keys(this.host.durum.oyuncular)) {
       if (k !== oyuncuId) this.host.durum.oyuncular[k].bagli = false;

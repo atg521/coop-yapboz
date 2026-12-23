@@ -178,6 +178,7 @@ export class HostMantik {
     const m = d.yapboz.masa;
     const x = Math.min(Math.max(bx, m.x - d.yapboz.gen), m.x + m.w);
     const y = Math.min(Math.max(by, m.y - d.yapboz.yuk), m.y + m.h);
+    if (this.sakaHost) this.sakaHost.grupBirakildi(gid);
     const s = birakmaSonucu(d, gid, yuvarla(x), yuvarla(y));
     this.olay({ tip: 'birakildi', g: gid, ...s });
     if (hepsiOturdu(d)) this.olay({ tip: 'asama', asama: 'bitti' });
@@ -186,6 +187,7 @@ export class HostMantik {
   // Elin konumu: tutulan grup bu konuma bağlı (anlık, olay değil)
   elGuncelle(oid, x, y) {
     if (!sonlu(x) || !sonlu(y)) return;
+    if (this.sakaHost) this.sakaHost.elGuncelle(oid, x, y);
     const gid = this.tuttugu(oid);
     if (gid === null) return;
     const g = this.durum.gruplar[gid];

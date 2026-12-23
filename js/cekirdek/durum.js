@@ -166,6 +166,26 @@ export function olayUygula(d, o) {
     case 'koruma':
       d.koruma[o.o] = o.bitis;
       break;
+    case 'cekismeSonu': {
+      const g = d.gruplar[o.g];
+      if (g && !o.iptal && o.kazanan && o.ox !== undefined) {
+        g.t = o.kazanan;
+        g.x = o.x;
+        g.y = o.y;
+        g.ox = o.ox;
+        g.oy = o.oy;
+      }
+      break;
+    }
+    case 'vurus':
+      for (const k of o.dusen) {
+        const g = d.gruplar[k.g];
+        if (!g) continue;
+        g.t = null;
+        g.x = k.x;
+        g.y = k.y;
+      }
+      break;
     default:
       // bilinmeyen olaylar (sadece görsel şakalar) durumu değiştirmez
       break;

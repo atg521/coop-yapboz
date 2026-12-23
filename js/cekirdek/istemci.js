@@ -70,6 +70,19 @@ export class Oturum {
         this.tutma = null;
         this.birakilan = {};
         break;
+      case 'cekismeSonu':
+        if (o.iptal) break;
+        if (o.kazanan === this.oyuncuId) {
+          // kaptım: parça artık benim elimde
+          if (o.ox !== undefined && (!t || !t.onayli)) this.tutma = { g: o.g, no: 0, ox: o.ox, oy: o.oy, onayli: true };
+        } else if (t && t.g === o.g) this.tutma = null;
+        break;
+      case 'vurus':
+        for (const k of o.dusen) {
+          delete this.birakilan[k.g];
+          if (t && t.g === k.g && t.onayli) this.tutma = null;
+        }
+        break;
       default:
         break;
     }

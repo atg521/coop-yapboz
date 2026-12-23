@@ -103,6 +103,8 @@ export class OyunEkrani {
       this.oda.oturum.elHareket(wx, wy);
     });
     const birak = () => {
+      // çekişme sırasında tıklamak parçayı bırakmaz (tutan da hızlı tıklayabilsin)
+      if (this.cekismeSayac && performance.now() < this.cekismeSayac.bitis + 150) return;
       const b = this.oda.oturum.birak();
       if (b) this.sahne.uste(b.g);
     };

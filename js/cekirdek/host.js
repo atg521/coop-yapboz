@@ -14,6 +14,7 @@ export class HostMantik {
     this.zamanla = zamanla || ((ms, f) => setTimeout(f, ms));
     this.pencere = pencere || (() => 0);
     this.bekleyenTut = new Map(); // grup -> [{ oid, ist, ts, birak }]
+    this.tutulduSira = {}; // grup -> tutuldu olayının sırası
     this.saat = saat;
     this.yayinla = yayinla;
     this.ozel = ozel;
@@ -24,6 +25,7 @@ export class HostMantik {
   olay(o) {
     o.sira = this.durum.sira + 1;
     olayUygula(this.durum, o);
+    if (o.tip === 'tutuldu' || (o.tip === 'cekismeSonu' && !o.iptal)) this.tutulduSira[o.g] = o.sira;
     this.yayinla(o);
     return o;
   }
@@ -164,6 +166,20 @@ export class HostMantik {
         this.tutVer(t);
         verildi = true;
       } else this.ozel(t.oid, { t: 'ret', no: t.ist.no, g: gid });
+    }
+  }
+
+  // Misafir saniyede bir "elimde şu var" der. Host'a göre bir parçayı tutuyor ama kendisi
+  // tutmadığını söylüyorsa (ve o tutmayı görmüşse) parça serbest bırakılır: kimsede kilitli kalmaz.
+  tutmaRaporu(oid, g, sira) {
+    if (typeof sira !== 'number') return;
+    for (const k of Object.keys(this.durum.gruplar)) {
+      const gid = Number(k);
+      const gr = this.durum.gruplar[gid];
+      if (gr.t !== oid || gid === g) continue;
+      if ((this.tutulduSira[gid] || 0) > sira) continue;
+      if (this.sakaHost) this.sakaHost.grupBirakildi(gid);
+      this.olay({ tip: 'serbest', g: gid, x: yuvarla(gr.x), y: yuvarla(gr.y) });
     }
   }
 

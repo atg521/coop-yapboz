@@ -79,6 +79,18 @@ const ag = oyunBaglantisiKur({
 ag.baslat();
 const oda = ag.oda;
 const oranlar = [];
+const izler = [];
+{
+  const asilRet = oda.oturum.retAl.bind(oda.oturum);
+  oda.oturum.retAl = (m) => {
+    izler.push(`ret ${JSON.stringify(m)}`);
+    asilRet(m);
+  };
+  oda.dinle((o) => {
+    if (['tutuldu', 'birakildi', 'serbest', 'yapboz', 'kaydir', 'vurus', 'cekismeSonu', 'durum'].includes(o.tip)) izler.push(`${o.tip} g=${o.g} o=${o.o} no=${o.no}`);
+    if (izler.length > 30) izler.shift();
+  });
+}
 let gonderici = null;
 let alinanBoyut = null;
 if (ROL === 'host') {
@@ -117,6 +129,7 @@ function bilgi() {
     yapbozNo: d.yapbozNo,
     yeniSayisi,
     geriYuklendi: !!ag.geriYuklendi,
+    izler: izler.slice(-8),
     oranlar: oranlar.slice(),
     alinanBoyut,
     gorselHash: d.yapboz ? d.yapboz.gorselHash : null,

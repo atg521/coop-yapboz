@@ -33,7 +33,24 @@ export class Oturum {
         this.tutma.oy = g.oy;
       }
     }
+    this.sahipsizBirak();
     this.olayDinle({ tip: 'durum' });
+  }
+
+  // Güvenlik ağı: host'a göre benim tuttuğum ama elimde olmayan grup varsa bırak.
+  // (Bağlantı ya da yarış yüzünden olabilir; parça kimsede kilitli kalmasın.)
+  sahipsizBirak() {
+    if (!this.gonderilenSahipsiz) this.gonderilenSahipsiz = new Set();
+    for (const [k, g] of Object.entries(this.durum.gruplar)) {
+      const gid = Number(k);
+      if (g.t !== this.oyuncuId) {
+        this.gonderilenSahipsiz.delete(gid);
+        continue;
+      }
+      if ((this.tutma && this.tutma.g === gid) || this.birakilan[gid] || this.gonderilenSahipsiz.has(gid)) continue;
+      this.gonderilenSahipsiz.add(gid);
+      this.gonder({ t: 'istek', ist: { tur: 'birak', g: gid, x: g.x, y: g.y, yn: this.durum.yapbozNo } });
+    }
   }
 
   olayAl(o) {
@@ -50,9 +67,12 @@ export class Oturum {
       case 'tutuldu':
         if (o.o === this.oyuncuId) {
           if (t && t.g === o.g && t.no === o.no) t.onayli = true;
-          else if (!this.birakGiden.has(o.no)) {
-            // bu tutmayı artık istemiyorum (ör. bağlantı koparken verilmiş): hemen bırak
-            this.gonder({ t: 'istek', ist: { tur: 'birak', g: o.g, x: this.durum.gruplar[o.g].x, y: this.durum.gruplar[o.g].y, yn: this.durum.yapbozNo } });
+          else if (t && t.g === o.g && !this.birakGiden.has(o.no)) {
+            // aynı parçaya daha önce yolladığım istek kabul edildi: onu benimse
+            t.no = o.no;
+            t.ox = o.ox;
+            t.oy = o.oy;
+            t.onayli = true;
           }
           this.birakGiden.delete(o.no);
         } else if (t && t.g === o.g) this.tutma = null;
@@ -86,6 +106,11 @@ export class Oturum {
       default:
         break;
     }
+    // bırakması host'a giden grubu tekrar bırakmaya çalışma: birakilan zaten var.
+    // birakGiden'deki bir tutma onaylanınca host bırakmayı da işler (talep.birak).
+    if (o.tip === 'tutuldu' && o.o === this.oyuncuId && !(this.tutma && this.tutma.g === o.g)) {
+      if (!this.birakilan[o.g]) this.sahipsizBirak();
+    } else if (o.tip !== 'tutuldu') this.sahipsizBirak();
     this.olayDinle(o);
   }
 
@@ -93,6 +118,7 @@ export class Oturum {
     this.birakGiden.delete(m.no);
     if (this.tutma && this.tutma.no === m.no) this.tutma = null;
     delete this.birakilan[m.g];
+    this.sahipsizBirak();
   }
 
   // Elin altındaki grubu tutmaya çalış. hx, hy: el konumu (masa birimi).

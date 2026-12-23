@@ -140,6 +140,9 @@ export class HostOda extends OdaTemel {
         for (const [k, kn] of this.kanallar) if (k !== oid && kn.hazir) kn.gonder(iletilen);
         break;
       }
+      case 'tutmaRaporu':
+        this.host.tutmaRaporu(oid, typeof m.g === 'number' ? m.g : null, m.sira);
+        break;
       case 'ping':
         kanal.rtt = m.rtt;
         kanal.gonder({ t: 'pong', ts: m.ts, h: this.saat() });
@@ -235,7 +238,10 @@ export class MisafirOda extends OdaTemel {
   }
 
   pingAt() {
-    if (this.kanal) this.kanal.gonder({ t: 'ping', ts: this.saat(), rtt: this.saatFarki.rtt });
+    if (!this.kanal) return;
+    this.kanal.gonder({ t: 'ping', ts: this.saat(), rtt: this.saatFarki.rtt });
+    const t = this.oturum.tutma;
+    this.kanal.gonder({ t: 'tutmaRaporu', g: t ? t.g : null, sira: this.oturum.durum.sira });
   }
 
   kanalMesaji(kanal, m) {

@@ -182,7 +182,7 @@ test('gerçek WebRTC: bağlantı, eşzamanlı tutma, 500 hamle, kopma, yenileme'
       async () => {
         const hb = await host.komut('bilgi');
         const mbb = await misafir.komut('bilgi');
-        return { tamam: hb.tutulan.some(([k, o]) => k === g && o === 'M'), g, htut: hb.tutulan, mtut: mbb.tutma, asama: hb.asama, masama: mbb.asama, bagli: mbb.bagli, ag: mbb.agOlaylari };
+        return { tamam: hb.tutulan.some(([k, o]) => k === g && o === 'M'), g, htut: hb.tutulan, mtut: mbb.tutma, izM: mbb.izler, izH: hb.izler };
       },
       10000,
       'host tutmayı görmedi',

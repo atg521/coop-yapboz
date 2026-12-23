@@ -102,6 +102,8 @@ export class Lobi {
   }
 
   arkadas(bagli, metin) {
+    if (this.arkadasBagli === bagli && this._arkadasMetin === metin) return;
+    this._arkadasMetin = metin;
     this.arkadasBagli = bagli;
     const el = $('lobi-arkadas');
     el.classList.toggle('iyi', bagli);

@@ -161,7 +161,10 @@ test('aynı parçayı aynı anda tutma: tek kazanan, iki ekranda aynı (200 tekr
 });
 
 test('500 rastgele hamle, 150 ms ± 50 ms: iki taraf birebir aynı', () => {
-  for (const [tohum, adet] of [[3, 12], [4, 60], [5, 100]]) {
+  const turlar = [[3, 12], [4, 60], [5, 100]];
+  // ek stres: farklı tohumlarla, yarışları sık tetikleyen küçük yapbozlar
+  for (let t = 100; t < 112; t++) turlar.push([t, t % 2 ? 12 : 24]);
+  for (const [tohum, adet] of turlar) {
     const o = kur(tohum, adet);
     o.sim.ilerle(2000);
     const botH = birBot(o, o.host, o.sim.rnd);

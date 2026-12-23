@@ -6,7 +6,7 @@ import { ExpressPeerServer } from 'peer';
 const port = Number(process.argv[2] || 0);
 const app = express();
 const sunucu = http.createServer(app);
-app.use('/p', ExpressPeerServer(sunucu, { path: '/', alive_timeout: 4000 }));
+app.use('/p', ExpressPeerServer(sunucu, { path: '/' }));
 sunucu.listen(port, '127.0.0.1', () => {
   const p = sunucu.address().port;
   if (process.send) process.send({ hazir: true, port: p });

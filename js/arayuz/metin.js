@@ -67,5 +67,5 @@ export const M = {
   kaptin: 'Parçayı aldın.',
   kapamadin: 'Alamadın.',
   parcaniKapti: 'Parçanı aldı.',
-  simdiOlmaz: 'Biraz bekle.',
+  simdiOlmaz: 'Şimdi olmaz.',
 };

@@ -1,0 +1,420 @@
+:root {
+  --zemin: #efe6d8;
+  --kart: #fffaf2;
+  --yazi: #2b2520;
+  --soluk: #7a6d60;
+  --ana: #2f6f5e;
+  --ana-koyu: #245747;
+  --cizgi: #d9cbb6;
+  --hata: #b23b2e;
+  --iyi: #3fa34d;
+  --orta: #d9a032;
+  --kotu: #b23b2e;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--zemin);
+  color: var(--yazi);
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-size: 16px;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.ekran {
+  min-height: 100%;
+}
+
+.ortala {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.kart {
+  background: var(--kart);
+  border: 1px solid var(--cizgi);
+  border-radius: 12px;
+  padding: 18px 20px;
+}
+
+.giris {
+  max-width: 420px;
+  text-align: center;
+}
+
+h1 {
+  margin: 0 0 8px;
+  font-size: 28px;
+}
+
+h2 {
+  margin: 0 0 10px;
+  font-size: 17px;
+}
+
+h2:not(:first-child) {
+  margin-top: 16px;
+}
+
+p {
+  margin: 8px 0;
+}
+
+.kucuk {
+  font-size: 14px;
+  color: var(--soluk);
+}
+
+.hata {
+  color: var(--hata);
+  font-size: 14px;
+}
+
+button,
+select {
+  font: inherit;
+  font-size: 15px;
+  padding: 8px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--cizgi);
+  background: #fff;
+  color: var(--yazi);
+  cursor: pointer;
+}
+
+button:hover:not(:disabled) {
+  background: #f5eee2;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+button.ana {
+  background: var(--ana);
+  border-color: var(--ana);
+  color: #fff;
+  padding: 10px 22px;
+}
+
+button.ana:hover:not(:disabled) {
+  background: var(--ana-koyu);
+}
+
+button.ikincil {
+  background: transparent;
+}
+
+.satir {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+input[type='text'] {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  font-size: 14px;
+  padding: 8px 10px;
+  border: 1px solid var(--cizgi);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.lobi {
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 20px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.lobi .kart:nth-child(2) {
+  grid-row: span 2;
+}
+
+.lobi .alt {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+@media (max-width: 760px) {
+  .lobi {
+    grid-template-columns: 1fr;
+  }
+  .lobi .kart:nth-child(2) {
+    grid-row: auto;
+  }
+}
+
+.birakma {
+  border: 2px dashed var(--cizgi);
+  border-radius: 10px;
+  padding: 16px;
+  text-align: center;
+  min-height: 220px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.birakma.uzerinde {
+  border-color: var(--ana);
+  background: #eef5f1;
+}
+
+#onizleme {
+  max-width: 100%;
+  max-height: 360px;
+  border-radius: 6px;
+}
+
+.secim {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.secim button.secili {
+  background: var(--ana);
+  border-color: var(--ana);
+  color: #fff;
+}
+
+.durum {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.durum .nokta {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--orta);
+  flex: none;
+}
+
+.durum.iyi .nokta {
+  background: var(--iyi);
+}
+
+.durum.kotu .nokta {
+  background: var(--kotu);
+}
+
+.cubuk {
+  height: 10px;
+  background: #e8dccb;
+  border-radius: 5px;
+  overflow: hidden;
+  margin: 10px 0;
+  width: 100%;
+  min-width: 240px;
+}
+
+.cubuk > div {
+  height: 100%;
+  width: 0;
+  background: var(--ana);
+  transition: width 0.15s;
+}
+
+/* oyun */
+.oyun {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: #c99c6c;
+}
+
+#tuval {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: none;
+  display: block;
+}
+
+.ust-cubuk {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  background: rgba(255, 250, 242, 0.88);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.ust-cubuk .bosluk {
+  flex: 1;
+}
+
+.ust-cubuk button,
+.ust-cubuk select {
+  padding: 5px 10px;
+  font-size: 14px;
+}
+
+.ust-cubuk label {
+  font-size: 14px;
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+
+#resim-onizleme {
+  position: absolute;
+  right: 12px;
+  top: 60px;
+  max-width: min(34vw, 360px);
+  max-height: 40vh;
+  border: 3px solid #fff;
+  border-radius: 6px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+  pointer-events: none;
+}
+
+.tuslar {
+  position: absolute;
+  right: 12px;
+  top: 60px;
+  background: rgba(255, 250, 242, 0.95);
+  border: 1px solid var(--cizgi);
+  border-radius: 10px;
+  padding: 8px 14px;
+  font-size: 14px;
+  pointer-events: none;
+}
+
+.tuslar p {
+  margin: 4px 0;
+}
+
+.dokunmatik {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 8px;
+}
+
+.dokunmatik button {
+  background: rgba(255, 250, 242, 0.92);
+  padding: 10px 16px;
+}
+
+.uyari {
+  position: absolute;
+  top: 58px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #fff3d6;
+  border: 1px solid #e3c47e;
+  border-radius: 8px;
+  padding: 8px 14px;
+  font-size: 14px;
+}
+
+.kaplama {
+  position: absolute;
+  inset: 48px 0 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.kaplama .kart {
+  pointer-events: auto;
+  text-align: center;
+  min-width: 300px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18);
+}
+
+.ipucu {
+  position: absolute;
+  left: 50%;
+  bottom: 70px;
+  transform: translateX(-50%);
+  background: rgba(43, 37, 32, 0.85);
+  color: #fff;
+  border-radius: 8px;
+  padding: 6px 12px;
+  font-size: 14px;
+  pointer-events: none;
+}
+
+dialog {
+  border: 1px solid var(--cizgi);
+  border-radius: 12px;
+  background: var(--kart);
+  color: var(--yazi);
+  max-width: 440px;
+  width: calc(100% - 32px);
+}
+
+dialog::backdrop {
+  background: rgba(0, 0, 0, 0.3);
+}
+
+dialog table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+}
+
+dialog th {
+  text-align: left;
+  font-weight: 600;
+  padding: 6px 8px 6px 0;
+  width: 45%;
+}
+
+dialog td {
+  padding: 6px 0;
+}
+
+dialog form {
+  text-align: right;
+  margin-top: 10px;
+}
+
+@media (max-width: 600px) {
+  .ust-cubuk {
+    gap: 4px;
+    padding: 0 6px;
+    overflow-x: auto;
+  }
+  #d-tuslar {
+    display: none;
+  }
+}

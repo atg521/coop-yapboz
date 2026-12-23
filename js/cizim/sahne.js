@@ -1,6 +1,6 @@
 // Masa, tahta, parçalar ve eller. Sadece Canvas 2D.
 
-import { ElAnimasyon, kolCapasi } from './el.js';
+import { ElAnimasyon, KolCapasi } from './el.js';
 
 export function kameraHesapla(masa, w, h) {
   const k = Math.min(w / masa.w, h / masa.h);
@@ -23,7 +23,14 @@ export class Sahne {
     this.gorunur = new Map(); // gid -> {x, y} yumuşatılmış çizim konumu
     this.zSira = []; // en son dokunulan en üstte
     this.eller = new Map(); // oyuncuId -> ElAnimasyon
+    this.capalar = new Map(); // oyuncuId -> KolCapasi
     this.sonZaman = null;
+    this.yavasBitis = new Map(); // gid -> {bitis, tau}  şakalarda yavaş kayma
+  }
+
+  // grup bir süre yavaşça hedefine kaysın (fiske, ele vurma)
+  yavas(gid, sure, simdi) {
+    this.yavasBitis.set(gid, { bitis: simdi + sure, tau: sure / 3 });
   }
 
   elAnim(oid) {
@@ -91,9 +98,15 @@ export class Sahne {
     }
 
     const sira = this.sirala(d);
-    const yk = 1 - Math.exp(-dt / 45);
+    const yk0 = 1 - Math.exp(-dt / 45);
     const konumlar = new Map();
     for (const gid of sira.hepsi) {
+      const yv = this.yavasBitis.get(gid);
+      let yk = yk0;
+      if (yv) {
+        if (simdi > yv.bitis + yv.tau * 2) this.yavasBitis.delete(gid);
+        else yk = 1 - Math.exp(-dt / yv.tau);
+      }
       const hedef = o.oturum.grupKonumu(gid, o.uzakEl);
       if (!hedef) continue;
       let g = this.gorunur.get(gid);
@@ -154,7 +167,12 @@ export class Sahne {
     for (const e of sirali) {
       const anim = this.elAnim(e.oid);
       anim.guncelle(dt, e.x, e.y, e.poz);
-      const capa = kolCapasi(e.goreceliYer, e.ben, e.x, e.y, o.w, o.h, u);
+      let kc = this.capalar.get(e.oid);
+      if (!kc) {
+        kc = new KolCapasi(e.ben);
+        this.capalar.set(e.oid, kc);
+      }
+      const capa = kc.guncelle(dt, e.x, e.y, o.w, o.h, u);
       anim.ciz(ctx, { x: e.x, y: e.y, capa, u, renk: e.renk, saydam: e.saydam ?? 1 });
     }
   }

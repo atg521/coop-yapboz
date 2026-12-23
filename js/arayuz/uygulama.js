@@ -1,0 +1,384 @@
+// Uygulamanın akışı: giriş, oda kurma / odaya girme, lobi, oyun, bağlantı paneli.
+
+import { AYARLAR } from '../ayarlar.js';
+import { M } from './metin.js';
+import { oyunBaglantisiKur } from '../ag/oyun-baglantisi.js';
+import { GorselGonderici, GorselAlici, base64tenBaytlar, baytlardanBase64 } from '../ag/gorsel-aktarim.js';
+import { oturumDeposu, gorselDeposu, rastgeleKimlik } from './depo.js';
+import { Lobi } from './lobi.js';
+import { OyunEkrani } from './oyun-ekrani.js';
+import { blobdanGorsel, tuvalOlustur } from './tarayici.js';
+
+const $ = (id) => document.getElementById(id);
+
+function ekranGoster(ad) {
+  for (const e of document.querySelectorAll('.ekran')) e.hidden = e.id !== `ekran-${ad}`;
+}
+
+function odaKimligiOku() {
+  const m = /(?:^|[#&])oda=([a-z0-9-]{4,40})/.exec(location.hash);
+  return m ? m[1] : null;
+}
+
+function oyuncuKimligi() {
+  let k = oturumDeposu.al('cy:oyuncu');
+  if (!k) {
+    k = 'o' + rastgeleKimlik(10);
+    oturumDeposu.koy('cy:oyuncu', k);
+  }
+  return k;
+}
+
+function durumYaz(el, sinif, metin) {
+  el.classList.remove('iyi', 'kotu');
+  if (sinif) el.classList.add(sinif);
+  el.querySelector('.yazi').textContent = metin;
+}
+
+// görseli tuvale çiz (piksel boyutu belli, tekrar tekrar çizilebilir)
+async function kayittanTuval(kayit) {
+  const blob = new Blob([kayit.baytlar], { type: kayit.mime });
+  const g = await blobdanGorsel(blob);
+  const c = tuvalOlustur(g.width, g.height);
+  c.getContext('2d').drawImage(g, 0, 0);
+  if (g.close) g.close();
+  return c;
+}
+
+export function uygulamaBaslat({ Peer }) {
+  if (!Peer || typeof RTCPeerConnection === 'undefined') {
+    ekranGoster('bekleme');
+    $('bekleme-yazi').textContent = M.hataTarayici;
+    return;
+  }
+  const odaId = odaKimligiOku();
+  if (!odaId) {
+    ekranGoster('giris');
+    $('oda-kur').onclick = () => {
+      const yeni = AYARLAR.ag.odaOnEki + rastgeleKimlik(8);
+      oturumDeposu.koy('cy:hostOda', yeni);
+      history.replaceState(null, '', `#oda=${yeni}`);
+      window.__yapboz = new Oda({ Peer, odaId: yeni, rol: 'host' });
+    };
+    return;
+  }
+  const rol = oturumDeposu.al('cy:hostOda') === odaId ? 'host' : 'misafir';
+  // hata ayıklama için: konsoldan window.__yapboz
+  window.__yapboz = new Oda({ Peer, odaId, rol });
+}
+
+class Oda {
+  constructor({ Peer, odaId, rol }) {
+    this.odaId = odaId;
+    this.rol = rol;
+    this.oyuncuId = oyuncuKimligi();
+    this.agSon = { tur: 'baglaniyor' };
+    this.lobiAcik = false;
+    this.aktarimOrani = null;
+    this.uyari = null;
+    this.baglanti = oyunBaglantisiKur({
+      rol,
+      odaId,
+      oyuncuId: this.oyuncuId,
+      Peer,
+      depo: oturumDeposu,
+      saat: () => performance.now(),
+      olayDinle: (o) => this.olay(o),
+      agDurumu: (d) => this.agDurumu(d),
+    });
+    this.oda = this.baglanti.oda;
+    this.oyun = new OyunEkrani({ oda: this.oda, oyuncuId: this.oyuncuId, rol });
+    this.panelKur();
+    this.dugmeleriKur();
+    if (rol === 'host') this.hostKur();
+    else this.misafirKur();
+    setInterval(() => this.durumGuncelle(), 500);
+  }
+
+  // ---------- host ----------
+  async hostKur() {
+    const link = `${location.origin}${location.pathname}#oda=${this.odaId}`;
+    this.gonderici = new GorselGonderici(this.oda, {
+      bildir: (b) => {
+        this.aktarimOrani = b.oran;
+        this.ekranSec();
+      },
+    });
+    this.lobi = new Lobi({
+      odaLinki: link,
+      sakaSeviye: this.oda.durum.sakaSeviye,
+      onBasla: (s) => this.basla(s),
+      onBaglantiTesti: () => this.panelAc(),
+      onGeri: () => {
+        this.lobiAcik = false;
+        this.ekranSec();
+      },
+    });
+    const yb = this.oda.durum.yapboz;
+    if (this.baglanti.geriYuklendi && yb && yb.gorselHash) {
+      // sayfa yenilendi: görseli bu tarayıcının deposundan al
+      const k = await gorselDeposu.al(yb.gorselHash);
+      if (k) {
+        const tuval = await kayittanTuval(k);
+        this.gonderici.ayarla({ hash: k.hash, mime: k.mime, b64: baytlardanBase64(new Uint8Array(k.baytlar)) });
+        this.oyun.gorselAyarla(k.hash, tuval);
+        this.lobi.gorselKoy({ ...k, baytlar: new Uint8Array(k.baytlar), tuval, b64: null });
+        this.lobi.gorsel.b64 = baytlardanBase64(this.lobi.gorsel.baytlar);
+      } else {
+        this.lobiAcik = true;
+        this.lobi.mesaj(M.gorselBulunamadi);
+      }
+    } else {
+      this.lobiAcik = true;
+    }
+    this.baglanti.baslat();
+    this.ekranSec();
+  }
+
+  basla({ gorsel, adet, saka, tohum, duzen }) {
+    const d = this.oda.durum;
+    if (d.yapboz && d.asama === 'oyun' && !confirm(M.yeniGorselOnay)) return;
+    if (saka !== d.sakaSeviye) this.oda.oturum.istekGonder({ tur: 'ayar', sakaSeviye: saka });
+    gorselDeposu.koy({ hash: gorsel.hash, mime: gorsel.mime, baytlar: gorsel.baytlar, gen: gorsel.gen, yuk: gorsel.yuk });
+    this.gonderici.ayarla({ hash: gorsel.hash, mime: gorsel.mime, b64: gorsel.b64 });
+    this.oyun.gorselAyarla(gorsel.hash, gorsel.tuval);
+    this.aktarimOrani = 0;
+    this.lobiAcik = false;
+    this.oda.host.yeniYapboz({ tohum, sutun: duzen.sutun, satir: duzen.satir, gen: gorsel.gen, yuk: gorsel.yuk, gorselHash: gorsel.hash, adet: duzen.adet });
+    this.ekranSec();
+  }
+
+  // ---------- misafir ----------
+  async misafirKur() {
+    ekranGoster('bekleme');
+    new GorselAlici(this.oda, {
+      bildir: (b) => {
+        if (b.oran !== undefined) this.aktarimOrani = b.oran;
+        this.ekranSec();
+      },
+      tamam: async ({ hash, mime, baytlar }) => {
+        const k = { hash, mime, baytlar };
+        const tuval = await kayittanTuval(k);
+        gorselDeposu.koy({ hash, mime, baytlar });
+        oturumDeposu.koy(`cy:gorsel:${this.odaId}`, hash);
+        this.oyun.gorselAyarla(hash, tuval);
+        this.oda.gorselHash = hash;
+        this.oda.oturum.istekGonder({ tur: 'gorselHazir', hash });
+        this.aktarimOrani = 1;
+        this.ekranSec();
+      },
+    });
+    // yenilemeden önce gelen görsel bu tarayıcıda varsa tekrar istemeye gerek yok
+    const onceki = oturumDeposu.al(`cy:gorsel:${this.odaId}`);
+    if (onceki) {
+      const k = await gorselDeposu.al(onceki);
+      if (k) {
+        try {
+          this.oyun.gorselAyarla(k.hash, await kayittanTuval(k));
+          this.oda.gorselHash = k.hash;
+        } catch (e) {
+          /* açılamadıysa yeniden gelir */
+        }
+      }
+    }
+    this.baglanti.baslat();
+    this.ekranSec();
+  }
+
+  // ---------- ortak ----------
+  olay(o) {
+    if (!this.oyun) return; // kurulum sırasında gelen ilk olaylar
+    if (o.tip === 'yapboz') this.aktarimOrani = this.rol === 'host' ? 0 : null;
+    if (o.tip === 'ayar') $('d-saka').value = o.sakaSeviye;
+    this.ekranSec();
+  }
+
+  agDurumu(d) {
+    this.agSon = d;
+    if (this.oyun) this.durumGuncelle();
+  }
+
+  ekranSec() {
+    const d = this.oda.durum;
+    if (this.rol === 'host') {
+      if (this.lobiAcik || !d.yapboz) {
+        ekranGoster('lobi');
+        this.lobi && this.lobi.goster(!!d.yapboz && !!this.oyun.gorsel);
+        this.oyun.durdur();
+      } else {
+        this.lobi && this.lobi.gizle();
+        ekranGoster('oyun');
+        this.oyun.basla();
+      }
+    } else if (!d.yapboz || d.asama === 'bekleme') {
+      ekranGoster('bekleme');
+      this.oyun.durdur();
+    } else {
+      ekranGoster('oyun');
+      this.oyun.basla();
+    }
+    this.kaplamaGuncelle();
+  }
+
+  kaplamaGuncelle() {
+    const d = this.oda.durum;
+    const k = $('kaplama');
+    const yazi = $('kaplama-yazi');
+    const cubuk = $('kaplama-cubuk');
+    const dugme = $('kaplama-dugme');
+    let goster = false;
+    dugme.hidden = true;
+    cubuk.hidden = true;
+    if (d.yapboz && d.asama === 'aktarim') {
+      goster = true;
+      const oran = Math.round((this.aktarimOrani || 0) * 100);
+      if (this.rol === 'host') {
+        const bagli = Object.entries(d.oyuncular).some(([id, p]) => id !== this.oyuncuId && p.bagli);
+        yazi.textContent = !bagli ? M.arkadasBekleniyor : oran >= 100 ? M.arkadasGorselBekliyor : M.gorselGidiyor(oran);
+      } else yazi.textContent = this.oyun.gorselHazirMi() ? M.arkadasGorselBekliyor : M.gorselGeliyor(oran);
+      cubuk.hidden = false;
+      cubuk.firstElementChild.style.width = `${oran}%`;
+    } else if (d.asama === 'bitti') {
+      goster = true;
+      yazi.textContent = this.rol === 'host' ? M.bitti : `${M.bitti} ${M.bittiMisafir}`;
+      if (this.rol === 'host') {
+        dugme.hidden = false;
+        dugme.onclick = () => {
+          this.lobiAcik = true;
+          this.ekranSec();
+        };
+      }
+    } else if (d.yapboz && !this.oyun.gorselHazirMi()) {
+      goster = true;
+      yazi.textContent = this.rol === 'host' ? M.gorselBulunamadi : M.gorselGeliyor(Math.round((this.aktarimOrani || 0) * 100));
+    }
+    k.hidden = !goster;
+  }
+
+  arkadasBagliMi() {
+    const d = this.oda.durum;
+    return Object.entries(d.oyuncular).some(([id, p]) => id !== this.oyuncuId && p.bagli);
+  }
+
+  // üst çubuk, lobi ve bekleme ekranındaki durum yazıları
+  durumGuncelle() {
+    const a = this.agSon;
+    const rtt = this.rol === 'host' ? this.hostRtt() : this.oda.rtt();
+    const arkadas = this.arkadasBagliMi();
+    let sinif = null;
+    let metin;
+    const hata = this.hataMetni(a);
+    if (this.rol === 'misafir') {
+      const bagli = this.oda.bagli();
+      if (bagli) {
+        sinif = 'iyi';
+        metin = rtt ? `${M.bagli} · ${M.ms(Math.round(rtt))}` : M.bagli;
+      } else {
+        sinif = hata ? 'kotu' : null;
+        metin = this.oda.durum.yapboz ? M.koptu : M.odayaBaglaniyor;
+      }
+      if (!this.oda.durum.yapboz) {
+        $('bekleme-yazi').textContent = bagli ? M.baglandiBekle : M.odayaBaglaniyor;
+        $('bekleme-hata').hidden = !hata || bagli;
+        $('bekleme-hata').textContent = hata || '';
+      }
+      $('uyari').hidden = bagli || !this.oda.durum.yapboz;
+      $('uyari').textContent = hata || M.koptu;
+    } else {
+      if (a.tur === 'hazir' || this.baglanti.ag.peer?.open) {
+        sinif = arkadas ? 'iyi' : null;
+        metin = arkadas ? (rtt ? `${M.bagli} · ${M.ms(Math.round(rtt))}` : M.bagli) : M.arkadasBekleniyor;
+      } else {
+        sinif = hata ? 'kotu' : null;
+        metin = hata || M.baglaniyor;
+      }
+      this.lobi && this.lobi.arkadas(arkadas);
+      const vardi = this.arkadasVardi;
+      this.arkadasVardi = arkadas;
+      $('uyari').hidden = arkadas || !vardi || !this.oda.durum.yapboz;
+      $('uyari').textContent = M.arkadasKoptu;
+    }
+    durumYaz($('oyun-durum'), sinif, metin);
+    this.panelGuncelle();
+    this.kaplamaGuncelle();
+  }
+
+  hostRtt() {
+    for (const k of this.oda.kanallar.values()) if (typeof k.rtt === 'number') return k.rtt;
+    return null;
+  }
+
+  hataMetni(a) {
+    switch (a.tur) {
+      case 'sunucuHatasi':
+      case 'sunucuKoptu':
+        return M.hataSunucu;
+      case 'odaYok':
+        return M.hataOdaYok;
+      case 'zamanAsimi':
+        return M.hataZamanAsimi;
+      case 'kimlikMesgul':
+        return M.hataKimlik;
+      case 'desteklenmiyor':
+        return M.hataTarayici;
+      case 'hata':
+        return M.hataGenel(a.hata);
+      default:
+        return null;
+    }
+  }
+
+  // ---------- düğmeler ----------
+  dugmeleriKur() {
+    const host = this.rol === 'host';
+    for (const e of document.querySelectorAll('.sadece-host')) e.hidden = !host;
+    $('d-saka').value = this.oda.durum.sakaSeviye;
+    $('d-saka').onchange = (e) => this.oda.oturum.istekGonder({ tur: 'ayar', sakaSeviye: e.target.value });
+    $('d-yeni').onclick = () => {
+      this.lobiAcik = true;
+      this.ekranSec();
+    };
+    $('d-resim').onclick = () => {
+      $('tuslar').hidden = true;
+      $('resim-onizleme').hidden = !$('resim-onizleme').hidden;
+    };
+    $('d-tuslar').onclick = () => {
+      $('resim-onizleme').hidden = true;
+      $('tuslar').hidden = !$('tuslar').hidden;
+    };
+    $('d-baglanti').onclick = () => this.panelAc();
+    $('bekleme-baglanti').onclick = () => this.panelAc();
+  }
+
+  // ---------- bağlantı testi paneli ----------
+  panelKur() {
+    this.panel = $('baglanti-paneli');
+  }
+
+  panelAc() {
+    this.panelGuncelle();
+    if (this.panel.showModal) this.panel.showModal();
+    else this.panel.setAttribute('open', '');
+  }
+
+  async panelGuncelle() {
+    if (!this.panel || !this.panel.open) return;
+    const a = this.agSon;
+    const peer = this.baglanti.ag.peer;
+    const sunucuAcik = peer && peer.open;
+    $('bp-sunucu').textContent = sunucuAcik ? M.bagli : this.hataMetni(a) ? M.baglanamadi : M.baglaniyor;
+    const arkadas = this.rol === 'host' ? this.arkadasBagliMi() : this.oda.bagli();
+    $('bp-arkadas').textContent = arkadas ? M.bagli : this.rol === 'host' ? M.bekleniyor : M.bagliDegil;
+    const rtt = this.rol === 'host' ? this.hostRtt() : this.oda.rtt();
+    $('bp-gecikme').textContent = arkadas && rtt ? M.ms(Math.round(rtt)) : '-';
+    const hata = this.hataMetni(a);
+    $('bp-hata').hidden = !hata;
+    $('bp-hata').textContent = hata || '';
+    if (arkadas) {
+      const tur = await this.baglanti.tur();
+      $('bp-tur').textContent = tur === 'dogrudan' ? M.dogrudan : tur === 'aktarmali' ? M.aktarmali : M.bilinmiyor;
+    } else $('bp-tur').textContent = '-';
+  }
+}
+
+void base64tenBaytlar;

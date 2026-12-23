@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Ortak Yapboz</title>
+    <link rel="stylesheet" href="css/stil.css" />
+  </head>
+  <body>
+    <section id="ekran-giris" class="ekran ortala">
+      <div class="kart giris">
+        <h1>Ortak Yapboz</h1>
+        <p>İki kişi, ayrı bilgisayarlardan aynı yapbozu yapar.</p>
+        <button id="oda-kur" class="ana">Oda kur</button>
+        <p class="kucuk">Oda kurunca bir link çıkar. Arkadaşın o linki açınca bağlanırsınız.</p>
+      </div>
+    </section>
+
+    <section id="ekran-lobi" class="ekran" hidden>
+      <div class="lobi">
+        <div class="kart">
+          <h2>Oda linki</h2>
+          <div class="satir">
+            <input id="oda-linki" type="text" readonly />
+            <button id="link-kopyala">Linki kopyala</button>
+          </div>
+          <p id="lobi-arkadas" class="durum"><span class="nokta"></span><span class="yazi">Arkadaşın bekleniyor…</span></p>
+        </div>
+
+        <div class="kart">
+          <h2>Görsel</h2>
+          <div id="birakma-alani" class="birakma">
+            <canvas id="onizleme" hidden></canvas>
+            <p id="birakma-yazi">Görseli buraya sürükle ya da Ctrl+V ile yapıştır.</p>
+            <button id="gorsel-sec">Görsel seç</button>
+            <input id="dosya" type="file" accept="image/*" hidden />
+          </div>
+          <p id="gorsel-durum" class="kucuk"></p>
+        </div>
+
+        <div class="kart">
+          <h2>Parça</h2>
+          <div id="parca-secim" class="secim">
+            <button data-n="12">12</button>
+            <button data-n="24">24</button>
+            <button data-n="60">60</button>
+            <button data-n="100">100</button>
+          </div>
+          <p id="parca-bilgi" class="kucuk"></p>
+          <h2>Şakalar</h2>
+          <div id="saka-secim" class="secim">
+            <button data-s="kapali">Kapalı</button>
+            <button data-s="az">Az</button>
+            <button data-s="cok">Çok</button>
+          </div>
+        </div>
+
+        <div class="alt">
+          <button id="basla" class="ana">Başla</button>
+          <p id="basla-ipucu" class="kucuk"></p>
+          <div class="satir">
+            <button id="lobi-geri" hidden>Geri dön</button>
+            <button id="lobi-baglanti" class="ikincil">Bağlantıyı test et</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="ekran-bekleme" class="ekran ortala" hidden>
+      <div class="kart giris">
+        <h1>Ortak Yapboz</h1>
+        <p id="bekleme-yazi">Odaya bağlanıyor…</p>
+        <div id="bekleme-cubuk" class="cubuk" hidden><div></div></div>
+        <p id="bekleme-hata" class="hata" hidden></p>
+        <button id="bekleme-baglanti" class="ikincil">Bağlantıyı test et</button>
+      </div>
+    </section>
+
+    <section id="ekran-oyun" class="ekran oyun" hidden>
+      <canvas id="tuval"></canvas>
+      <div class="ust-cubuk">
+        <span id="oyun-durum" class="durum"><span class="nokta"></span><span class="yazi">Bağlanıyor…</span></span>
+        <span class="bosluk"></span>
+        <button id="d-resim">Resim</button>
+        <button id="d-tuslar">Tuşlar</button>
+        <button id="d-baglanti">Bağlantı</button>
+        <label id="d-saka-etiket" class="sadece-host">Şakalar
+          <select id="d-saka">
+            <option value="kapali">Kapalı</option>
+            <option value="az">Az</option>
+            <option value="cok">Çok</option>
+          </select>
+        </label>
+        <button id="d-yeni" class="sadece-host">Yeni görsel</button>
+      </div>
+      <img id="resim-onizleme" alt="Yapbozun resmi" hidden />
+      <div id="tuslar" class="tuslar" hidden>
+        <p><b>Sol tık</b>: parçayı tut, bırak</p>
+        <p><b>Arkadaşının tuttuğu parçaya tıkla</b>: kapmaya çalış (hızlı tıkla)</p>
+        <p><b>Boşluk</b> ya da <b>sağ tık</b>: ele vur</p>
+        <p><b>F</b>: elinin altındaki parçayı ters çevir</p>
+        <p><b>Çift tık</b>: ters parçayı düzelt</p>
+        <p><b>E</b>: parçaya fiske at</p>
+        <p><b>Arkadaşının eline tıkla</b>: gıdıkla</p>
+        <p><b>Q</b>: beşlik</p>
+      </div>
+      <div id="dokunmatik" class="dokunmatik" hidden>
+        <button data-k="vur">Vur</button>
+        <button data-k="cevirSaka">Çevir</button>
+        <button data-k="fiske">Fiske</button>
+        <button data-k="beslik">Beşlik</button>
+      </div>
+      <div id="uyari" class="uyari" hidden></div>
+      <div id="kaplama" class="kaplama" hidden>
+        <div class="kart">
+          <p id="kaplama-yazi"></p>
+          <div id="kaplama-cubuk" class="cubuk" hidden><div></div></div>
+          <button id="kaplama-dugme" class="ana" hidden>Yeni görsel</button>
+        </div>
+      </div>
+      <div id="ipucu" class="ipucu" hidden></div>
+    </section>
+
+    <dialog id="baglanti-paneli">
+      <h2>Bağlantı</h2>
+      <table>
+        <tr><th>Sunucu</th><td id="bp-sunucu">Bağlanıyor…</td></tr>
+        <tr><th>Arkadaşın</th><td id="bp-arkadas">Bekleniyor</td></tr>
+        <tr><th>Gecikme</th><td id="bp-gecikme">-</td></tr>
+        <tr><th>Bağlantı türü</th><td id="bp-tur">-</td></tr>
+      </table>
+      <p id="bp-hata" class="hata" hidden></p>
+      <p class="kucuk">Gecikme, mesajın gidip gelme süresidir. Doğrudan bağlantıda veriler aranızda gider; aktarmalıda bir aracı sunucudan geçer.</p>
+      <form method="dialog"><button class="ana">Kapat</button></form>
+    </dialog>
+
+    <noscript>Bu oyun için JavaScript açık olmalı.</noscript>
+    <script src="vendor/peerjs.min.js"></script>
+    <script type="module" src="js/ana.js"></script>
+  </body>
+</html>

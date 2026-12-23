@@ -60,5 +60,12 @@ export const M = {
   hataTarayici: 'Bu tarayıcı WebRTC desteklemiyor. Chrome, Firefox, Edge ya da Safari\'nin güncel sürümünü kullan.',
   hataGenel: (t) => `Bağlantı hatası (${t}). Tekrar deneniyor.`,
   gorselBulunamadi: 'Bu odanın görseli bu tarayıcıda bulunamadı. Yeni görsel seç.',
-  ciftTiklaCevir: 'Ters parça: çevirmek için çift tıkla.',
+  ciftTiklaCevir: 'Bir parça ters döndü. Düzeltmek için çift tıkla.',
+  vuruldun: 'Eline vurdu.',
+  iskaladin: 'Iskaladın.',
+  hizliTikla: 'Hızlı tıkla',
+  kaptin: 'Parçayı aldın.',
+  kapamadin: 'Alamadın.',
+  parcaniKapti: 'Parçanı aldı.',
+  simdiOlmaz: 'Biraz bekle.',
 };

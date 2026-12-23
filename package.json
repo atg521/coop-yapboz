@@ -7,6 +7,8 @@
     "test": "node --test test/"
   },
   "devDependencies": {
+    "@napi-rs/canvas": "^0.1.80",
+    "happy-dom": "^21.0.4",
     "node-datachannel": "0.32.3",
     "peer": "1.0.2",
     "peerjs": "1.5.5"

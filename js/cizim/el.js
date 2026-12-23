@@ -328,13 +328,49 @@ export class ElAnimasyon {
   }
 }
 
-// Kolun ekranda nereden geleceği. yer: oyuncunun sırası; ben: kendi elim mi
+// Kolun ekranda nereden geleceği. Kendi kolum tercihen alttan, karşı kol tercihen üstten gelir; el başka bir
+// kenara çok yakınsa kol o kenardan gelir (ekranı boydan boya kesmesin). Kenar değişimi
+// gecikmeli (sık sık atlamasın) ve çapa yumuşakça kayar.
+export class KolCapasi {
+  constructor(ben) {
+    this.ben = ben;
+    this.kenar = ben ? 'alt' : 'ust';
+    this.x = null;
+    this.y = null;
+  }
+
+  noktasi(kenar, x, y, w, h, u) {
+    const kay = (merkez, deger) => merkez + (deger - merkez) * 0.8;
+    const d = u * 0.7;
+    if (kenar === 'alt') return { x: kay(w / 2, x), y: h + d };
+    if (kenar === 'ust') return { x: kay(w / 2, x), y: -d };
+    if (kenar === 'sol') return { x: -d, y: kay(h / 2, y) };
+    return { x: w + d, y: kay(h / 2, y) };
+  }
+
+  guncelle(dt, x, y, w, h, u) {
+    const adaylar = this.ben ? ['alt', 'sol', 'sag', 'ust'] : ['ust', 'sol', 'sag', 'alt'];
+    const uzaklik = { alt: h - y, ust: y, sol: x, sag: w - x };
+    let enIyi = this.kenar;
+    for (const k of adaylar) if (uzaklik[k] < uzaklik[enIyi] * 0.55) enIyi = k;
+    // ana kenara (alt/üst) dönüş daha kolay olsun
+    const ana = adaylar[0];
+    if (enIyi !== ana && uzaklik[ana] < uzaklik[enIyi] * 1.6) enIyi = ana;
+    this.kenar = enIyi;
+    const h0 = this.noktasi(this.kenar, x, y, w, h, u);
+    if (this.x === null) {
+      this.x = h0.x;
+      this.y = h0.y;
+    } else {
+      const k = 1 - Math.exp(-dt / 140);
+      this.x += (h0.x - this.x) * k;
+      this.y += (h0.y - this.y) * k;
+    }
+    return { x: this.x, y: this.y };
+  }
+}
+
+// Eski düz hesap (testler ve el pozu görüntüleri için)
 export function kolCapasi(yer, ben, x, y, w, h, u) {
-  const kaydir = (merkez, deger, oran) => merkez + (deger - merkez) * oran;
-  if (ben) return { x: kaydir(w / 2, x, 0.75), y: h + u * 0.6 };
-  // diğerleri: üst, sonra sol, sonra sağ
-  const sira = ['ust', 'sol', 'sag'][Math.max(0, yer - 1) % 3];
-  if (sira === 'ust') return { x: kaydir(w / 2, x, 0.75), y: -u * 0.6 };
-  if (sira === 'sol') return { x: -u * 0.6, y: kaydir(h / 2, y, 0.75) };
-  return { x: w + u * 0.6, y: kaydir(h / 2, y, 0.75) };
+  return new KolCapasi(ben).guncelle(16, x, y, w, h, u);
 }

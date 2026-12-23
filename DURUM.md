@@ -1,15 +1,17 @@
 # DURUM
 
-Son güncelleme: 2026-12-23 23:15 (TR)
+Son güncelleme: 2026-12-23 ~23:45 (TR)
 
 ## Biten
-- Repo açıldı, main'de README, gece-1 dalı açıldı.
+- Repo açıldı (özel), main'de README, gece-1 dalı.
+- Aşama 0: ARASTIRMA.md, PLAN.md, KARARLAR.md, KAYNAKLAR.md, NOTLAR.md.
 
 ## Şu an
-- Aşama 0: araştırma.
+- Aşama 1: senkron çekirdeği.
 
 ## Sıradaki
-- ARASTIRMA.md, PLAN.md
+- Çekirdek durum + host + istemci, sahte ağ testleri, gerçek WebRTC testleri.
 
 ## Bilinen sorunlar
-- Repo özel (private) açıldı; bu ortam herkese açık repo açamıyor. GitHub Pages için Emre'nin repoyu herkese açık yapması gerekecek.
+- Repo özel; Pages için herkese açık yapılmalı.
+- Bu ortamda tarayıcı yok; tarayıcıya özgü kısımlar burada çalıştırılamıyor.

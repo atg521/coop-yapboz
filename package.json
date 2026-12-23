@@ -1,0 +1,14 @@
+{
+  "name": "coop-yapboz",
+  "private": true,
+  "type": "module",
+  "description": "İki kişilik online yapboz. Oyun düz statik dosyalar; bu dosya sadece testler için.",
+  "scripts": {
+    "test": "node --test test/"
+  },
+  "devDependencies": {
+    "node-datachannel": "0.32.1",
+    "peer": "1.0.2",
+    "peerjs": "1.5.5"
+  }
+}

@@ -1,0 +1,138 @@
+// Oyuncunun kendi tarafı (host da bir oyuncudur).
+// Host'tan gelen olayları uygular, kendi tutmasını iyimser gösterir.
+
+import { bosDurum, olayUygula, kopya } from './durum.js';
+
+export class Oturum {
+  // gonder(mesaj): istekleri host'a yollar (host'ta doğrudan HostMantik'e gider)
+  // zamanDamgasi(): host saatine göre şimdi (tutma yarışını adil karara bağlamak için)
+  constructor({ oyuncuId, gonder, olayDinle, zamanDamgasi }) {
+    this.oyuncuId = oyuncuId;
+    this.zamanDamgasi = zamanDamgasi || (() => 0);
+    this.gonder = gonder;
+    this.olayDinle = olayDinle || (() => {});
+    this.durum = bosDurum();
+    this.tutma = null; // { g, no, ox, oy, onayli }
+    this.birakilan = {}; // gid -> {x, y}  host cevabı gelene kadar gösterilecek yer
+    this.el = { x: 0, y: 0 };
+    this.istekNo = 0;
+    this.birakGiden = new Set(); // onaylanmadan bırakılan tutma istekleri
+    this.eksikOlay = false;
+  }
+
+  durumAl(d) {
+    this.durum = kopya(d);
+    this.eksikOlay = false;
+    this.birakilan = {};
+    if (this.tutma) {
+      const g = this.durum.gruplar[this.tutma.g];
+      if (!g || g.t !== this.oyuncuId) this.tutma = null;
+      else {
+        this.tutma.onayli = true;
+        this.tutma.ox = g.ox;
+        this.tutma.oy = g.oy;
+      }
+    }
+    this.olayDinle({ tip: 'durum' });
+  }
+
+  olayAl(o) {
+    if (this.eksikOlay) return;
+    if (o.sira !== this.durum.sira + 1) {
+      // Güvenilir kanalda olmamalı; olursa tam durum iste
+      this.eksikOlay = true;
+      this.gonder({ t: 'durumIste' });
+      return;
+    }
+    olayUygula(this.durum, o);
+    const t = this.tutma;
+    switch (o.tip) {
+      case 'tutuldu':
+        if (o.o === this.oyuncuId) {
+          if (t && t.g === o.g && t.no === o.no) t.onayli = true;
+          else if (!this.birakGiden.has(o.no)) {
+            // bu tutmayı artık istemiyorum (ör. bağlantı koparken verilmiş): hemen bırak
+            this.gonder({ t: 'istek', ist: { tur: 'birak', g: o.g, x: this.durum.gruplar[o.g].x, y: this.durum.gruplar[o.g].y } });
+          }
+          this.birakGiden.delete(o.no);
+        } else if (t && t.g === o.g) this.tutma = null;
+        break;
+      case 'birakildi':
+        for (const b of o.birlesen) delete this.birakilan[b];
+        if (t && t.onayli && o.birlesen.includes(t.g)) this.tutma = null;
+        break;
+      case 'serbest':
+      case 'kaydir':
+        delete this.birakilan[o.g];
+        if (t && t.g === o.g && t.onayli) this.tutma = null;
+        break;
+      case 'yapboz':
+        this.tutma = null;
+        this.birakilan = {};
+        break;
+      default:
+        break;
+    }
+    this.olayDinle(o);
+  }
+
+  retAl(m) {
+    this.birakGiden.delete(m.no);
+    if (this.tutma && this.tutma.no === m.no) this.tutma = null;
+    delete this.birakilan[m.g];
+  }
+
+  // Elin altındaki grubu tutmaya çalış. hx, hy: el konumu (masa birimi).
+  tut(gid, hx, hy) {
+    const d = this.durum;
+    if (this.tutma || d.asama !== 'oyun') return false;
+    const g = d.gruplar[gid];
+    if (!g || g.t !== null || g.o) return false;
+    const no = ++this.istekNo;
+    const ox = hx - g.x;
+    const oy = hy - g.y;
+    this.tutma = { g: gid, no, ox, oy, onayli: false };
+    delete this.birakilan[gid];
+    this.gonder({ t: 'istek', ist: { tur: 'tut', g: gid, no, ox, oy, ts: Math.round(this.zamanDamgasi()) } });
+    return true;
+  }
+
+  birak() {
+    const t = this.tutma;
+    if (!t) return null;
+    const x = Math.round((this.el.x - t.ox) * 1000) / 1000;
+    const y = Math.round((this.el.y - t.oy) * 1000) / 1000;
+    this.tutma = null;
+    if (!t.onayli) this.birakGiden.add(t.no);
+    this.birakilan[t.g] = { x, y };
+    this.gonder({ t: 'istek', ist: { tur: 'birak', g: t.g, x, y } });
+    return { g: t.g, x, y };
+  }
+
+  istekGonder(ist) {
+    ist.no = ++this.istekNo;
+    this.gonder({ t: 'istek', ist });
+    return ist.no;
+  }
+
+  elHareket(x, y) {
+    this.el.x = x;
+    this.el.y = y;
+  }
+
+  // Çizim için grubun öteleme değeri. uzakEl(oyuncuId) -> {x,y} | null
+  grupKonumu(gid, uzakEl) {
+    const g = this.durum.gruplar[gid];
+    if (!g) return null;
+    if (this.tutma && this.tutma.g === gid) return { x: this.el.x - this.tutma.ox, y: this.el.y - this.tutma.oy, tutan: this.oyuncuId };
+    const b = this.birakilan[gid];
+    if (b && g.t === null) return { x: b.x, y: b.y, tutan: null };
+    if (g.t !== null && g.t !== this.oyuncuId) {
+      const e = uzakEl ? uzakEl(g.t) : null;
+      if (e) return { x: e.x - g.ox, y: e.y - g.oy, tutan: g.t };
+      return { x: g.x, y: g.y, tutan: g.t };
+    }
+    if (g.t === this.oyuncuId && b) return { x: b.x, y: b.y, tutan: null };
+    return { x: g.x, y: g.y, tutan: g.t };
+  }
+}

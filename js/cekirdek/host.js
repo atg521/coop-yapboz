@@ -1,6 +1,7 @@
 // Host: tek karar verici. İstekleri sırayla işler, numaralı olay üretir.
 
-import { olayUygula, birakmaSonucu, hepsiOturdu, yapbozKur, kopya, RENKLER, yuvarla } from './durum.js';
+import { olayUygula, birakmaSonucu, hepsiOturdu, yapbozKur, kopya, RENKLER, yuvarla, dondur, grupOrtasi } from './durum.js';
+import { AYARLAR } from '../ayarlar.js';
 
 const sonlu = (v) => typeof v === 'number' && Number.isFinite(v);
 
@@ -142,8 +143,11 @@ export class HostMantik {
         if (['kapali', 'az', 'cok'].includes(ist.sakaSeviye)) this.olay({ tip: 'ayar', sakaSeviye: ist.sakaSeviye });
         break;
       }
+      case 'dondur':
+        this.dondurIsle(oid, ist.g);
+        break;
       default:
-        if (this.sakaHost) this.sakaHost.istek(oid, ist);
+        if (this.sakaHost && AYARLAR.saka.tuslarAcik) this.sakaHost.istek(oid, ist);
     }
   }
 
@@ -193,13 +197,41 @@ export class HostMantik {
 
   birakIsle(oid, gid, bx, by) {
     const d = this.durum;
+    // grubun ortası masanın dışına çıkmasın (döndürülmüş grupta da)
     const m = d.yapboz.masa;
-    const x = Math.min(Math.max(bx, m.x - d.yapboz.gen), m.x + m.w);
-    const y = Math.min(Math.max(by, m.y - d.yapboz.yuk), m.y + m.h);
+    const g0 = d.gruplar[gid];
+    const [cx, cy] = grupOrtasi(d.yapboz, g0);
+    const [rx, ry] = dondur(g0.a || 0, cx, cy);
+    const px = Math.min(Math.max(bx + rx, m.x), m.x + m.w);
+    const py = Math.min(Math.max(by + ry, m.y), m.y + m.h);
+    const x = px - rx;
+    const y = py - ry;
     if (this.sakaHost) this.sakaHost.grupBirakildi(gid);
     const s = birakmaSonucu(d, gid, yuvarla(x), yuvarla(y));
     this.olay({ tip: 'birakildi', g: gid, ...s });
     if (hepsiOturdu(d)) this.olay({ tip: 'asama', asama: 'bitti' });
+  }
+
+  // Grubu 90° saat yönünde döndür. Tutan, tuttuğu grubu elinin etrafında; boştaki grubu herkes
+  // kendi ortası etrafında döndürebilir. Oturmuş ya da başkasının tuttuğu grup dönmez.
+  dondurIsle(oid, gid) {
+    const d = this.durum;
+    const g = d.gruplar[gid];
+    if (d.asama !== 'oyun' || !g || g.o || g.r) return;
+    if (g.t !== null && g.t !== oid) return;
+    const a = g.a || 0;
+    const a2 = (a + 1) % 4;
+    if (g.t === oid) {
+      const hx = g.x + g.ox;
+      const hy = g.y + g.oy;
+      const [ox, oy] = dondur(1, g.ox, g.oy);
+      this.olay({ tip: 'dondu', g: gid, o: oid, a: a2, x: yuvarla(hx - ox), y: yuvarla(hy - oy), ox: yuvarla(ox), oy: yuvarla(oy) });
+      return;
+    }
+    const [cx, cy] = grupOrtasi(d.yapboz, g);
+    const [px, py] = dondur(a, cx, cy);
+    const [qx, qy] = dondur(a2, cx, cy);
+    this.olay({ tip: 'dondu', g: gid, o: oid, a: a2, x: yuvarla(g.x + px - qx), y: yuvarla(g.y + py - qy) });
   }
 
   // Elin konumu: tutulan grup bu konuma bağlı (anlık, olay değil)
@@ -213,8 +245,8 @@ export class HostMantik {
     g.y = y - g.oy;
   }
 
-  yeniYapboz({ tohum, sutun, satir, gen, yuk, gorselHash, adet }) {
-    const kur = yapbozKur({ tohum, sutun, satir, gen, yuk, gorselHash, adet });
+  yeniYapboz({ tohum, sutun, satir, gen, yuk, gorselHash, adet, donuk }) {
+    const kur = yapbozKur({ tohum, sutun, satir, gen, yuk, gorselHash, adet, donuk });
     this.gorselHazir = {};
     this.bekleyenTut.clear();
     if (gorselHash) this.gorselHazir[this.hostId] = gorselHash;

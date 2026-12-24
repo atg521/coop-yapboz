@@ -69,6 +69,11 @@ export const M = {
   kapamadin: 'Alamadın.',
   parcaniKapti: 'Parçanı aldı.',
   simdiOlmaz: 'Şimdi olmaz.',
+  ipucuFare: 'Sürükle: taşı. Tıkla: döndür. Tekerlek: yakınlaştır.',
+  ipucuDokunmatik: 'Sürükle: taşı. Dokun: döndür. İki parmak: yakınlaştır.',
+  resmiBuyut: 'Resmi büyüt',
+  resmiKucult: 'Resmi küçült',
+  yerinde: (n, t) => `Yerinde: ${n} / ${t}`,
   // bağlantı adımları (panelde ve bekleme ekranında)
   adim: {
     basliyor: 'Başlıyor…',

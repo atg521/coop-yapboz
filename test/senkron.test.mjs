@@ -172,6 +172,13 @@ test('500 rastgele hamle, 150 ms ± 50 ms: iki taraf birebir aynı', () => {
     let hamle = 0;
     let tur = 0;
     const sayac = { tut: 0, tasi: 0, birak: 0 };
+    // birleşmeleri tüm koşu boyunca say (son yapboz yeni başlamış olabilir)
+    let birlesme = 0;
+    const hostOlay = o.host.host.olay.bind(o.host.host);
+    o.host.host.olay = (ol) => {
+      if (ol.tip === 'birakildi' && ol.birlesen && ol.birlesen.length > 1) birlesme++;
+      return hostOlay(ol);
+    };
     while (hamle < 500) {
       if (++tur > 5000) {
         const tutulan = Object.entries(o.host.host.durum.gruplar).filter(([, g]) => g.t !== null || !g.o).map(([k, g]) => `${k}:t=${g.t},o=${g.o}`);
@@ -199,9 +206,10 @@ test('500 rastgele hamle, 150 ms ± 50 ms: iki taraf birebir aynı', () => {
     assert.ok(Object.values(d.gruplar).every((g) => g.t === null), 'bırakılmış hiçbir parça tutulu kalmamalı');
     const oturan = Object.values(d.gruplar).filter((g) => g.o).reduce((t, g) => t + g.p.length, 0);
     const grup = Object.keys(d.gruplar).length;
-    console.log(`  ${adet} parça: ${hamle} hamle ${JSON.stringify(sayac)}, ${grup} grup, ${oturan} parça oturdu, özet ${ozet}`);
+    console.log(`  ${adet} parça: ${hamle} hamle ${JSON.stringify(sayac)}, ${birlesme} birleşme, ${grup} grup, ${oturan} parça oturdu, özet ${ozet}`);
     assert.ok(sayac.birak > 50);
-    assert.ok(grup < d.yapboz.adet, 'en az bir birleşme olmalı');
+    assert.ok(birlesme > 0, 'en az bir birleşme olmalı');
+    if (!sayac.yeni) assert.ok(grup < d.yapboz.adet, 'yeni yapboz açılmadıysa masada birleşmiş grup olmalı');
   }
 });
 

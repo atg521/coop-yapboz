@@ -8,6 +8,7 @@
   },
   "devDependencies": {
     "@napi-rs/canvas": "^0.1.80",
+    "@webxr-input-profiles/assets": "^1.0.20",
     "happy-dom": "^21.0.4",
     "node-datachannel": "0.32.3",
     "peer": "1.0.2",

@@ -1,7 +1,7 @@
 // Oyuncunun kendi tarafı (host da bir oyuncudur).
 // Host'tan gelen olayları uygular, kendi tutmasını iyimser gösterir.
 
-import { bosDurum, olayUygula, kopya } from './durum.js';
+import { bosDurum, olayUygula, kopya, dondur } from './durum.js';
 
 export class Oturum {
   // gonder(mesaj): istekleri host'a yollar (host'ta doğrudan HostMantik'e gider)
@@ -12,12 +12,13 @@ export class Oturum {
     this.gonder = gonder;
     this.olayDinle = olayDinle || (() => {});
     this.durum = bosDurum();
-    this.tutma = null; // { g, no, ox, oy, onayli }
+    this.tutma = null; // { g, no, ox, oy, onayli, don }  don: host'a gidip dönmesi beklenen döndürme sayısı
     this.birakilan = {}; // gid -> {x, y}  host cevabı gelene kadar gösterilecek yer
     this.el = { x: 0, y: 0 };
     this.istekNo = 0;
     this.birakGiden = new Set(); // onaylanmadan bırakılan tutma istekleri
     this.eksikOlay = false;
+    this.donBekleyen = new Map(); // gid -> zaman  (boştaki grubu döndürme isteği yolda)
   }
 
   durumAl(d) {
@@ -31,6 +32,7 @@ export class Oturum {
         this.tutma.onayli = true;
         this.tutma.ox = g.ox;
         this.tutma.oy = g.oy;
+        this.tutma.don = 0;
       }
     }
     this.sahipsizBirak();
@@ -89,6 +91,16 @@ export class Oturum {
       case 'yapboz':
         this.tutma = null;
         this.birakilan = {};
+        this.donBekleyen.clear();
+        break;
+      case 'dondu':
+        if (o.o === this.oyuncuId) this.donBekleyen.delete(o.g);
+        if (t && t.g === o.g && o.ox !== undefined && o.o === this.oyuncuId) {
+          t.ox = o.ox;
+          t.oy = o.oy;
+          t.don = Math.max(0, (t.don || 0) - 1);
+        }
+        if (this.birakilan[o.g]) this.birakilan[o.g].donSayi = Math.max(0, (this.birakilan[o.g].donSayi || 0) - 1);
         break;
       case 'cekismeSonu':
         if (o.iptal) break;
@@ -127,23 +139,54 @@ export class Oturum {
     if (this.tutma || d.asama !== 'oyun') return false;
     const g = d.gruplar[gid];
     if (!g || g.t !== null || g.o) return false;
+    // döndürme isteği yoldaysa (bir saniyeden kısa süredir) bekle: konumu değişecek
+    const db = this.donBekleyen.get(gid);
+    if (db !== undefined && this.zamanDamgasi() - db < 1000) return false;
     const no = ++this.istekNo;
     const ox = hx - g.x;
     const oy = hy - g.y;
-    this.tutma = { g: gid, no, ox, oy, onayli: false };
+    this.tutma = { g: gid, no, ox, oy, onayli: false, don: 0 };
     delete this.birakilan[gid];
     this.gonder({ t: 'istek', ist: { tur: 'tut', g: gid, no, ox, oy, ts: Math.round(this.zamanDamgasi()), yn: d.yapbozNo } });
+    return true;
+  }
+
+  // Tutulan grubun elden uzaklığı ve açısı, yoldaki döndürmeler dahil
+  tutmaGorunumu() {
+    const t = this.tutma;
+    if (!t) return null;
+    const g = this.durum.gruplar[t.g];
+    const k = t.don || 0;
+    const [ox, oy] = dondur(k, t.ox, t.oy);
+    return { ox, oy, a: (((g && g.a) || 0) + k) % 4 };
+  }
+
+  // Grubu 90° döndür. Tuttuğum grup elimin etrafında hemen döner (host onaylar).
+  dondur(gid) {
+    const d = this.durum;
+    if (d.asama !== 'oyun') return false;
+    const g = d.gruplar[gid];
+    if (!g || g.o || g.r) return false;
+    if (this.tutma && this.tutma.g === gid) {
+      if (!this.tutma.onayli) return false;
+      this.tutma.don = (this.tutma.don || 0) + 1;
+    } else {
+      if (g.t !== null || this.tutma) return false;
+      this.donBekleyen.set(gid, this.zamanDamgasi());
+    }
+    this.istekGonder({ tur: 'dondur', g: gid });
     return true;
   }
 
   birak() {
     const t = this.tutma;
     if (!t) return null;
-    const x = Math.round((this.el.x - t.ox) * 1000) / 1000;
-    const y = Math.round((this.el.y - t.oy) * 1000) / 1000;
+    const gr = this.tutmaGorunumu();
+    const x = Math.round((this.el.x - gr.ox) * 1000) / 1000;
+    const y = Math.round((this.el.y - gr.oy) * 1000) / 1000;
     this.tutma = null;
     if (!t.onayli) this.birakGiden.add(t.no);
-    this.birakilan[t.g] = { x, y };
+    this.birakilan[t.g] = { x, y, a: gr.a, donSayi: t.don || 0 };
     this.gonder({ t: 'istek', ist: { tur: 'birak', g: t.g, x, y, yn: this.durum.yapbozNo } });
     return { g: t.g, x, y };
   }
@@ -164,15 +207,21 @@ export class Oturum {
   grupKonumu(gid, uzakEl) {
     const g = this.durum.gruplar[gid];
     if (!g) return null;
-    if (this.tutma && this.tutma.g === gid) return { x: this.el.x - this.tutma.ox, y: this.el.y - this.tutma.oy, tutan: this.oyuncuId };
+    const a = g.a || 0;
+    if (this.tutma && this.tutma.g === gid) {
+      const gr = this.tutmaGorunumu();
+      return { x: this.el.x - gr.ox, y: this.el.y - gr.oy, a: gr.a, tutan: this.oyuncuId };
+    }
     const b = this.birakilan[gid];
-    if (b && g.t === null) return { x: b.x, y: b.y, tutan: null };
+    // bırakırken yoldaki döndürmeler henüz gelmediyse bıraktığım açıyı göster
+    const ba = b ? (b.donSayi ? b.a : a) : a;
+    if (b && g.t === null) return { x: b.x, y: b.y, a: ba, tutan: null };
     if (g.t !== null && g.t !== this.oyuncuId) {
       const e = uzakEl ? uzakEl(g.t) : null;
-      if (e) return { x: e.x - g.ox, y: e.y - g.oy, tutan: g.t };
-      return { x: g.x, y: g.y, tutan: g.t };
+      if (e) return { x: e.x - g.ox, y: e.y - g.oy, a, tutan: g.t };
+      return { x: g.x, y: g.y, a, tutan: g.t };
     }
-    if (g.t === this.oyuncuId && b) return { x: b.x, y: b.y, tutan: null };
-    return { x: g.x, y: g.y, tutan: g.t };
+    if (g.t === this.oyuncuId && b) return { x: b.x, y: b.y, a: ba, tutan: null };
+    return { x: g.x, y: g.y, a, tutan: g.t };
   }
 }

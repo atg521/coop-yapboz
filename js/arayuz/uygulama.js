@@ -45,7 +45,71 @@ async function kayittanTuval(kayit) {
   return c;
 }
 
-export function uygulamaBaslat({ Peer }) {
+// Sekme kopyası: tarayıcının "sekmeyi çoğalt" komutu sekme deposunu (sessionStorage) da kopyalar.
+// Kopya sekme kendini aynı oyuncu (ve oda kuransa host) sanırdı. Açılışta aynı tarayıcıdaki
+// açık sekmelere sorulur; aynı oyuncu kimliğiyle açık bir sekme cevap verirse bu sekme kopyadır:
+// yeni oyuncu kimliği alır ve misafir olarak girer.
+const SEKME_KANALI = 'cy-sekmeler';
+const SEKME_BEKLEME = 250; // ms
+let sekmeKanali = null;
+
+function sekmeKanaliAc() {
+  if (sekmeKanali || typeof BroadcastChannel === 'undefined') return sekmeKanali;
+  try {
+    sekmeKanali = new BroadcastChannel(SEKME_KANALI);
+  } catch (e) {
+    sekmeKanali = null;
+  }
+  return sekmeKanali;
+}
+
+// Diğer sekmelerin sorusuna bu sekmenin oyuncu kimliğiyle cevap ver
+function sekmeCevapla() {
+  const k = sekmeKanaliAc();
+  if (!k) return;
+  k.addEventListener('message', (e) => {
+    const m = e.data || {};
+    const ben = oturumDeposu.al('cy:oyuncu');
+    if (m.t === 'kimVar' && ben && m.oyuncu === ben && m.sekme !== sekmeNo) k.postMessage({ t: 'benVarim', oyuncu: ben, sekme: sekmeNo, icin: m.sekme });
+  });
+}
+
+const sekmeNo = rastgeleKimlik(8);
+
+// true: aynı oyuncu kimliğiyle açık başka bir sekme var (bu sekme kopya)
+export function sekmeKopyasiMi(bekleme = SEKME_BEKLEME) {
+  const k = sekmeKanaliAc();
+  const ben = oturumDeposu.al('cy:oyuncu');
+  if (!k || !ben) return Promise.resolve(false);
+  return new Promise((coz) => {
+    const dinle = (e) => {
+      const m = e.data || {};
+      if (m.t === 'benVarim' && m.icin === sekmeNo && m.oyuncu === ben) {
+        k.removeEventListener('message', dinle);
+        clearTimeout(zaman);
+        coz(true);
+      }
+    };
+    const zaman = setTimeout(() => {
+      k.removeEventListener('message', dinle);
+      coz(false);
+    }, bekleme);
+    k.addEventListener('message', dinle);
+    k.postMessage({ t: 'kimVar', oyuncu: ben, sekme: sekmeNo });
+  });
+}
+
+export async function uygulamaBaslat({ Peer }) {
+  if (await sekmeKopyasiMi()) {
+    // kopya sekme: kendi kimliğini al, oda kuranlığı (host) bırak
+    oturumDeposu.sil('cy:oyuncu');
+    oturumDeposu.sil('cy:hostOda');
+  }
+  sekmeCevapla();
+  uygulamaKur({ Peer });
+}
+
+function uygulamaKur({ Peer }) {
   if (!Peer || typeof RTCPeerConnection === 'undefined') {
     ekranGoster('bekleme');
     $('bekleme-yazi').textContent = M.hataTarayici;
@@ -135,16 +199,16 @@ class Oda {
     this.ekranSec();
   }
 
-  basla({ gorsel, adet, saka, tohum, duzen }) {
+  basla({ gorsel, adet, saka, donuk, tohum, duzen }) {
     const d = this.oda.durum;
     if (d.yapboz && d.asama === 'oyun' && !confirm(M.yeniGorselOnay)) return;
-    if (saka !== d.sakaSeviye) this.oda.oturum.istekGonder({ tur: 'ayar', sakaSeviye: saka });
+    if (AYARLAR.saka.tuslarAcik && saka !== d.sakaSeviye) this.oda.oturum.istekGonder({ tur: 'ayar', sakaSeviye: saka });
     gorselDeposu.koy({ hash: gorsel.hash, mime: gorsel.mime, baytlar: gorsel.baytlar, gen: gorsel.gen, yuk: gorsel.yuk });
     this.gonderici.ayarla({ hash: gorsel.hash, mime: gorsel.mime, b64: gorsel.b64 });
     this.oyun.gorselAyarla(gorsel.hash, gorsel.tuval);
     this.aktarimOrani = 0;
     this.lobiAcik = false;
-    this.oda.host.yeniYapboz({ tohum, sutun: duzen.sutun, satir: duzen.satir, gen: gorsel.gen, yuk: gorsel.yuk, gorselHash: gorsel.hash, adet: duzen.adet });
+    this.oda.host.yeniYapboz({ tohum, sutun: duzen.sutun, satir: duzen.satir, gen: gorsel.gen, yuk: gorsel.yuk, gorselHash: gorsel.hash, adet: duzen.adet, donuk: donuk !== false });
     this.ekranSec();
   }
 
@@ -189,7 +253,7 @@ class Oda {
   olay(o) {
     if (!this.oyun) return; // kurulum sırasında gelen ilk olaylar
     if (o.tip === 'yapboz') this.aktarimOrani = this.rol === 'host' ? 0 : null;
-    if (o.tip === 'ayar') $('d-saka').value = o.sakaSeviye;
+    if (o.tip === 'ayar' && $('d-saka')) $('d-saka').value = o.sakaSeviye;
     this.ekranSec();
   }
 
@@ -342,18 +406,24 @@ class Oda {
   dugmeleriKur() {
     const host = this.rol === 'host';
     for (const e of document.querySelectorAll('.sadece-host')) e.hidden = !host;
-    $('d-saka').value = this.oda.durum.sakaSeviye;
-    $('d-saka').onchange = (e) => this.oda.oturum.istekGonder({ tur: 'ayar', sakaSeviye: e.target.value });
+    if ($('d-saka')) {
+      $('d-saka').value = this.oda.durum.sakaSeviye;
+      $('d-saka').onchange = (e) => this.oda.oturum.istekGonder({ tur: 'ayar', sakaSeviye: e.target.value });
+    }
     $('d-yeni').onclick = () => {
       this.lobiAcik = true;
       this.ekranSec();
     };
+    // resim hep sağ üstte küçük durur; düğme büyütür ya da küçültür
     $('d-resim').onclick = () => {
       $('tuslar').hidden = true;
-      $('resim-onizleme').hidden = !$('resim-onizleme').hidden;
+      const r = $('resim-onizleme');
+      r.classList.toggle('buyuk');
+      $('d-resim').textContent = r.classList.contains('buyuk') ? M.resmiKucult : M.resmiBuyut;
     };
     $('d-tuslar').onclick = () => {
-      $('resim-onizleme').hidden = true;
+      $('resim-onizleme').classList.remove('buyuk');
+      $('d-resim').textContent = M.resmiBuyut;
       $('tuslar').hidden = !$('tuslar').hidden;
     };
     $('d-baglanti').onclick = () => this.panelAc();

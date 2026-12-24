@@ -41,18 +41,17 @@
         <div class="kart">
           <h2>Parça</h2>
           <div id="parca-secim" class="secim">
-            <button data-n="12">12</button>
-            <button data-n="24">24</button>
             <button data-n="60">60</button>
             <button data-n="100">100</button>
+            <button data-n="150">150</button>
           </div>
           <p id="parca-bilgi" class="kucuk"></p>
-          <h2>Şakalar</h2>
-          <div id="saka-secim" class="secim">
-            <button data-s="kapali">Kapalı</button>
-            <button data-s="az">Az</button>
-            <button data-s="cok">Çok</button>
+          <h2>Döndürme</h2>
+          <div id="donme-secim" class="secim">
+            <button data-d="1">Açık</button>
+            <button data-d="0">Kapalı</button>
           </div>
+          <p class="kucuk">Açıkken parçalar dönük gelir. Döndürmek için parçaya tıkla.</p>
         </div>
 
         <div class="alt">
@@ -80,35 +79,33 @@
       <canvas id="tuval"></canvas>
       <div class="ust-cubuk">
         <span id="oyun-durum" class="durum"><span class="nokta"></span><span class="yazi">Bağlanıyor…</span></span>
+        <span id="parca-sayac" class="sayac"></span>
         <span class="bosluk"></span>
-        <button id="d-resim">Resim</button>
+        <button id="d-resim" title="Resmi büyüt ya da küçült">Resmi büyüt</button>
         <button id="d-tuslar">Tuşlar</button>
         <button id="d-baglanti">Bağlantı</button>
-        <label id="d-saka-etiket" class="sadece-host">Şakalar
-          <select id="d-saka">
-            <option value="kapali">Kapalı</option>
-            <option value="az">Az</option>
-            <option value="cok">Çok</option>
-          </select>
-        </label>
         <button id="d-yeni" class="sadece-host">Yeni görsel</button>
       </div>
-      <img id="resim-onizleme" alt="Yapbozun resmi" hidden />
+      <img id="resim-onizleme" alt="Yapbozun resmi" />
       <div id="tuslar" class="tuslar" hidden>
-        <p><b>Sol tık</b>: parçayı tut, bırak</p>
-        <p><b>Arkadaşının tuttuğu parçaya tıkla</b>: kapmaya çalış (hızlı tıkla)</p>
-        <p><b>Boşluk</b> ya da <b>sağ tık</b>: ele vur</p>
-        <p><b>F</b>: elinin altındaki parçayı ters çevir</p>
-        <p><b>Çift tık</b>: ters parçayı düzelt</p>
-        <p><b>E</b>: parçaya fiske at</p>
-        <p><b>Arkadaşının eline tıkla</b>: gıdıkla</p>
-        <p><b>Q</b>: beşlik</p>
+        <p><b>Basılı tut ve sürükle</b>: parçayı taşı</p>
+        <p><b>Parçaya tıkla</b> ya da tutarken <b>R</b> veya <b>sağ tık</b>: 90° döndür</p>
+        <p><b>Tekerlek</b>: yakınlaştır, uzaklaştır</p>
+        <p><b>Boş yeri sürükle</b>: masayı kaydır</p>
+        <p><b>0</b>: masanın tamamını göster</p>
+        <p>Dokunmatikte: <b>iki parmak</b> ile yakınlaştır ve kaydır, tutarken <b>ikinci parmakla dokun</b>: döndür</p>
       </div>
       <div id="dokunmatik" class="dokunmatik" hidden>
         <button data-k="vur">Vur</button>
         <button data-k="cevirSaka">Çevir</button>
         <button data-k="fiske">Fiske</button>
         <button data-k="beslik">Beşlik</button>
+      </div>
+      <p id="alt-ipucu" class="alt-ipucu"></p>
+      <div id="masa-dugmeler" class="masa-dugmeler">
+        <button id="d-yakin" title="Yakınlaştır">+</button>
+        <button id="d-uzak" title="Uzaklaştır">−</button>
+        <button id="d-tumu" title="Masanın tamamını göster">Tümü</button>
       </div>
       <div id="uyari" class="uyari" hidden></div>
       <div id="kaplama" class="kaplama" hidden>

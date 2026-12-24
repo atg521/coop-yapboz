@@ -17,6 +17,13 @@ export const oturumDeposu = {
       /* kota dolu ya da kapalı */
     }
   },
+  sil(k) {
+    try {
+      sessionStorage.removeItem(k);
+    } catch (e) {
+      /* kapalı */
+    }
+  },
 };
 
 function dbAc() {

@@ -18,7 +18,13 @@ export function baslat(dosya, args = [], env = {}) {
   p.stderr.on('data', (d) => (p.kayit += d));
   let no = 0;
   const bekleyen = new Map();
+  p.sekmeGrubu = env.SEKME_GRUBU || null;
   p.on('message', (m) => {
+    // aynı "tarayıcının" sekmeleri arasında BroadcastChannel iletisi
+    if (m.bk) {
+      for (const q of surecler) if (q !== p && q.sekmeGrubu && q.sekmeGrubu === p.sekmeGrubu && q.connected) q.send({ bk: m.bk });
+      return;
+    }
     if (m.id && bekleyen.has(m.id)) {
       bekleyen.get(m.id)(m);
       bekleyen.delete(m.id);

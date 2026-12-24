@@ -290,16 +290,57 @@ input[type='text'] {
   align-items: center;
 }
 
+/* referans resim: hep sağ üstte, küçük. Masa bu genişliğin solundaki alana sığdırılır
+   (oyun-ekrani.js resimGenisligi ile aynı ölçü). */
 #resim-onizleme {
   position: absolute;
   right: 12px;
   top: 60px;
-  max-width: min(34vw, 360px);
-  max-height: 40vh;
+  width: clamp(90px, 22vw, 220px);
+  max-height: 34vh;
+  object-fit: contain;
+  object-position: top right;
+  background: #fff;
   border: 3px solid #fff;
   border-radius: 6px;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
   pointer-events: none;
+}
+
+#resim-onizleme.buyuk {
+  width: min(60vw, 560px);
+  max-height: 70vh;
+  z-index: 3;
+}
+
+.ust-cubuk .sayac {
+  font-size: 14px;
+  color: #555;
+  white-space: nowrap;
+}
+
+.alt-ipucu {
+  position: absolute;
+  left: 12px;
+  bottom: 10px;
+  margin: 0;
+  font-size: 13px;
+  color: rgba(40, 28, 18, 0.7);
+  pointer-events: none;
+}
+
+.masa-dugmeler {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  display: flex;
+  gap: 6px;
+}
+
+.masa-dugmeler button {
+  min-width: 40px;
+  padding: 6px 10px;
+  font-size: 16px;
 }
 
 .tuslar {

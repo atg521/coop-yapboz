@@ -14,7 +14,7 @@ export function baglan(o) {
   return [a, b];
 }
 
-export function kur(tohum, adet = 12, ag = AG) {
+export function kur(tohum, adet = 12, ag = AG, { donuk = false } = {}) {
   const sim = new Simulasyon(tohum);
   const kayit = { d: null };
   const host = new HostOda({ oyuncuId: 'H', saat: sim.saat, zamanla: (ms, f) => sim.zamanla(ms, f), kaydet: (d) => (kayit.d = kopya(d)) });
@@ -23,7 +23,7 @@ export function kur(tohum, adet = 12, ag = AG) {
   o.kanal = baglan(o);
   sim.ilerle(1000);
   const dz = parcaDuzeni(1600, 1200, adet);
-  host.host.yeniYapboz({ tohum: tohum * 31 + 7, sutun: dz.sutun, satir: dz.satir, gen: 1600, yuk: 1200, gorselHash: null, adet: dz.adet });
+  host.host.yeniYapboz({ tohum: tohum * 31 + 7, sutun: dz.sutun, satir: dz.satir, gen: 1600, yuk: 1200, gorselHash: null, adet: dz.adet, donuk });
   sim.ilerle(1000);
   const tik = () => {
     o.host.elGonder();

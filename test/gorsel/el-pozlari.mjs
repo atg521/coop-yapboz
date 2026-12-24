@@ -1,7 +1,12 @@
 // El pozlarının ekran görüntüsü: test/cikti/el-pozlari.png
-import { createCanvas } from '@napi-rs/canvas';
+import { createCanvas, loadImage } from '@napi-rs/canvas';
 import fs from 'node:fs';
-import { ElAnimasyon, POZLAR } from '../../js/cizim/el.js';
+import { ElAnimasyon, POZLAR, elResimleriAyarla } from '../../js/cizim/el.js';
+
+elResimleriAyarla(
+  await loadImage(new URL('../../assets/el/el.png', import.meta.url).pathname),
+  await loadImage(new URL('../../assets/el/el-golge.png', import.meta.url).pathname),
+);
 
 const pozlar = Object.keys(POZLAR);
 const hucre = 260;

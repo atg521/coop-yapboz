@@ -1,5 +1,6 @@
 // Parça kesimi. Aynı (tohum, sütun, satır, en, boy) her iki tarafta birebir aynı yolları verir.
-// Sadece toplama, çarpma, bölme kullanılır (trigonometri yok), sonuç her motorda aynı.
+// Sadece toplama, çarpma, bölme ve karekök kullanılır (trigonometri yok), sonuç her motorda aynı.
+// Kesim yalnız çizimi belirler; oyun durumu (birleşme, oturma) parça ızgarasına göre hesaplanır.
 
 import { rastgeleUret } from './rastgele.js';
 
@@ -20,16 +21,22 @@ export function parcaDuzeni(gen, yuk, adet) {
   return { sutun: enIyi.sutun, satir: enIyi.satir, adet: enIyi.sutun * enIyi.satir, parcaOrani: enIyi.oran };
 }
 
+// Düzensiz kesim: diş yeri, boyu, boyun genişliği ve eğimi parçadan parçaya değişir;
+// köşeler hafifçe kayar, kenarın omuzları hafif dalgalı. Parçalar biçiminden ayırt edilebilsin diye.
 function kenarParametresi(rnd) {
   return {
     d: rnd() < 0.5 ? -1 : 1,
-    merkez: 0.44 + rnd() * 0.12,
-    boyun: 0.085 * (0.9 + rnd() * 0.2),
-    kafa: 0.17 * (0.9 + rnd() * 0.2),
-    yukseklik: 0.25 * (0.9 + rnd() * 0.18),
-    egim: (rnd() - 0.5) * 0.04,
+    merkez: 0.36 + rnd() * 0.28,
+    boyun: 0.075 + rnd() * 0.035,
+    kafa: 0.14 + rnd() * 0.07,
+    yukseklik: 0.2 + rnd() * 0.1,
+    egim: (rnd() - 0.5) * 0.12,
+    omuz1: (rnd() - 0.5) * 0.08,
+    omuz2: (rnd() - 0.5) * 0.08,
   };
 }
+
+const KOSE_KAYMASI = 0.09; // iç köşelerin en çok kayması, parça kısa kenarına oranla
 
 // Kenar şekli, kenar boyunca t (mutlak uzunluk) ve dik n (mutlak, dışa doğru) noktaları.
 // 4 kübik Bezier: omuz -> boyun -> tepe -> boyun -> omuz.
@@ -41,11 +48,13 @@ function kenarNoktalari(L, s, p) {
   const e = p.egim * s;
   const a = cx - boyun;
   const b = cx + boyun;
+  const o1 = (p.omuz1 || 0) * s;
+  const o2 = (p.omuz2 || 0) * s;
   return [
-    [a * 0.5, 0, a + 0.03 * s, -0.02 * s, a, 0.03 * s],
+    [a * 0.5, o1, a + 0.03 * s, -0.02 * s + o1 * 0.5, a, 0.03 * s],
     [a - 0.07 * s, 0.1 * s, cx - kafa + e, h, cx + e, h],
     [cx + kafa + e, h, b + 0.07 * s, 0.1 * s, b, 0.03 * s],
-    [b - 0.03 * s, -0.02 * s, b + (L - b) * 0.5, 0, L, 0],
+    [b - 0.03 * s, -0.02 * s + o2 * 0.5, b + (L - b) * 0.5, o2, L, 0],
   ];
 }
 
@@ -94,15 +103,37 @@ export function kesimOlustur({ tohum, sutun, satir, gen, yuk }) {
     dikey.push(satirK);
   }
 
+  // köşe noktaları: dış kenardakiler kenar boyunca, içtekiler her yöne biraz kayar
+  const kose = [];
+  for (let r = 0; r <= satir; r++) {
+    const sira = [];
+    for (let c = 0; c <= sutun; c++) {
+      let x = c * pw;
+      let y = r * ph;
+      const kx = (rnd() - 0.5) * 2 * KOSE_KAYMASI * s;
+      const ky = (rnd() - 0.5) * 2 * KOSE_KAYMASI * s;
+      if (c > 0 && c < sutun) x += kx;
+      if (r > 0 && r < satir) y += ky;
+      sira.push([x, y]);
+    }
+    kose.push(sira);
+  }
+  const kenar = (S, E, p) => {
+    const dx = E[0] - S[0];
+    const dy = E[1] - S[1];
+    const L = Math.sqrt(dx * dx + dy * dy);
+    const u = [dx / L, dy / L];
+    return kenarDunyaya(S, u, [-u[1] * p.d, u[0] * p.d], kenarNoktalari(L, s, p));
+  };
   const yatayKomut = (r, c) => {
-    const p = yatay[r][c];
-    const S = [c * pw, (r + 1) * ph];
-    return { S, E: [(c + 1) * pw, (r + 1) * ph], k: kenarDunyaya(S, [1, 0], [0, p.d], kenarNoktalari(pw, s, p)) };
+    const S = kose[r + 1][c];
+    const E = kose[r + 1][c + 1];
+    return { S, E, k: kenar(S, E, yatay[r][c]) };
   };
   const dikeyKomut = (r, c) => {
-    const p = dikey[r][c];
-    const S = [(c + 1) * pw, r * ph];
-    return { S, E: [(c + 1) * pw, (r + 1) * ph], k: kenarDunyaya(S, [0, 1], [p.d, 0], kenarNoktalari(ph, s, p)) };
+    const S = kose[r][c + 1];
+    const E = kose[r + 1][c + 1];
+    return { S, E, k: kenar(S, E, dikey[r][c]) };
   };
 
   const parcalar = [];
@@ -111,29 +142,31 @@ export function kesimOlustur({ tohum, sutun, satir, gen, yuk }) {
       const id = r * sutun + c;
       const x0 = c * pw;
       const y0 = r * ph;
-      const x1 = (c + 1) * pw;
-      const y1 = (r + 1) * ph;
-      const yol = [['M', x0, y0]];
+      const [ax, ay] = kose[r][c];
+      const [bx, by] = kose[r][c + 1];
+      const [cx2, cy2] = kose[r + 1][c + 1];
+      const [dx2, dy2] = kose[r + 1][c];
+      const yol = [['M', ax, ay]];
       // üst: soldan sağa
-      if (r === 0) yol.push(['L', x1, y0]);
+      if (r === 0) yol.push(['L', bx, by]);
       else yol.push(...yatayKomut(r - 1, c).k);
       // sağ: yukarıdan aşağı
-      if (c === sutun - 1) yol.push(['L', x1, y1]);
+      if (c === sutun - 1) yol.push(['L', cx2, cy2]);
       else yol.push(...dikeyKomut(r, c).k);
       // alt: sağdan sola
-      if (r === satir - 1) yol.push(['L', x0, y1]);
+      if (r === satir - 1) yol.push(['L', dx2, dy2]);
       else {
         const e = yatayKomut(r, c);
         yol.push(...tersCevir(e.S, e.k));
       }
       // sol: aşağıdan yukarı
-      if (c === 0) yol.push(['L', x0, y0]);
+      if (c === 0) yol.push(['L', ax, ay]);
       else {
         const e = dikeyKomut(r, c - 1);
         yol.push(...tersCevir(e.S, e.k));
       }
       yol.push(['Z']);
-      const pay = 0.3 * s;
+      const pay = (0.36 + KOSE_KAYMASI) * s;
       parcalar.push({
         id,
         sutun: c,

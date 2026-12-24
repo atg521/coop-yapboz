@@ -3,6 +3,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { kur, ozetlerAyni, tutGrup, serbestGruplar } from './yardimci/kurulum.mjs';
 import { durumOzeti } from '../js/cekirdek/durum.js';
+import { AYARLAR } from '../js/ayarlar.js';
+
+// Tuşlu şakalar oyunda şimdilik kapalı (ayarlar.js saka.tuslarAcik). Kodları duruyor; burada açıp sınıyoruz.
+AYARLAR.saka.tuslarAcik = true;
 
 // Bir odadaki olayları kaydet
 function olayKaydi(oda) {

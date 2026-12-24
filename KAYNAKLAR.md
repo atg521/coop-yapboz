@@ -6,7 +6,37 @@
 |---|---|---|---|---|
 | PeerJS | 1.5.5 | MIT | `vendor/peerjs.min.js` | npm paketinden kopya, lisans metni `vendor/PEERJS-LICENSE` |
 
-Başka dış kod, görsel ya da font yok. Yazı tipi: sistem yazı tipleri (`system-ui`). El, masa, parça kenarları, karton arkası: hepsi kodla çiziliyor (`js/cizim/`).
+| El resimleri (generic-hand modelinden) | @webxr-input-profiles/assets 1.0.20 | MIT, Copyright (c) 2019 Amazon | `assets/el/el.png`, `el-golge.png`, `el-veri.js` | Lisans metni `assets/el/LISANS-generic-hand.md` (aşağıda da var) |
+
+El: WebXR Input Profiles projesinin `generic-hand` 3B el modeli (`profiles/generic-hand/right.glb`). Model oyunla gitmez; `araclar/el-bas.mjs` modeli açık, uzanan ve tutan pozlara büküp yukarıdan bakan 11 kare halinde resme basar, oyunla bu resimler gider. Kaynak: https://github.com/immersive-web/webxr-input-profiles (paket: https://www.npmjs.com/package/@webxr-input-profiles/assets).
+
+Başka dış kod, görsel ya da font yok. Yazı tipi: sistem yazı tipleri (`system-ui`). Kol, manşet, masa, parça kenarları, karton arkası kodla çiziliyor (`js/cizim/`).
+
+### generic-hand lisans metni
+
+```
+MIT License
+
+Copyright (c) 2019 Amazon
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is furnished
+to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice (including the next
+paragraph) shall be included in all copies or substantial portions of the
+Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS
+OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF
+OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+```
 
 ## Sadece testlerde kullanılan (oyunla gitmez, `devDependencies`)
 
@@ -18,6 +48,7 @@ Başka dış kod, görsel ya da font yok. Yazı tipi: sistem yazı tipleri (`sys
 | @napi-rs/canvas | 0.1.80 | MIT | Node içinde Canvas 2D, ekran görüntüleri |
 | happy-dom | 21.0.4 | MIT | Node içinde DOM, gerçek arayüz kodunu çalıştırmak için |
 | express | 4.x (peer ile gelir) | MIT | yerel sinyal sunucusu |
+| @webxr-input-profiles/assets | 1.0.20 | MIT | el modelini resme basmak için (`araclar/el-bas.mjs`) |
 
 ## Test görselleri
 Hepsi `test/yardimci/test-gorseli.mjs` ile kodla üretiliyor (degrade, tepeler, daireler). Kişisel fotoğraf yok. Ekran görüntüleri `test/cikti/` altına yazılır ve repoya girmez (`.gitignore`).

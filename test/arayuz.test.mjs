@@ -45,7 +45,7 @@ test('arayüz: oda kur, link, katıl, görsel seç, başla, parça taşı', { ti
   }, 15000, 'host misafiri görmedi');
 
   await host.komut('gorselVer', { w: 4000, h: 3000 }, 60000);
-  await host.komut('parcaSec', { n: 24 });
+  await host.komut('parcaSec', { n: 60 });
   b = await host.komut('bilgi');
   console.log(`  ${b.gorselDurum}, ${b.parcaBilgi}`);
   assert.equal(b.baslaKapali, false);
@@ -86,55 +86,83 @@ test('arayüz: oda kur, link, katıl, görsel seç, başla, parça taşı', { ti
   assert.match(p.gecikme, /ms$/);
   assert.equal(p.tur, 'Doğrudan');
 
-  // şaka: misafir elini host'un eline götürüp boşluğa basar
+  // eski tuşlu şakalar (vurma, beşlik, ters çevirme, kapma) şimdilik kapalı: tuşlar bir şey yapmaz
   await misafir.komut('eliKarsiyaGotur');
-  await bekle(500);
+  await bekle(300);
   await misafir.komut('tus', { tus: ' ' });
-  await bekle(1200);
-  h = await host.komut('bilgi');
-  assert.ok(h.olaylar.includes('vurusBasla') && h.olaylar.includes('vurus'), `host vuruşu gördü: ${h.olaylar.join(',')}`);
-  await host.komut('goruntu', { dosya: path.join(cikti, 'arayuz-vurus.png') });
-  // beşlik
-  await host.komut('eliKarsiyaGotur');
-  await bekle(400);
-  await host.komut('tus', { tus: 'q' });
-  await bekle(150);
   await misafir.komut('tus', { tus: 'q' });
-  await bekle(800);
-  m = await misafir.komut('bilgi');
-  assert.ok(m.olaylar.includes('beslik'), `beşlik: ${m.olaylar.join(',')}`);
-
-  // ters çevirme: host F'ye basar, misafir çift tıklayıp düzeltir
-  const hedef = await host.komut('eliParcayaGotur');
-  await bekle(300);
+  await host.komut('tus', { tus: 'q' });
+  await host.komut('eliParcayaGotur');
   await host.komut('tus', { tus: 'f' });
-  await kosulBekle(async () => ({ tamam: (await misafir.komut('bilgi')).tersSayisi === 1 }), 5000, 'parça ters dönmedi');
-  await host.komut('eliKarsiyaGotur');
-  await bekle(300);
-  await host.komut('goruntu', { dosya: path.join(cikti, 'arayuz-ters.png') });
-  console.log(`  ters çevrilen parça ekranda: ${Math.round(hedef.sx)},${Math.round(hedef.sy)}`);
-  const mHedef = await misafir.komut('eliParcayaGotur');
-  void mHedef;
-  // misafir aynı (ters) parçaya gitsin: ters olanı bulamaz, bu yüzden host'un koordinatına göre değil kendi kamerasıyla
-  await misafir.komut('ciftTikla', { sx: hedef.sx, sy: hedef.sy });
-  await kosulBekle(async () => ({ tamam: (await host.komut('bilgi')).tersSayisi === 0 }), 5000, 'çift tıkla düzelmedi');
-
-  // kapma: host bir parça tutar, misafir parçaya tıklayıp hızlı tıklar
+  await host.komut('tus', { tus: 'e' });
   await bekle(1200);
-  const tut = await host.komut('parcaSurukle', { birakma: true });
-  assert.ok(tut.tutuyor);
-  await bekle(600);
-  await misafir.komut('eliKarsiyaGotur');
-  await bekle(400);
-  await misafir.komut('karsininParcasinaTikla', { tik: 12 });
-  await bekle(2500);
   h = await host.komut('bilgi');
   m = await misafir.komut('bilgi');
-  assert.ok(m.olaylar.includes('cekisme') && m.olaylar.includes('cekismeSonu'), `çekişme: ${m.olaylar.join(',')}`);
-  assert.ok(m.tutma && m.tutma.g === tut.gid, 'hızlı tıklayan misafir parçayı aldı');
-  assert.ok(!h.tutma, 'host parçayı kaptırdı');
-  await misafir.komut('birak');
-  await bekle(500);
+  for (const t of ['vurusBasla', 'vurus', 'beslik', 'ters', 'fiske']) {
+    assert.ok(!h.olaylar.includes(t) && !m.olaylar.includes(t), `kapalı şaka çalıştı: ${t}`);
+  }
+  assert.equal(h.tersSayisi, 0);
+  assert.equal(m.dokunmatikGorunur, false, 'şaka düğmeleri görünmemeli');
+  assert.ok(!/Şaka/i.test(h.sayfaYazisi), 'sayfada şaka ayarı kalmamalı');
+
+  // sağ üstte küçük resim ve parça sayacı; masa resmin solunda kalır
+  assert.ok(h.resimGorunur && m.resimGorunur, 'resim görünmüyor');
+  assert.match(h.sayac, /^Yerinde: \d+ \/ (5[6-9]|6[0-4])$/, "60 seçilince yaklaşık 60 parça");
+  assert.ok(h.alanGen <= h.w - 90 && h.masaSag <= h.alanGen + 1, `masa resmin altına giriyor: ${h.masaSag} / ${h.alanGen}`);
+  await host.komut('tikla', { el: 'd-resim' });
+  assert.equal((await host.komut('bilgi')).resimBuyuk, true);
+  await host.komut('tikla', { el: 'd-resim' });
+
+  // döndürme: misafir bir parçaya tıklar (sürüklemeden), iki ekranda da 90° döner
+  const don = await misafir.komut('parcayaTikla');
+  await kosulBekle(async () => {
+    const gh = await host.komut('grup', { g: don.gid });
+    const gm = await misafir.komut('grup', { g: don.gid });
+    return { tamam: gh.a === (don.once + 1) % 4 && gm.a === gh.a && gm.cizim.a === gh.a, gh: gh.a, gm: gm.a, once: don.once };
+  }, 5000, 'tıkla döndürme olmadı');
+  // tutarken R: kendi ekranımda hemen, karşıda biraz sonra döner
+  const tutR = await host.komut('parcaSurukle', { birakma: true });
+  assert.ok(tutR.tutuyor);
+  await bekle(400);
+  const a0 = (await host.komut('grup', { g: tutR.gid })).cizim.a;
+  await host.komut('tus', { tus: 'r' });
+  assert.equal((await host.komut('grup', { g: tutR.gid })).cizim.a, (a0 + 1) % 4, 'R hemen döndürmedi');
+  await kosulBekle(async () => ({ tamam: (await misafir.komut('grup', { g: tutR.gid })).cizim.a === (a0 + 1) % 4 }), 5000, 'karşı ekranda dönmedi');
+  await host.komut('goruntu', { dosya: path.join(cikti, 'arayuz-tutan-el.png') });
+  await host.komut('birak');
+  await kosulBekle(async () => {
+    const hh = await host.komut('bilgi');
+    const mm = await misafir.komut('bilgi');
+    return { tamam: hh.ozet === mm.ozet && !hh.tutma, a: [hh.ozet, mm.ozet] };
+  }, 10000, 'döndürme sonrası özetler eşitlenmedi');
+
+  // yakınlaştırma: tekerlek; yakındayken de parça tutulur, karşı el doğru yerde görünür
+  h = await host.komut('bilgi');
+  const k0 = h.kam.k;
+  // serbest bir parçanın üstünde yakınlaştır (yakınlaşılan nokta yerinde kalır)
+  const p0 = await host.komut('eliParcayaGotur');
+  const z = await host.komut('tekerlek', { sx: p0.sx, sy: p0.sy, dy: -600 });
+  assert.ok(z.kam.k > k0 * 2, `yakınlaşmadı: ${k0} -> ${z.kam.k}`);
+  const tutZ = await host.komut('parcaSurukle', {});
+  assert.ok(tutZ.tutuyor, 'yakınken parça tutulamadı');
+  await misafir.komut('imlec', { sx: 400, sy: 300 });
+  await bekle(900);
+  h = await host.komut('bilgi');
+  m = await misafir.komut('bilgi');
+  const karsi = h.eller.find((e) => !e.ben);
+  assert.ok(karsi, 'karşı el görünmüyor');
+  assert.ok(Math.hypot(karsi.x - m.el.x, karsi.y - m.el.y) < h.pw * 0.02, `karşı el yanlış yerde: ${JSON.stringify(karsi)} / ${JSON.stringify(m.el)}`);
+  await host.komut('goruntu', { dosya: path.join(cikti, 'arayuz-yakin.png') });
+  // boş yeri sürüklemek masayı kaydırır
+  const bos = await host.komut('bosYer');
+  assert.ok(bos.sx !== undefined, 'boş yer bulunamadı');
+  const kOnce = (await host.komut('bilgi')).kam;
+  const kk = await host.komut('masaSurukle', { sx: bos.sx, sy: bos.sy, dx: 60, dy: 30 });
+  assert.ok(Math.abs(kk.kam.ox - kOnce.ox - 60) < 1 && Math.abs(kk.kam.oy - kOnce.oy - 30) < 1, `masa kaymadı: ${JSON.stringify([kOnce, kk.kam])}`);
+  // 0: masanın tamamı
+  await host.komut('tus', { tus: '0' });
+  h = await host.komut('bilgi');
+  assert.ok(Math.abs(h.kam.k - k0) < 1e-9, 'tamamı görünmedi');
 
   // misafir sayfayı yeniler: aynı oyuncu olarak döner, görsel tekrar gelir
   misafir.kill('SIGKILL');
@@ -166,7 +194,7 @@ test('arayüz: oda kur, link, katıl, görsel seç, başla, parça taşı', { ti
   h = await host.komut('bilgi');
   assert.equal(h.gorunenEkran, 'ekran-lobi');
   await host.komut('gorselVer', { w: 1200, h: 2000 }, 60000);
-  await host.komut('parcaSec', { n: 12 });
+  await host.komut('parcaSec', { n: 100 });
   await host.komut('tikla', { el: 'basla' });
   await kosulBekle(async () => {
     const hh = await host.komut('bilgi');
@@ -279,4 +307,51 @@ test('arayüz: aracı sunucu bilgisi Worker\'dan alınır; alınamazsa oyun eski
   misafir.kill('SIGKILL');
   sunucu.kill('SIGKILL');
   worker.close();
+});
+
+test('arayüz: çoğaltılan sekme kendini host sanmaz, yeni oyuncu olarak girer; yenilenen sekme host kalır', { timeout: 120000 }, async () => {
+  const sunucu = baslat('peer-sunucu.mjs', ['0']);
+  const { port } = await sunucu.hazir;
+  const tmp = fs.mkdtempSync(path.join((await import('node:os')).tmpdir(), 'cy-sekme-'));
+  const depoA = path.join(tmp, 'a.json');
+  const ortak = { PORT: String(port), SEKME_GRUBU: 'tarayici1' };
+  const a = baslat('tarayici-sureci.mjs', [], { URL: 'http://localhost:8080/oyun/index.html', DEPO_DOSYA: depoA, ...ortak });
+  await a.hazir;
+  await a.komut('tikla', { el: 'oda-kur' });
+  const ba = await kosulBekle(async () => {
+    const x = await a.komut('bilgi');
+    return { tamam: x.ekran[0] === 'ekran-lobi' && x.link.includes('#oda=') && x.ben, ...x };
+  }, 10000, 'lobi açılmadı');
+  await bekle(500);
+  // "sekmeyi çoğalt": aynı adres, sekme deposunun kopyası
+  const depoB = path.join(tmp, 'b.json');
+  fs.copyFileSync(depoA, depoB);
+  assert.ok(JSON.parse(fs.readFileSync(depoB, 'utf8'))['cy:hostOda'], 'kopya depoda oda kuran bilgisi olmalı (sınama koşulu)');
+  const b = baslat('tarayici-sureci.mjs', [], { URL: ba.link, DEPO_DOSYA: depoB, ...ortak });
+  await b.hazir;
+  const bb = await kosulBekle(async () => {
+    const x = await b.komut('bilgi');
+    return { tamam: x.rol && x.bekleme === 'Bağlandı. Oda kuran görsel seçiyor.', ...x };
+  }, 30000, 'kopya sekme misafir olarak bağlanmadı');
+  assert.equal(bb.rol, 'misafir');
+  assert.notEqual(bb.ben, ba.ben, 'kopya sekme aynı oyuncu kimliğini kullanıyor');
+  const ha = await kosulBekle(async () => {
+    const x = await a.komut('bilgi');
+    return { tamam: x.lobiArkadas === 'Arkadaşın bağlandı', ...x };
+  }, 15000, 'ilk sekme kopyayı arkadaş olarak görmedi');
+  assert.equal(ha.rol, 'host');
+
+  // ilk sekme yenilenir (kapanıp aynı depoyla açılır): başka sekme aynı kimlikle açık değil, host kalır
+  a.kill('SIGKILL');
+  await bekle(800);
+  const a2 = baslat('tarayici-sureci.mjs', [], { URL: ba.link, DEPO_DOSYA: depoA, ...ortak });
+  await a2.hazir;
+  const x2 = await kosulBekle(async () => {
+    const x = await a2.komut('bilgi');
+    return { tamam: !!x.rol, ...x };
+  }, 15000, 'yenilenen sekme açılmadı');
+  assert.equal(x2.rol, 'host');
+  assert.equal(x2.ben, ba.ben, 'yenilenen sekme kimliğini korumalı');
+  const hb = await b.komut('bilgi');
+  assert.deepEqual(hb.hatalar, [], `kopya sekme hataları: ${hb.hatalar.join('\n')}`);
 });

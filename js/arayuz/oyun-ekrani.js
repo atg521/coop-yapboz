@@ -4,11 +4,16 @@ import { AYARLAR } from '../ayarlar.js';
 import { M } from './metin.js';
 import { Sahne, kameraHesapla, ekrana, dunyaya } from '../cizim/sahne.js';
 import { kesimOlustur } from '../cekirdek/kesim.js';
+import { dondur } from '../cekirdek/durum.js';
 import { parcaResimleri, parcaYollari } from '../cizim/parca-resim.js';
 import { tuvalOlustur } from './tarayici.js';
 
 const $ = (id) => document.getElementById(id);
 const UST = 48; // üst çubuk yüksekliği
+// sağ üstteki referans resmin genişliği (stil.css #resim-onizleme ile aynı: clamp(90px, 22vw, 220px))
+export function resimGenisligi(w) {
+  return Math.min(220, Math.max(90, w * 0.22));
+}
 
 export class OyunEkrani {
   constructor({ oda, oyuncuId, rol }) {
@@ -78,8 +83,14 @@ export class OyunEkrani {
   }
 
   // --- girdi ---
+  // Fare ve dokunma tek yoldan: basınca parça hemen tutulmaz; 4 px kayınca ya da 220 ms basılı
+  // kalınca tutulur. Kaymadan bırakılan basış "tık" sayılır ve parçayı 90° döndürür.
+  // Boş yere basıp sürüklemek masayı kaydırır; iki parmak yakınlaştırır ve kaydırır.
   girdiKur() {
     const t = this.tuval;
+    this.imlecler = new Map(); // pointerId -> { sx, sy }
+    this.basis = null; // { id, sx0, sy0, wx0, wy0, g, tur: 'parca'|'masa', tutuldu }
+    this.cimdik = null; // { mesafe, zoom, wx, wy }
     const konum = (e) => {
       const r = t.getBoundingClientRect();
       return [e.clientX - r.left, e.clientY - r.top];
@@ -89,28 +100,88 @@ export class OyunEkrani {
       if (!this.kam) return;
       t.setPointerCapture && t.setPointerCapture(e.pointerId);
       const [sx, sy] = konum(e);
+      this.imlecler.set(e.pointerId, { sx, sy });
       const [wx, wy] = dunyaya(this.kam, sx, sy);
-      this.oda.oturum.elHareket(wx, wy);
-      if (e.button === 2) return this.saka('vur');
-      this.tikla(wx, wy, sx, sy);
+      const ot = this.oda.oturum;
+      if (this.imlecler.size >= 2) {
+        // ikinci parmak: tutuyorsam döndür, değilse iki parmakla yakınlaştır/kaydır
+        if (ot.tutma) {
+          this.dondur(ot.tutma.g);
+          return;
+        }
+        if (this.basis) clearTimeout(this.basis.zamanlayici);
+        this.basis = null;
+        this.cimdikBasla();
+        return;
+      }
+      ot.elHareket(wx, wy);
+      if (e.button === 2) {
+        if (AYARLAR.saka.tuslarAcik && !ot.tutma) return this.saka('vur');
+        const g = ot.tutma ? ot.tutma.g : this.isabet(wx, wy, false);
+        if (g !== null) this.dondur(g);
+        return;
+      }
+      this.bas(e.pointerId, sx, sy, wx, wy);
     });
     t.addEventListener('pointermove', (e) => {
       if (!this.kam) return;
       const ler = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
       const son = ler.length ? ler[ler.length - 1] : e;
       const [sx, sy] = konum(son);
+      if (this.imlecler.has(e.pointerId)) this.imlecler.set(e.pointerId, { sx, sy });
+      if (this.cimdik) {
+        if (this.imlecler.size >= 2) this.cimdikGuncelle();
+        return;
+      }
+      const b = this.basis;
+      if (b && b.id === e.pointerId && b.tur === 'masa') {
+        // masayı kaydır: basılan dünya noktası imlecin altında kalsın
+        const [wx, wy] = dunyaya(this.kam, sx, sy);
+        this.gorus.cx += b.wx0 - wx;
+        this.gorus.cy += b.wy0 - wy;
+        this.gorusSinirla();
+        this.kameraGuncelle();
+      }
       const [wx, wy] = dunyaya(this.kam, sx, sy);
       this.oda.oturum.elHareket(wx, wy);
+      if (b && b.id === e.pointerId && b.tur === 'parca' && !b.tutuldu && Math.hypot(sx - b.sx0, sy - b.sy0) > 4) this.tutBasla();
     });
-    const birak = () => {
+    const birak = (e) => {
+      this.imlecler.delete(e.pointerId);
+      if (this.cimdik) {
+        if (this.imlecler.size < 2) this.cimdik = null;
+        return;
+      }
       // çekişme sırasında tıklamak parçayı bırakmaz (tutan da hızlı tıklayabilsin)
       if (this.cekismeSayac && performance.now() < this.cekismeSayac.bitis + 150) return;
-      const b = this.oda.oturum.birak();
-      if (b) this.sahne.uste(b.g);
+      const b = this.basis;
+      if (b && b.id === e.pointerId) {
+        this.basis = null;
+        clearTimeout(b.zamanlayici);
+        if (b.tur === 'parca' && !b.tutuldu) {
+          // kaymadan bırakıldı: tık, döndür
+          if (e.type === 'pointerup') this.dondur(b.g);
+          return;
+        }
+      }
+      const s = this.oda.oturum.birak();
+      if (s) this.sahne.uste(s.g);
     };
     t.addEventListener('pointerup', birak);
     t.addEventListener('pointercancel', birak);
+    t.addEventListener(
+      'wheel',
+      (e) => {
+        if (!this.kam) return;
+        e.preventDefault();
+        const [sx, sy] = konum(e);
+        const kat = Math.exp(-(e.deltaY || 0) * (e.deltaMode === 1 ? 0.05 : 0.0018));
+        this.yakinlastir(kat, sx, sy);
+      },
+      { passive: false },
+    );
     t.addEventListener('dblclick', () => {
+      if (!AYARLAR.saka.tuslarAcik) return;
       const g = this.altindaki();
       if (g !== null && this.oda.durum.gruplar[g].r) this.oda.oturum.istekGonder({ tur: 'cevir', g });
     });
@@ -118,46 +189,158 @@ export class OyunEkrani {
       if (!this.calisiyor || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
       const k = e.key.toLowerCase();
-      if (k === ' ') {
-        e.preventDefault();
-        if (!e.repeat) this.saka('vur');
-      } else if (k === 'f') this.saka('cevirSaka');
-      else if (k === 'e') this.saka('fiske');
-      else if (k === 'q') this.saka('beslik');
+      if (k === 'r') {
+        const ot = this.oda.oturum;
+        const g = ot.tutma ? ot.tutma.g : this.altindaki();
+        if (g !== null && !e.repeat) this.dondur(g);
+      } else if (k === '+' || k === '=') this.yakinlastir(1.25);
+      else if (k === '-' || k === '_') this.yakinlastir(0.8);
+      else if (k === '0') this.gorusSifirla();
+      else if (AYARLAR.saka.tuslarAcik) {
+        // eski şaka tuşları: ayarlarda kapalı (kod duruyor, 3. aşamada yerine yenileri gelecek)
+        if (k === ' ') {
+          e.preventDefault();
+          if (!e.repeat) this.saka('vur');
+        } else if (k === 'f') this.saka('cevirSaka');
+        else if (k === 'e') this.saka('fiske');
+        else if (k === 'q') this.saka('beslik');
+      }
     });
     for (const b of $('dokunmatik').querySelectorAll('button')) b.onclick = () => this.saka(b.dataset.k);
-    $('dokunmatik').hidden = !(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+    const dokunmatik = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+    $('dokunmatik').hidden = !(AYARLAR.saka.tuslarAcik && dokunmatik);
+    if ($('d-yakin')) $('d-yakin').onclick = () => this.yakinlastir(1.25);
+    if ($('d-uzak')) $('d-uzak').onclick = () => this.yakinlastir(0.8);
+    if ($('d-tumu')) $('d-tumu').onclick = () => this.gorusSifirla();
+    if ($('alt-ipucu')) $('alt-ipucu').textContent = dokunmatik ? M.ipucuDokunmatik : M.ipucuFare;
   }
 
-  tikla(wx, wy, sx, sy) {
+  bas(id, sx, sy, wx, wy) {
     const d = this.oda.durum;
-    const ot = this.oda.oturum;
     // çekişmedeysem her tık sayılır
     if (this.cekismeSayac && performance.now() < this.cekismeSayac.bitis) {
       this.cekismeSayac.sayi++;
       return;
     }
-    if (d.asama !== 'oyun' || !this.gorselHazirMi()) return;
-    const g = this.isabet(wx, wy, true);
-    if (g !== null) {
-      const gr = d.gruplar[g];
-      if (gr.t === null && !gr.o) {
-        if (ot.tut(g, wx, wy)) this.sahne.uste(g);
-        return;
-      }
-      if (gr.t !== null && gr.t !== this.ben) {
-        this.oda.oturum.istekGonder({ tur: 'kap', g });
-        return;
+    const oyunda = d.asama === 'oyun' && this.gorselHazirMi();
+    const g = oyunda ? this.isabet(wx, wy, true) : null;
+    const gr = g !== null ? d.gruplar[g] : null;
+    if (gr && gr.t === null && !gr.o) {
+      const b = { id, sx0: sx, sy0: sy, wx0: wx, wy0: wy, g, tur: 'parca', tutuldu: false };
+      // kaymadan basılı kalırsa da tut (dokunmada uzun basış)
+      b.zamanlayici = setTimeout(() => {
+        if (this.basis === b && !b.tutuldu) this.tutBasla();
+      }, 220);
+      this.basis = b;
+      return;
+    }
+    if (gr && gr.t !== null && gr.t !== this.ben) {
+      if (AYARLAR.saka.tuslarAcik) this.oda.oturum.istekGonder({ tur: 'kap', g });
+      return;
+    }
+    if (AYARLAR.saka.tuslarAcik) {
+      // karşı ele tıklandıysa gıdıkla
+      for (const e of this.sonEller || []) {
+        if (e.ben) continue;
+        if (Math.hypot(e.x - sx, e.y - sy) < this.elBoyu * 0.7) {
+          this.oda.oturum.istekGonder({ tur: 'gidikla', hedef: e.oid });
+          return;
+        }
       }
     }
-    // karşı ele tıklandıysa gıdıkla
-    for (const e of this.sonEller || []) {
-      if (e.ben) continue;
-      if (Math.hypot(e.x - sx, e.y - sy) < this.elBoyu * 0.7) {
-        this.oda.oturum.istekGonder({ tur: 'gidikla', hedef: e.oid });
-        return;
-      }
+    // boş yer ya da yerine oturmuş parça: masayı kaydır
+    this.basis = { id, sx0: sx, sy0: sy, wx0: wx, wy0: wy, g: null, tur: 'masa' };
+  }
+
+  // basılan parçayı tut (basılan noktadan; el şimdi başka yerde olabilir)
+  tutBasla() {
+    const b = this.basis;
+    if (!b || b.tutuldu) return;
+    b.tutuldu = true;
+    clearTimeout(b.zamanlayici);
+    const ot = this.oda.oturum;
+    const el = { x: ot.el.x, y: ot.el.y };
+    if (ot.tut(b.g, b.wx0, b.wy0)) this.sahne.uste(b.g);
+    ot.elHareket(el.x, el.y);
+  }
+
+  dondur(g) {
+    if (g === null || g === undefined) return;
+    if (this.oda.oturum.dondur(g)) this.sahne.uste(g);
+  }
+
+  // --- kamera: yakınlaştırma ve kaydırma ---
+  gorusSifirla() {
+    const d = this.oda.durum;
+    const yb = d.yapboz;
+    if (!yb) return;
+    this.gorus = { no: d.yapbozNo, zoom: 1, cx: yb.masa.x + yb.masa.w / 2, cy: yb.masa.y + yb.masa.h / 2 };
+    this.kameraGuncelle();
+  }
+
+  gorusSinirla() {
+    const yb = this.oda.durum.yapboz;
+    if (!yb || !this.gorus) return;
+    const m = yb.masa;
+    if (!Number.isFinite(this.gorus.zoom)) this.gorus.zoom = 1;
+    if (!Number.isFinite(this.gorus.cx) || !Number.isFinite(this.gorus.cy)) {
+      this.gorus.cx = m.x + m.w / 2;
+      this.gorus.cy = m.y + m.h / 2;
     }
+    this.gorus.zoom = Math.min(AYARLAR.kamera.enCokYakin, Math.max(AYARLAR.kamera.enCokUzak, this.gorus.zoom));
+    this.gorus.cx = Math.min(m.x + m.w, Math.max(m.x, this.gorus.cx));
+    this.gorus.cy = Math.min(m.y + m.h, Math.max(m.y, this.gorus.cy));
+  }
+
+  // kat > 1 yakınlaştırır; (sx, sy) ekran noktası yerinde kalır
+  yakinlastir(kat, sx, sy) {
+    if (!this.kam || !this.gorus) return;
+    if (!Number.isFinite(sx) || !Number.isFinite(sy)) {
+      sx = (this.alanGen || this.w) / 2;
+      sy = UST + (this.h - UST) / 2;
+    }
+    const [wx, wy] = dunyaya(this.kam, sx, sy);
+    this.gorus.zoom *= kat;
+    this.gorusSinirla();
+    this.kameraGuncelle();
+    const [wx2, wy2] = dunyaya(this.kam, sx, sy);
+    this.gorus.cx += wx - wx2;
+    this.gorus.cy += wy - wy2;
+    this.gorusSinirla();
+    this.kameraGuncelle();
+  }
+
+  cimdikBasla() {
+    const [a, b] = [...this.imlecler.values()];
+    const [wx, wy] = dunyaya(this.kam, (a.sx + b.sx) / 2, (a.sy + b.sy) / 2);
+    this.cimdik = { mesafe: Math.max(10, Math.hypot(a.sx - b.sx, a.sy - b.sy)), zoom: this.gorus.zoom, wx, wy };
+  }
+
+  cimdikGuncelle() {
+    const c = this.cimdik;
+    const [a, b] = [...this.imlecler.values()];
+    const mx = (a.sx + b.sx) / 2;
+    const my = (a.sy + b.sy) / 2;
+    this.gorus.zoom = c.zoom * (Math.max(10, Math.hypot(a.sx - b.sx, a.sy - b.sy)) / c.mesafe);
+    this.gorusSinirla();
+    this.kameraGuncelle();
+    // iki parmağın ortasındaki dünya noktası parmakların altında kalsın
+    const [wx, wy] = dunyaya(this.kam, mx, my);
+    this.gorus.cx += c.wx - wx;
+    this.gorus.cy += c.wy - wy;
+    this.gorusSinirla();
+    this.kameraGuncelle();
+  }
+
+  // görüş (yakınlık, orta nokta) -> kam
+  kameraGuncelle() {
+    const yb = this.oda.durum.yapboz;
+    if (!yb || !this.gorus) return;
+    const gen = this.alanGen || this.w;
+    const yuk = this.h - UST;
+    const taban = kameraHesapla(yb.masa, gen, yuk);
+    const k = taban.k * this.gorus.zoom;
+    this.kam = { k, ox: gen / 2 - this.gorus.cx * k, oy: UST + yuk / 2 - this.gorus.cy * k };
   }
 
   saka(tur) {
@@ -177,6 +360,21 @@ export class OyunEkrani {
     return this.isabet(el.x, el.y, false);
   }
 
+  // ekran noktası bu grubun bir parçasının içinde mi (çizilen konum ve açıyla)
+  grupIcinde(gid, sx, sy) {
+    const gr = this.oda.durum.gruplar[gid];
+    if (!gr || !this.kam) return false;
+    const [wx, wy] = dunyaya(this.kam, sx, sy);
+    const k = (this.sahne.konumlar && this.sahne.konumlar.get(gid)) || gr;
+    const [px, py] = dondur(4 - (k.a || 0), wx - k.x, wy - k.y);
+    for (const pid of gr.p) {
+      const p = this.kesim.parcalar[pid];
+      if (px < p.kutu.x || py < p.kutu.y || px > p.kutu.x + p.kutu.w || py > p.kutu.y + p.kutu.h) continue;
+      if (this.denetim.isPointInPath(this.yollar[pid], px, py)) return true;
+    }
+    return false;
+  }
+
   // dünya noktasının altındaki en üstteki grup (gerçek parça şekliyle)
   isabet(wx, wy, tutulanlarDahil) {
     const d = this.oda.durum;
@@ -187,10 +385,10 @@ export class OyunEkrani {
       const gid = liste[i];
       const gr = d.gruplar[gid];
       const k = (this.sahne.konumlar && this.sahne.konumlar.get(gid)) || gr;
+      // noktayı grubun doğru-yer koordinatına geri çevir
+      const [px, py] = dondur(4 - (k.a || 0), wx - k.x, wy - k.y);
       for (const pid of gr.p) {
         const p = this.kesim.parcalar[pid];
-        const px = wx - k.x;
-        const py = wy - k.y;
         if (px < p.kutu.x || py < p.kutu.y || px > p.kutu.x + p.kutu.w || py > p.kutu.y + p.kutu.h) continue;
         if (this.denetim.isPointInPath(this.yollar[pid], px, py)) return gid;
       }
@@ -289,9 +487,11 @@ export class OyunEkrani {
       this.kam = null;
       return;
     }
-    const kam = kameraHesapla(yb.masa, this.w, this.h - UST);
-    kam.oy += UST;
-    this.kam = kam;
+    // sağdaki resim masayı kapatmasın: masa, resmin solunda kalan alana sığdırılır
+    this.alanGen = Math.max(200, this.w - (resimGenisligi(this.w) + 24));
+    if (!this.gorus || this.gorus.no !== d.yapbozNo) this.gorusSifirla();
+    this.kameraGuncelle();
+    const kam = this.kam;
     const anahtar = `${d.yapbozNo}:${yb.tohum}:${yb.sutun}:${yb.satir}:${yb.gen}:${yb.yuk}`;
     if (anahtar !== this.kesimAnahtar) {
       this.kesim = kesimOlustur({ tohum: yb.tohum, sutun: yb.sutun, satir: yb.satir, gen: yb.gen, yuk: yb.yuk });
@@ -300,8 +500,13 @@ export class OyunEkrani {
       this.resimler = null;
       this.sahne = new Sahne();
     }
-    const olcek = kam.k * this.dpr;
-    if (this.gorselHazirMi() && (!this.resimler || Math.abs(olcek / this.resimOlcek - 1) > 0.2)) {
+    // parça resimleri kademeli ölçekte tutulur (her yakınlaştırmada yeniden çizilmesin)
+    const istenen = kam.k * this.dpr;
+    // her parça için üç resim (ön, arka, gölge), her biri yaklaşık (kutu * ölçek)^2 piksel
+    const p0 = this.kesim.parcalar[0].kutu;
+    const enCok = Math.sqrt(AYARLAR.kamera.resimButcesi / (3 * this.kesim.parcalar.length * p0.w * p0.h));
+    const olcek = Math.min(enCok, Math.pow(1.5, Math.ceil(Math.log(istenen) / Math.log(1.5))));
+    if (this.gorselHazirMi() && (!this.resimler || Math.abs(olcek / this.resimOlcek - 1) > 0.01)) {
       this.resimler = parcaResimleri({ kesim: this.kesim, gorsel: this.gorsel.kaynak, olcek, canvasOlustur: tuvalOlustur, yollar: this.yollar });
       this.resimOlcek = olcek;
     }
@@ -338,14 +543,18 @@ export class OyunEkrani {
       return;
     }
     const kam = this.kam;
-    this.elBoyu = Math.max(40, Math.min(92, this.kesim.s * kam.k * 0.85));
+    this.elBoyu = AYARLAR.el.boy;
+    // tutulan gruplar: oyuncu -> grup (el, parmakları grubun kenarına gelecek şekilde çizilir)
+    const tutulan = new Map();
+    for (const [gid, g] of Object.entries(d.gruplar)) if (g.t !== null) tutulan.set(g.t, Number(gid));
+    if (this.oda.oturum.tutma) tutulan.set(this.ben, this.oda.oturum.tutma.g);
     const benimPoz = this.benimPozum(simdi);
     this.oda.elEk.p = benimPoz;
     const eller = [];
     const ot = this.oda.oturum;
     const [bx, by] = ekrana(kam, ot.el.x, ot.el.y);
     const benimRenk = (d.oyuncular[this.ben] && d.oyuncular[this.ben].renk) || '#e8743b';
-    eller.push({ oid: this.ben, x: bx, y: by, poz: benimPoz, renk: benimRenk, ben: true, goreceliYer: 0 });
+    eller.push({ oid: this.ben, x: bx, y: by, poz: benimPoz, renk: benimRenk, ben: true, goreceliYer: 0, tutulan: tutulan.get(this.ben) });
     let sira = 1;
     const uzakKonum = new Map();
     for (const [oid, p] of Object.entries(d.oyuncular)) {
@@ -357,7 +566,7 @@ export class OyunEkrani {
       const ust = this.pozUst.get(oid);
       let poz = ust && ust.bitis > simdi ? ust.poz : k.ek || 'acik';
       for (const c of this.cekismeler.values()) if (c.kapan === oid || c.sahip === oid) poz = 'cekisen';
-      eller.push({ oid, x, y, poz, renk: p.renk, ben: false, goreceliYer: sira++ });
+      eller.push({ oid, x, y, poz, renk: p.renk, ben: false, goreceliYer: sira++, tutulan: tutulan.get(oid) });
     }
     this.sonEller = eller;
     this.sahne.ciz(ctx, {
@@ -372,10 +581,22 @@ export class OyunEkrani {
       eller,
       elBoyu: this.elBoyu,
       uzakEl: (oid) => uzakKonum.get(oid) || null,
+      grupIcinde: (gid, sx, sy) => this.grupIcinde(gid, sx, sy),
       gorsel: this.gorsel && this.gorsel.kaynak,
     });
     this.efektler(ctx, simdi);
     this.ipucuGuncelle(simdi);
+    this.sayacGuncelle(d);
+  }
+
+  // üst çubukta: yerine oturan parça sayısı / toplam
+  sayacGuncelle(d) {
+    const el = $('parca-sayac');
+    if (!el || !d.yapboz) return;
+    let n = 0;
+    for (const g of Object.values(d.gruplar)) if (g.o) n += g.p.length;
+    const metin = M.yerinde(n, d.yapboz.adet);
+    if (el.textContent !== metin) el.textContent = metin;
   }
 
   efektler(ctx, simdi) {

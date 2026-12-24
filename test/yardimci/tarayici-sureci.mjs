@@ -118,6 +118,45 @@ g.RTCPeerConnection = PC;
 g.RTCSessionDescription = RTCSessionDescription;
 g.RTCIceCandidate = RTCIceCandidate;
 win.RTCPeerConnection = PC;
+// SEKME_GRUBU: aynı gruptaki süreçler aynı tarayıcının sekmeleri gibi BroadcastChannel ile konuşur
+// (test süreci iletiyi aktarır). Grup yoksa BroadcastChannel yok.
+{
+  const kanallar = new Set();
+  class SureclerArasiKanal {
+    constructor(ad) {
+      this.ad = ad;
+      this.dinleyiciler = new Set();
+      this.onmessage = null;
+      kanallar.add(this);
+    }
+    postMessage(data) {
+      process.send({ bk: { ad: this.ad, data: JSON.parse(JSON.stringify(data)) } });
+    }
+    addEventListener(t, f) {
+      if (t === 'message') this.dinleyiciler.add(f);
+    }
+    removeEventListener(t, f) {
+      this.dinleyiciler.delete(f);
+    }
+    close() {
+      kanallar.delete(this);
+    }
+    _al(data) {
+      const e = { data };
+      if (this.onmessage) this.onmessage(e);
+      for (const f of [...this.dinleyiciler]) f(e);
+    }
+  }
+  if (process.env.SEKME_GRUBU) {
+    process.on('message', (m) => {
+      if (m && m.bk) for (const k of kanallar) if (k.ad === m.bk.ad) k._al(m.bk.data);
+    });
+    g.BroadcastChannel = SureclerArasiKanal;
+    win.BroadcastChannel = SureclerArasiKanal;
+  } else {
+    g.BroadcastChannel = undefined;
+  }
+}
 win.matchMedia = () => ({ matches: false, addEventListener() {} });
 g.matchMedia = win.matchMedia;
 
@@ -152,9 +191,12 @@ AYARLAR.ag.turnSunuculari = [];
 AYARLAR.ag.araciAdresi = process.env.ARACI_ADRES || '';
 if (process.env.ICE_POLITIKA) AYARLAR.ag.icePolitikasi = process.env.ICE_POLITIKA;
 if (process.env.ZAMAN_ASIMI) AYARLAR.ag.baglantiZamanAsimi = Number(process.env.ZAMAN_ASIMI);
+// el resimleri: happy-dom resim yüklemez, napi ile verilir
+const { elResimleriAyarla } = await import(path.join(kok, 'js/cizim/el.js'));
+elResimleriAyarla(await loadImage(path.join(kok, 'assets/el/el.png')), await loadImage(path.join(kok, 'assets/el/el-golge.png')));
 const { uygulamaBaslat } = await import(path.join(kok, 'js/arayuz/uygulama.js'));
 const { testGorseli } = await import('./test-gorseli.mjs');
-const { durumOzeti } = await import(path.join(kok, 'js/cekirdek/durum.js'));
+const { durumOzeti, dondur } = await import(path.join(kok, 'js/cekirdek/durum.js'));
 const { ekrana } = await import(path.join(kok, 'js/cizim/sahne.js'));
 uygulamaBaslat({ Peer: peerjs.Peer });
 const olaylar = [];
@@ -166,6 +208,16 @@ const dinleBekle = setInterval(() => {
 }, 20);
 
 const $ = (id) => win.document.getElementById(id);
+// parçanın ortasının ekrandaki yeri (grubun açısı ve konumuyla)
+function parcaEkranda(app, gid, pid) {
+  const d = app.oda.durum;
+  const yb = d.yapboz;
+  const gr = d.gruplar[gid];
+  const k = app.oda.oturum.grupKonumu(gid) || gr;
+  const [x, y] = dondur(k.a || 0, (pid % yb.sutun) * yb.pw + yb.pw / 2, Math.floor(pid / yb.sutun) * yb.ph + yb.ph / 2);
+  return ekrana(app.oyun.kam, x + k.x, y + k.y);
+}
+const bekleMs = (ms) => new Promise((r) => setTimeout(r, ms));
 const gorunen = () => [...win.document.querySelectorAll('.ekran')].filter((e) => !e.hidden).map((e) => e.id);
 
 function olay(el, tur, ek) {
@@ -174,6 +226,7 @@ function olay(el, tur, ek) {
 }
 
 process.on('message', async (m) => {
+  if (m && m.bk) return;
   let c = {};
   try {
     const app = win.__yapboz;
@@ -206,6 +259,21 @@ process.on('message', async (m) => {
           uyari: $('uyari').hidden ? null : $('uyari').textContent,
           gorunenEkran: gorunen()[0],
           oturan: d && d.yapboz ? Object.values(d.gruplar).filter((g) => g.o).reduce((t, g) => t + g.p.length, 0) : 0,
+          sayac: $('parca-sayac') ? $('parca-sayac').textContent : null,
+          resimGorunur: !$('resim-onizleme').hidden && !!$('resim-onizleme').getAttribute('src'),
+          resimBuyuk: $('resim-onizleme').classList.contains('buyuk'),
+          dokunmatikGorunur: !$('dokunmatik').hidden,
+          sayfaYazisi: win.document.body.textContent.replace(/\s+/g, ' '),
+          kam: app && app.oyun.kam ? { ...app.oyun.kam } : null,
+          alanGen: app ? app.oyun.alanGen : null,
+          masaSag: app && app.oyun.kam && d && d.yapboz ? (d.yapboz.masa.x + d.yapboz.masa.w) * app.oyun.kam.k + app.oyun.kam.ox : null,
+          pw: d && d.yapboz ? d.yapboz.pw : null,
+          w: app ? app.oyun.w : null,
+          el: app ? { ...app.oda.oturum.el } : null,
+          // ekranda çizilen eller, dünya koordinatına çevrilmiş
+          eller: app && app.oyun.kam ? (app.oyun.sonEller || []).map((e) => ({ oid: e.oid, ben: e.ben, x: (e.x - app.oyun.kam.ox) / app.oyun.kam.k, y: (e.y - app.oyun.kam.oy) / app.oyun.kam.k })) : [],
+          ben: app ? app.oda.oturum.oyuncuId : null,
+          rol: app ? app.rol || null : null,
         };
         break;
       }
@@ -226,12 +294,22 @@ process.on('message', async (m) => {
         const o = app.oyun;
         const d = app.oda.durum;
         const yb = d.yapboz;
-        const gid = Object.keys(d.gruplar).map(Number).find((k) => d.gruplar[k].t === null && !d.gruplar[k].o);
+        // ekranda görünen ve üstünde başka parça olmayan ilk serbest grup
+        const ekranda = (k) => {
+          const [x, y] = parcaEkranda(app, k, d.gruplar[k].p[0]);
+          return x > 10 && x < o.alanGen - 10 && y > 60 && y < o.h - 10 && o.isabet((x - o.kam.ox) / o.kam.k, (y - o.kam.oy) / o.kam.k, true) === k;
+        };
+        const gid = m.g ?? Object.keys(d.gruplar).map(Number).find((k) => d.gruplar[k].t === null && !d.gruplar[k].o && ekranda(k));
+        if (gid === undefined) {
+          const ilk = Object.keys(d.gruplar).map(Number).slice(0, 5).map((k) => {
+            const [x, y] = parcaEkranda(app, k, d.gruplar[k].p[0]);
+            return [k, Math.round(x), Math.round(y), o.isabet((x - o.kam.ox) / o.kam.k, (y - o.kam.oy) / o.kam.k, true), d.gruplar[k].t, d.gruplar[k].o];
+          });
+          throw new Error(`ekranda serbest parça yok: alan ${o.alanGen}x${o.h} ${JSON.stringify(ilk)}`);
+        }
         const gr = d.gruplar[gid];
         const pid = gr.p[0];
-        const cx = (pid % yb.sutun) * yb.pw + yb.pw / 2 + gr.x;
-        const cy = Math.floor(pid / yb.sutun) * yb.ph + yb.ph / 2 + gr.y;
-        const [sx, sy] = ekrana(o.kam, cx, cy);
+        const [sx, sy] = parcaEkranda(app, gid, pid);
         const t = $('tuval');
         olay(t, 'pointermove', { clientX: sx, clientY: sy });
         await new Promise((r) => setTimeout(r, 60));
@@ -243,7 +321,7 @@ process.on('message', async (m) => {
         }
         const tutuyor = !!app.oda.oturum.tutma;
         if (!m.birakma) olay(t, 'pointerup', { clientX: hedef[0], clientY: hedef[1] });
-        c = { gid, tutuyor };
+        c = { gid, tutuyor, sx, sy };
         break;
       }
       case 'hepsiniYerlestir': {
@@ -255,6 +333,9 @@ process.on('message', async (m) => {
         for (const k of Object.keys(h.durum.gruplar).map(Number)) {
           const gr = ot.durum.gruplar[k];
           if (!gr || gr.o || gr.t !== null) continue;
+          // önce doğru açıya çevir (host kendi odasında: olay hemen gelir)
+          for (let i = 0; i < 4 && gr.a; i++) ot.dondur(k);
+          if (gr.a) continue;
           ot.elHareket(gr.x, gr.y);
           ot.tut(k, gr.x, gr.y);
           ot.elHareket(0, 0);
@@ -271,11 +352,72 @@ process.on('message', async (m) => {
         const gid = Object.keys(d.gruplar).map(Number).find((k) => d.gruplar[k].t === null && !d.gruplar[k].o && d.gruplar[k].p.length === 1 && !d.gruplar[k].r);
         const gr = d.gruplar[gid];
         const pid = gr.p[0];
-        const [sx, sy] = ekrana(o.kam, (pid % yb.sutun) * yb.pw + yb.pw / 2 + gr.x, Math.floor(pid / yb.sutun) * yb.ph + yb.ph / 2 + gr.y);
+        void o;
+        void yb;
+        const [sx, sy] = parcaEkranda(app, gid, pid);
         olay($('tuval'), 'pointermove', { clientX: sx, clientY: sy });
         c = { gid, sx, sy };
         break;
       }
+      case 'parcayaTikla': {
+        // serbest bir parçaya bas ve kaymadan bırak (tık): döndürür
+        const d = app.oda.durum;
+        const gid = m.g ?? Object.keys(d.gruplar).map(Number).find((k) => d.gruplar[k].t === null && !d.gruplar[k].o && d.gruplar[k].p.length === 1);
+        const gr = d.gruplar[gid];
+        const [sx, sy] = parcaEkranda(app, gid, gr.p[0]);
+        const t = $('tuval');
+        const once = gr.a;
+        olay(t, 'pointermove', { clientX: sx, clientY: sy });
+        olay(t, 'pointerdown', { clientX: sx, clientY: sy });
+        await bekleMs(60);
+        olay(t, 'pointerup', { clientX: sx, clientY: sy });
+        c = { gid, once, sx, sy };
+        break;
+      }
+      case 'grup': {
+        const g = app.oda.durum.gruplar[m.g];
+        c = { ...g, cizim: app.oda.oturum.grupKonumu(m.g) };
+        break;
+      }
+      case 'tekerlek': {
+        const t = $('tuval');
+        const we = new win.WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: m.dy, clientX: m.sx, clientY: m.sy });
+        // happy-dom WheelEvent'te clientX/Y boş kalabiliyor
+        if (!Number.isFinite(we.clientX)) Object.defineProperties(we, { clientX: { value: m.sx }, clientY: { value: m.sy } });
+        t.dispatchEvent(we);
+        c = { kam: { ...app.oyun.kam } };
+        break;
+      }
+      case 'masaSurukle': {
+        // boş bir yere bas ve sürükle: masa kayar
+        const t = $('tuval');
+        olay(t, 'pointerdown', { clientX: m.sx, clientY: m.sy });
+        for (let i = 1; i <= 6; i++) {
+          olay(t, 'pointermove', { clientX: m.sx + (m.dx * i) / 6, clientY: m.sy + (m.dy * i) / 6 });
+          await bekleMs(20);
+        }
+        olay(t, 'pointerup', { clientX: m.sx + m.dx, clientY: m.sy + m.dy });
+        c = { kam: { ...app.oyun.kam } };
+        break;
+      }
+      case 'bosYer': {
+        // ekranda hiçbir parçanın olmadığı bir nokta bul
+        const o = app.oyun;
+        for (let y = 80; y < o.h - 20; y += 23) {
+          for (let x = 20; x < o.alanGen - 20; x += 23) {
+            const [wx, wy] = [(x - o.kam.ox) / o.kam.k, (y - o.kam.oy) / o.kam.k];
+            if (o.isabet(wx, wy, true) === null) {
+              c = { sx: x, sy: y };
+              break;
+            }
+          }
+          if (c.sx !== undefined) break;
+        }
+        break;
+      }
+      case 'imlec':
+        olay($('tuval'), 'pointermove', { clientX: m.sx, clientY: m.sy });
+        break;
       case 'ciftTikla':
         olay($('tuval'), 'pointermove', { clientX: m.sx, clientY: m.sy });
         olay($('tuval'), 'dblclick', { clientX: m.sx, clientY: m.sy });
@@ -320,6 +462,61 @@ process.on('message', async (m) => {
       case 'goruntu': {
         const t = $('tuval');
         fs.writeFileSync(m.dosya, napiTuval(t).toBuffer('image/png'));
+        break;
+      }
+      case 'birlesikGoruntu': {
+        // tuval + üst çubuk ve sağdaki resim (bunlar HTML; burada CSS ölçülerine göre elle çizilir)
+        const t = napiTuval($('tuval'));
+        const c2 = createCanvas(W, H);
+        const x = c2.getContext('2d');
+        x.drawImage(t, 0, 0, W, H);
+        x.fillStyle = 'rgba(255, 250, 242, 0.88)';
+        x.fillRect(0, 0, W, 48);
+        x.fillStyle = 'rgba(0,0,0,0.08)';
+        x.fillRect(0, 47, W, 1);
+        x.font = '15px sans-serif';
+        x.fillStyle = '#333';
+        x.textBaseline = 'middle';
+        x.fillText($('oyun-durum').textContent, 14, 24);
+        x.fillStyle = '#555';
+        x.font = '14px sans-serif';
+        x.fillText($('parca-sayac').textContent, 200, 24);
+        let bx = W - 10;
+        for (const id of ['d-yeni', 'd-baglanti', 'd-tuslar', 'd-resim'].filter((i) => !(i === 'd-yeni' && app.rol !== 'host'))) {
+          const yazi = $(id).textContent;
+          const gen = x.measureText(yazi).width + 22;
+          bx -= gen;
+          x.fillStyle = '#fff';
+          x.strokeStyle = '#d8cfc2';
+          x.beginPath();
+          x.roundRect(bx, 9, gen, 30, 8);
+          x.fill();
+          x.stroke();
+          x.fillStyle = '#333';
+          x.fillText(yazi, bx + 11, 24);
+          bx -= 8;
+        }
+        const src = $('resim-onizleme').getAttribute('src');
+        if (src) {
+          const im = await loadImage(Buffer.from(src.split(',')[1], 'base64'));
+          const buyuk = $('resim-onizleme').classList.contains('buyuk');
+          let rw = buyuk ? Math.min(W * 0.6, 560) : Math.min(220, Math.max(90, W * 0.22));
+          let rh = (rw * im.height) / im.width;
+          const enCokH = (buyuk ? 0.7 : 0.34) * H;
+          if (rh > enCokH) {
+            rw = (rw * enCokH) / rh;
+            rh = enCokH;
+          }
+          const rx = W - 12 - rw;
+          x.fillStyle = '#fff';
+          x.shadowColor = 'rgba(0,0,0,0.25)';
+          x.shadowBlur = 16;
+          x.shadowOffsetY = 4;
+          x.fillRect(rx - 3, 57, rw + 6, rh + 6);
+          x.shadowColor = 'transparent';
+          x.drawImage(im, rx, 60, rw, rh);
+        }
+        fs.writeFileSync(m.dosya, c2.toBuffer('image/png'));
         break;
       }
       case 'onizleme': {

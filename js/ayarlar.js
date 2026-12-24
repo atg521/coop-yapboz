@@ -45,15 +45,22 @@ export const AYARLAR = {
     gecikmeUyumHizi: 0.08, // her karede hedef gecikmeye yaklaşma oranı
   },
   yapboz: {
-    parcaSayilari: [12, 24, 60, 100],
-    varsayilanParca: 24,
+    parcaSayilari: [60, 100, 150],
+    varsayilanParca: 60,
+    donukVarsayilan: true, // parçalar dönük (0/90/180/270°) gelir
     enBuyukKenar: 2048, // görsel bundan büyükse küçültülür
     birlesmeEsigi: 0.22, // parça kısa kenarına oranla
     oturmaEsigi: 0.22,
     masaPayi: 0.55, // tahta çevresindeki masa boşluğu, uzun kenara oranla
   },
+  kamera: {
+    enCokYakin: 6, // masaya sığan görünüşün en çok 6 katı
+    enCokUzak: 1,
+    // yakınlaşınca parça resimleri yeniden çizilir; hepsinin toplam piksel sayısı bunu aşmaz (bellek)
+    resimButcesi: 36e6,
+  },
   el: {
-    boy: 1.0, // parça kısa kenarına oranla el boyu (çizimde)
+    boy: 64, // elin ekrandaki boyu, px (bilekten orta parmağın ucuna); yakınlaştırmayla değişmez
     gecis: {
       acikUzanan: 90,
       uzananTutan: 60,
@@ -66,6 +73,10 @@ export const AYARLAR = {
     },
   },
   saka: {
+    // Tuşlu şakalar (kapma, vurma, fiske, gıdıklama, beşlik, ters çevirme) şimdilik kapalı:
+    // Şakalar menü ayarı değil, oyunun içinden doğan mekanikler olacak (sonraki aşamalar).
+    // Kod duruyor; true yapılırsa eski tuşlar geri gelir.
+    tuslarAcik: false,
     // Oda ayarı: 'kapali' | 'az' | 'cok'
     varsayilan: 'az',
     // Bekleme süreleri 'az' için. 'cok' bunların carpani ile çarpılır.

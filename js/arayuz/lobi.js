@@ -16,6 +16,7 @@ export class Lobi {
     this.gorsel = null; // { baytlar, mime, gen, yuk, hash, b64, tuval }
     this.adet = AYARLAR.yapboz.varsayilanParca;
     this.saka = sakaSeviye || AYARLAR.saka.varsayilan;
+    this.donuk = AYARLAR.yapboz.donukVarsayilan;
     this.tohum = yeniTohum();
     this.arkadasBagli = false;
     this.onBasla = onBasla;
@@ -64,15 +65,15 @@ export class Lobi {
         this.guncelle();
       };
     }
-    for (const b of $('saka-secim').querySelectorAll('button')) {
+    for (const b of $('donme-secim').querySelectorAll('button')) {
       b.onclick = () => {
-        this.saka = b.dataset.s;
+        this.donuk = b.dataset.d === '1';
         this.guncelle();
       };
     }
     $('basla').onclick = () => {
       if (!this.gorsel || !this.arkadasBagli) return;
-      this.onBasla({ gorsel: this.gorsel, adet: this.adet, saka: this.saka, tohum: this.tohum, duzen: this.duzen });
+      this.onBasla({ gorsel: this.gorsel, adet: this.adet, saka: this.saka, donuk: this.donuk, tohum: this.tohum, duzen: this.duzen });
       this.tohum = yeniTohum();
     };
     $('lobi-baglanti').onclick = onBaglantiTesti;
@@ -145,7 +146,7 @@ export class Lobi {
 
   guncelle() {
     for (const b of $('parca-secim').querySelectorAll('button')) b.classList.toggle('secili', Number(b.dataset.n) === this.adet);
-    for (const b of $('saka-secim').querySelectorAll('button')) b.classList.toggle('secili', b.dataset.s === this.saka);
+    for (const b of $('donme-secim').querySelectorAll('button')) b.classList.toggle('secili', (b.dataset.d === '1') === this.donuk);
     const g = this.gorsel;
     const on = $('onizleme');
     if (g) {

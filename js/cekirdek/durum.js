@@ -22,12 +22,40 @@ export function bosDurum() {
   };
 }
 
+// a çeyrek tur (saat yönünde, ekranda y aşağı) döndürülmüş vektör. Tam sayı işlemi: her motorda aynı.
+export function dondur(a, x, y) {
+  switch (((a % 4) + 4) % 4) {
+    case 1:
+      return [-y, x];
+    case 2:
+      return [-x, -y];
+    case 3:
+      return [y, -x];
+    default:
+      return [x, y];
+  }
+}
+
+// Grubun parçalarının doğru yerdeki ortası (döndürme merkezi için)
+export function grupOrtasi(yb, g) {
+  let sx = 0;
+  let sy = 0;
+  for (const pid of g.p) {
+    const c = pid % yb.sutun;
+    const r = (pid - c) / yb.sutun;
+    sx += c * yb.pw + yb.pw / 2;
+    sy += r * yb.ph + yb.ph / 2;
+  }
+  return [sx / g.p.length, sy / g.p.length];
+}
+
 export function kopya(d) {
   return JSON.parse(JSON.stringify(d));
 }
 
 // Masayı ve ilk dağılımı hesapla. Sadece host çağırır; sonuç olayla gider.
-export function yapbozKur({ tohum, sutun, satir, gen, yuk, gorselHash, adet }) {
+// Grup dönüşümü: dünya noktası = dondur(a, doğru yerdeki nokta) + (x, y). a = 0 iken eski öteleme.
+export function yapbozKur({ tohum, sutun, satir, gen, yuk, gorselHash, adet, donuk }) {
   const pw = gen / sutun;
   const ph = yuk / satir;
   const s = Math.min(pw, ph);
@@ -69,20 +97,23 @@ export function yapbozKur({ tohum, sutun, satir, gen, yuk, gorselHash, adet }) {
     const [mxc, myc] = hucreler[id];
     const jx = (rnd() - 0.5) * 0.12 * pw;
     const jy = (rnd() - 0.5) * 0.12 * ph;
+    const a = donuk ? Math.floor(rnd() * 4) % 4 : 0;
+    const [rx, ry] = dondur(a, c * pw + pw / 2, r * ph + ph / 2);
     gruplar[id] = {
-      x: yuvarla(mxc + jx - (c * pw + pw / 2)),
-      y: yuvarla(myc + jy - (r * ph + ph / 2)),
+      x: yuvarla(mxc + jx - rx),
+      y: yuvarla(myc + jy - ry),
       p: [id],
       t: null,
       o: false,
       r: false,
+      a,
       ox: 0,
       oy: 0,
     };
     parcaGrup.push(id);
   }
   return {
-    yapboz: { tohum, sutun, satir, gen, yuk, pw, ph, s, gorselHash, adet, masa },
+    yapboz: { tohum, sutun, satir, gen, yuk, pw, ph, s, gorselHash, adet, masa, donuk: !!donuk },
     gruplar,
     parcaGrup,
   };
@@ -150,6 +181,18 @@ export function olayUygula(d, o) {
       hedef.o = o.oturdu;
       break;
     }
+    case 'dondu': {
+      const g = d.gruplar[o.g];
+      if (!g) break;
+      g.a = o.a;
+      g.x = o.x;
+      g.y = o.y;
+      if (o.ox !== undefined) {
+        g.ox = o.ox;
+        g.oy = o.oy;
+      }
+      break;
+    }
     case 'ters': {
       const g = d.gruplar[o.g];
       g.r = o.ters;
@@ -212,6 +255,8 @@ export function birakmaSonucu(d, gid, x, y) {
         if (kg === gid) continue;
         const n = d.gruplar[kg];
         if (n.t !== null || n.r) continue;
+        // aynı açıda ve aynı ötelemedeyse birbirine oturur
+        if ((n.a || 0) !== (g.a || 0)) continue;
         if (Math.abs(n.x - x) < esik && Math.abs(n.y - y) < esik) adaylar.add(kg);
       }
     }
@@ -224,7 +269,7 @@ export function birakmaSonucu(d, gid, x, y) {
       oturdu = d.gruplar[ana].o;
       for (const k of liste) birlesen.add(k);
     }
-    if (!oturdu && Math.abs(hx) < otEsik && Math.abs(hy) < otEsik) {
+    if (!oturdu && !(g.a || 0) && Math.abs(hx) < otEsik && Math.abs(hy) < otEsik) {
       hx = 0;
       hy = 0;
       oturdu = true;
@@ -268,7 +313,7 @@ export function durumOzeti(d) {
   for (const k of anahtarlar) {
     const g = d.gruplar[k];
     const konum = g.t === null ? `${g.x},${g.y}` : 'tutuluyor';
-    parcalar.push(`${k}:${konum}:${g.p.join('.')}:${g.t}:${g.o ? 1 : 0}:${g.r ? 1 : 0}`);
+    parcalar.push(`${k}:${konum}:${g.p.join('.')}:${g.t}:${g.o ? 1 : 0}:${g.r ? 1 : 0}:${g.a || 0}`);
   }
   const oyuncular = Object.keys(d.oyuncular)
     .sort()
@@ -293,12 +338,14 @@ export function noktadakiGrup(d, x, y, siralama) {
     const gid = liste[i];
     const g = d.gruplar[gid];
     if (!g) continue;
+    // noktayı grubun doğru-yer koordinatına geri çevir
+    const [lx, ly] = dondur(4 - (g.a || 0), x - g.x, y - g.y);
     for (const pid of g.p) {
       const c = pid % yb.sutun;
       const r = (pid - c) / yb.sutun;
-      const px = c * yb.pw + g.x;
-      const py = r * yb.ph + g.y;
-      if (x >= px - pay && x <= px + yb.pw + pay && y >= py - pay && y <= py + yb.ph + pay) return gid;
+      const px = c * yb.pw;
+      const py = r * yb.ph;
+      if (lx >= px - pay && lx <= px + yb.pw + pay && ly >= py - pay && ly <= py + yb.ph + pay) return gid;
     }
   }
   return null;

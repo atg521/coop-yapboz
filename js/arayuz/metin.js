@@ -105,6 +105,8 @@ export const M = {
   tamEkran: 'Tam ekran',
   tamEkrandanCik: 'Tam ekrandan çık',
   denemeDurum: 'Deneme',
+  eskiEliGoster: 'Eski eli göster',
+  canliEliGoster: 'Canlı eli göster',
   sesAcik: 'Ses: açık',
   sesKapali: 'Ses: kapalı',
   // 3. paket

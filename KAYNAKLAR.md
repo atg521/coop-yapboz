@@ -69,3 +69,9 @@ ARASTIRMA.md'de linkleriyle. Kod kopyalanmadı (Puzz GPL, diğerlerinin lisansı
 ## Çarpma ve ses
 - Sesler dosyasız, Web Audio ile kodda üretilir (`js/ses/ses.js`); dışarıdan ses alınmadı.
 - Vuruş hissi için bakılan yazılar (kod ya da görsel alınmadı): "Godot 4 screen shake and hit stop in one script" (https://dev.to/saltmire/godot-4-screen-shake-and-hit-stop-in-one-script-11eh: 60-120 ms duraklama, sönen sarsıntı), "Making a game feel juicy with simple effects" (https://itch.io/blog/1059831/making-a-game-feel-juicy-with-simple-effects: kısa sarsıntı, katmanlı ve her seferinde biraz değişen ses).
+
+## Canlı el
+- Model: generic-hand, `@webxr-input-profiles/assets` 1.0.20 (MIT, Copyright 2019 Amazon), `assets/el/el-sag.glb` olarak kopyalandı; lisans `assets/el/LISANS-generic-hand.md`.
+- Yaylı hareket (frekans, sönüm, tepki) için bakılanlar (kod alınmadı, formül kendi kodumuzda yazıldı): "Giving Personality to Procedural Animations using Math" videosunun anlatıldığı yazı (https://hackaday.com/2022/06/30/a-math-based-personality-for-games) ve aynı formülün örnek kodu (https://gist.github.com/Andicraft/ab605dda924a0321e755abf8f573ebd7).
+- Parmak hareketi: Wheatland ve ark., "State of the Art in Hand and Finger Modeling and Animation" (https://www.cs.ucdavis.edu/~neff/papers/Fingers_STAR_final.pdf): el ile parmak arasındaki 0,1 sn'lik gecikme fark ediliyor; uç eklem orta eklemin kabaca üçte ikisi kadar bükülür.
+- Kare kare kontrol için gerçek tarayıcı: puppeteer-core ve @sparticuz/chromium (ikisi de projeye eklenmedi, yalnız `test/gorsel/canli-el-dizi.mjs` bunları dışarıdan kullanır).

@@ -73,6 +73,8 @@ export class Sahne {
 
   // el ekranda (dx, dy) kadar itilir, tau (ms) ile söner
   darbe(oid, dx, dy, tau = 110) {
+    // canlı el: itme yerine elin kendi yaylarına hız verilir (savrulup geri gelir)
+    if (this.canliCizer()) return this.canli.vur(oid, dx, dy, this.sonElBoyu || 64);
     const d = this.darbeler.get(oid) || { x: 0, y: 0 };
     d.x += dx;
     d.y += dy;
@@ -82,6 +84,7 @@ export class Sahne {
 
   // el bir an döner (radyan), tau ile yerine gelir: vurulan elin savrulması
   elDondur(oid, aci, tau = 260) {
+    if (this.canliCizer()) return this.canli.dondur(oid, aci);
     const d = this.elDonmeleri.get(oid) || { a: 0, tau };
     d.a += aci;
     d.tau = tau;
@@ -91,6 +94,11 @@ export class Sahne {
   // grup bir süre yavaşça hedefine kaysın (fiske, ele vurma)
   yavas(gid, sure, simdi) {
     this.yavasBitis.set(gid, { bitis: simdi + sure, tau: sure / 3 });
+  }
+
+  // canlı el (deneme modunda) yüklü ve açık mı
+  canliCizer() {
+    return !!(this.canli && this.canliAcik !== false && this.canli.hazir);
   }
 
   elAnim(oid) {
@@ -391,6 +399,7 @@ export class Sahne {
 
   elleriCiz(ctx, o, dt) {
     const u = o.elBoyu;
+    this.sonElBoyu = u;
     // önce başkaları, en son kendi elim
     const sirali = [...o.eller].sort((a, b) => (a.ben ? 1 : 0) - (b.ben ? 1 : 0));
     const itmeler = new Map();
@@ -487,6 +496,13 @@ export class Sahne {
         donme += ed.a;
         ed.a *= Math.exp(-dt / ed.tau);
         if (Math.abs(ed.a) < 0.005) this.elDonmeleri.delete(e.oid);
+      }
+      if (this.canliCizer()) {
+        // canlı el: kol yok, bilekte manşet; hareket elin kendi yaylarında
+        const x = e.x + k.x + p.x;
+        const y = e.y + k.y + p.y;
+        const ileri = Math.atan2(y - capa.y, x - capa.x) + (e.poz === 'supuren' ? 0.7 : 0);
+        if (this.canli.ciz(ctx, e.oid, { x, y, ileri, poz: e.poz, u, renk: e.renk, saydam: e.saydam ?? 1, tutuyor: e.tutulan !== undefined, dt })) continue;
       }
       anim.ciz(ctx, { x: e.x + k.x + p.x + bx2, y: e.y + k.y + p.y + by2, capa, u, renk: e.renk, saydam: e.saydam ?? 1, yorgun: e.yorgun || 0, sakli: e.sakli || null, donme });
     }

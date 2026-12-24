@@ -305,6 +305,11 @@ process.on('message', async (m) => {
           ayirGorunur: !!$('d-ayir') && !$('d-ayir').hidden,
           ayirYazi: $('d-ayir') ? $('d-ayir').textContent : null,
           sakliCizildi: app ? (app.oyun.sonEller || []).filter((e) => e.sakli).map((e) => e.oid) : [],
+          eaDurum: $('ea-durum') ? $('ea-durum').textContent : null,
+          eaSayi: $('ea-cubuklar') ? $('ea-cubuklar').querySelectorAll('input[type=range]').length : 0,
+          eaKayit: win.localStorage.getItem('cy:canli-el'),
+          eaMetin: $('ea-metin') ? $('ea-metin').value : null,
+          eaPanel: $('el-ayar-paneli') ? !$('el-ayar-paneli').hidden : false,
           konumlar: d && d.yapboz ? Object.fromEntries(Object.entries(d.gruplar).map(([k, g]) => [k, [g.x, g.y]])) : {},
         };
         break;
@@ -314,6 +319,10 @@ process.on('message', async (m) => {
         break;
       case 'olayGonder':
         $(m.el).dispatchEvent(new win.PointerEvent(m.tur, { bubbles: false }));
+        break;
+      case 'deger':
+        $(m.el).value = m.deger;
+        $(m.el).dispatchEvent(new win.Event('input', { bubbles: true }));
         break;
       case 'sec':
         $(m.el).value = m.deger;

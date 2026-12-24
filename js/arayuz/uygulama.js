@@ -1,5 +1,7 @@
 // Uygulamanın akışı: giriş, oda kurma / odaya girme, lobi, oyun, bağlantı paneli.
 
+import { CanliEller } from '../cizim/canli-el/canli-el.js';
+import { AYAR_TANIMI, ayarDuzelt } from '../cizim/canli-el/hareket.js';
 import { AYARLAR } from '../ayarlar.js';
 import { M } from './metin.js';
 import { oyunBaglantisiKur } from '../ag/oyun-baglantisi.js';
@@ -10,6 +12,23 @@ import { OyunEkrani } from './oyun-ekrani.js';
 import { blobdanGorsel, tuvalOlustur } from './tarayici.js';
 import { denemeKur, denemeResmi } from './deneme.js';
 import { parcaDuzeni } from '../cekirdek/kesim.js';
+
+// canlı el ayarları bu tarayıcıda kalır (yenilemede kaybolmaz)
+const CANLI_ANAHTAR = 'cy:canli-el';
+function depoOku(k) {
+  try {
+    return localStorage.getItem(k);
+  } catch {
+    return null;
+  }
+}
+function depoYaz(k, v) {
+  try {
+    localStorage.setItem(k, v);
+  } catch {
+    /* kapalı */
+  }
+}
 
 const $ = (id) => document.getElementById(id);
 
@@ -181,6 +200,91 @@ class Oda {
   }
 
   // ---------- tek kişilik deneme ----------
+  // Canlı el (yalnız deneme modunda): modeli yükle, ayar çubuklarını kur. WebGL yoksa eski el kalır.
+  canliElKur() {
+    const panel = $('el-ayar-paneli');
+    let ayar = ayarDuzelt({});
+    const kaydet = () => depoYaz(CANLI_ANAHTAR, JSON.stringify(ayar));
+    try {
+      ayar = ayarDuzelt(JSON.parse(depoOku(CANLI_ANAHTAR) || '{}'));
+    } catch {
+      /* bozuk kayıt: varsayılanlar */
+    }
+    const liste = $('ea-cubuklar');
+    liste.textContent = '';
+    const yazilar = {};
+    for (const t of AYAR_TANIMI) {
+      const sat = document.createElement('label');
+      sat.className = 'ea-satir';
+      sat.title = t.aciklama;
+      const ad = document.createElement('span');
+      ad.textContent = t.etiket;
+      const deger = document.createElement('b');
+      const cubuk = document.createElement('input');
+      cubuk.type = 'range';
+      cubuk.id = 'ea-' + t.ad;
+      cubuk.min = t.min;
+      cubuk.max = t.max;
+      cubuk.step = t.adim;
+      cubuk.value = ayar[t.ad];
+      deger.textContent = String(ayar[t.ad]);
+      const ac = document.createElement('small');
+      ac.textContent = t.aciklama;
+      cubuk.oninput = () => {
+        ayar = ayarDuzelt({ ...ayar, [t.ad]: Number(cubuk.value) });
+        deger.textContent = String(ayar[t.ad]);
+        if (this.oyun.sahne.canli) this.oyun.sahne.canli.ayarla(ayar);
+        kaydet();
+      };
+      yazilar[t.ad] = { cubuk, deger };
+      sat.append(ad, deger, cubuk, ac);
+      liste.append(sat);
+    }
+    const durum = $('ea-durum');
+    $('de-ayar').onclick = () => {
+      panel.hidden = !panel.hidden;
+    };
+    panel.addEventListener('pointerenter', () => this.oyun.eliDurduguYereGeriAl());
+    $('ea-sifirla').onclick = () => {
+      ayar = ayarDuzelt({});
+      for (const t of AYAR_TANIMI) {
+        yazilar[t.ad].cubuk.value = ayar[t.ad];
+        yazilar[t.ad].deger.textContent = String(ayar[t.ad]);
+      }
+      if (this.oyun.sahne.canli) this.oyun.sahne.canli.ayarla(ayar);
+      kaydet();
+      durum.textContent = 'Ayarlar ilk hâline döndü.';
+    };
+    $('ea-kopyala').onclick = async () => {
+      const metin = 'Canlı el ayarları: ' + JSON.stringify(ayar);
+      const kutu = $('ea-metin');
+      kutu.value = metin;
+      try {
+        await navigator.clipboard.writeText(metin);
+        durum.textContent = 'Kopyalandı. Sohbete yapıştırabilirsin.';
+      } catch {
+        kutu.hidden = false;
+        kutu.select();
+        durum.textContent = 'Kopyalanamadı. Kutudaki metni seçip kopyala.';
+      }
+    };
+    $('ea-eski').onclick = () => {
+      this.oyun.sahne.canliAcik = this.oyun.sahne.canliAcik === false;
+      $('ea-eski').textContent = this.oyun.sahne.canliAcik === false ? M.canliEliGoster : M.eskiEliGoster;
+    };
+    $('ea-eski').textContent = M.eskiEliGoster;
+    durum.textContent = 'Canlı el yükleniyor…';
+    CanliEller.yukle()
+      .then((ce) => {
+        ce.ayarla(ayar);
+        this.oyun.sahne.canli = ce;
+        durum.textContent = '';
+      })
+      .catch(() => {
+        durum.textContent = 'Canlı el açılamadı (bu tarayıcıda WebGL yok). Eski el gösteriliyor.';
+      });
+  }
+
   denemeAc() {
     this.rol = 'host';
     this.denemeMi = true;
@@ -202,10 +306,12 @@ class Oda {
     // aynı işler klavyeden (parça tutarken de): 1 yanıma gel, 2 parça tut, 3 bırak, 4 elime vur
     window.addEventListener('keydown', (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
-      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
+      const t = e.target;
+      if (t && (t.tagName === 'SELECT' || t.tagName === 'TEXTAREA' || (t.tagName === 'INPUT' && t.type !== 'range'))) return;
       const is = { 1: () => el.yanimaGel(), 2: () => el.parcaTut(), 3: () => el.birak(), 4: () => el.elimeVur() }[e.key];
       if (is) is();
     });
+    this.canliElKur();
     // ikinci elin boyu benimkiyle aynı olsun (benimki çizimde her karede hesaplanır)
     setInterval(() => el.boyAyarla(this.oda.elEk.b), 500);
     this.denemeTohum = 1;

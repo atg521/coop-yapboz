@@ -120,6 +120,19 @@
         <p class="ayrac"></p>
         <label>Parça <select id="de-adet"><option value="60">60</option><option value="100">100</option><option value="150">150</option></select></label>
         <button id="de-yeni" title="Yeni resimle baştan başlar">Baştan başlat</button>
+        <p class="ayrac"></p>
+        <button id="de-ayar" title="Canlı elin hareket ayarlarını açar ya da kapatır">El ayarları</button>
+      </div>
+      <div id="el-ayar-paneli" class="el-ayar-paneli" hidden>
+        <p><b>El ayarları</b> <small>Değerler bu tarayıcıda saklanır.</small></p>
+        <div id="ea-cubuklar"></div>
+        <p class="ea-dugmeler">
+          <button id="ea-kopyala" title="Ayarları metin olarak kopyalar">Ayarları kopyala</button>
+          <button id="ea-sifirla" title="Ayarları ilk hâline döndürür">Sıfırla</button>
+          <button id="ea-eski" title="Eski el ile canlı el arasında geçer">Eski eli göster</button>
+        </p>
+        <p id="ea-durum" class="ea-durum"></p>
+        <textarea id="ea-metin" rows="2" readonly hidden></textarea>
       </div>
       <div id="masa-dugmeler" class="masa-dugmeler">
         <button id="d-ses" title="Sesleri aç ya da kapat">Ses: açık</button>

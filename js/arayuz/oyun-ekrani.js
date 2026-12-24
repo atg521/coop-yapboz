@@ -874,7 +874,11 @@ export class OyunEkrani {
       this.yollar = parcaYollari(this.kesim, Path2D);
       this.kesimAnahtar = anahtar;
       this.resimler = null;
+      const eski = this.sahne;
       this.sahne = new Sahne();
+      // canlı el yeni yapbozda da kalsın
+      this.sahne.canli = eski.canli;
+      this.sahne.canliAcik = eski.canliAcik;
     }
     // parça resimleri kademeli ölçekte tutulur (her yakınlaştırmada yeniden çizilmesin)
     const istenen = kam.k * this.dpr;

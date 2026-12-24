@@ -20,7 +20,7 @@ Son güncelleme: 2026-12-24 ~18:30 (TR)
 - **3. aşama, 2. paket (24 Aralık):** zorla oturtma (yanlış yere üç kez bastırınca yamuk oturur, 4 sn sonra fırlar), yorulan el (25+ parçalık kısım tek elle 10 sn'de titrer, 16 sn'de bırakılır, dağılmaz), parmakla gösterme (boş yere basılı tut), süre ve Durdur / Devam et (host tutar), tam ekran (desteklenmiyorsa gizli). Ayrıntı KARARLAR 59-68.
 - **3. aşama, 3. paket (24 Aralık):** Parçaları ayır düğmesi (masa düğmelerinde), sağ tuşla avuçla süpürme, parçayı alt kenardan çekip kola saklama, el ele tutuşma, sinek. Ayrıntı KARARLAR 69-76.
 - **Tek kişilik deneme modu (24 Aralık):** "Tek başına dene" ya da `#deneme`. İkinci el gerçek ikinci oyuncu gibi, düğmelerle yönetilir. KARARLAR 77-79.
-- **Çarpma ve ilk ses (24 Aralık):** savrulan el, dönerek uzağa kayan parça, şaplak ve kayma sesi, Ses düğmesi. Deneme modunda 1-4 tuşları. KARARLAR 80-82.
+- **Çarpma (24 Aralık):** savrulan el, dönerek uzağa kayan parça. Sesler: kodla üretilenler kalktı, kayıtlar gelene kadar oyun sessiz (KARARLAR 96). Deneme modunda 1-4 tuşları. KARARLAR 80-82.
 - **Canlı el (24 Aralık):** el modeli her karede WebGL ile çiziliyor, yaylı bilek, sırayla kapanan parmaklar, savrulma, kolsuz manşet; normal oyunda da. Ayar çubukları deneme modunda. WebGL yoksa eller basit resimle çizilir. KARARLAR 83-95.
 - Testler: `npm test` (112 test). Çarpma görüntüleri: `node test/gorsel/carpma-dizi.mjs`. Gerçek tarayıcı gereken kontroller: `node test/gorsel/canli-el-dizi.mjs` (deneme modunda el kareleri), `node test/gorsel/arayuz-kontrol.mjs` (düğmeler, dört ekran boyu), `ADET=60 node test/gorsel/iki-oyuncu-dizi.mjs` (iki oyunculu oyun, iki ekran). Görüntü dizileri: `node test/gorsel/paket1-dizi.mjs`, `paket2-dizi.mjs`, `paket3-dizi.mjs`.
 
@@ -36,3 +36,5 @@ Son güncelleme: 2026-12-24 ~18:30 (TR)
 - 1. paket gerçek tarayıcıda denenmedi: fırlatma eşiğinin (12 el boyu/sn) gerçek farede ve dokunmatikte doğru gelip gelmediği, beşliğin kolay çıkıp çıkmadığı, tıkırdatma ve uyku sürelerinin (20/60 sn) uygunluğu ilk denemede ayarlanmalı. Hepsi `js/ayarlar.js` içinde.
 - 2. paket gerçek tarayıcıda denenmedi: zorla oturtmanın kazara olup olmadığı, yorgunluk sürelerinin (10/16 sn) uygunluğu, basılı tutma süresinin (0,6 sn) dokunmatikte uzun basma menüsüyle çakışıp çakışmadığı, tam ekran düğmesi, dar ekranda üst çubuk (yatay kayar, gerçek genişlik ölçülmedi).
 - 3. paket gerçek tarayıcıda denenmedi: sağ tuşla süpürmenin farede rahat olup olmadığı, alt kenardan saklamanın kazara olup olmadığı (dar pencerede masa alt kenara yakınsa), el elenin kolay bulunup bulunmadığı, sineğin boyu, sıklığı ve vurmanın ne kadar zor olduğu. Dokunmatikte süpürme yok.
+
+- **Kararsız test:** `test/paket1-arayuz.test.mjs` (fırlatma, dürtme, beşlik) tüm testlerle birlikte çalışınca arada bir düşüyor (24 Aralık'ta 7 tam çalıştırmada 2 kez); tek başına 15 kez geçti. Hata iletisi yakalanamadı, oyun hatası olup olmadığı belli değil.

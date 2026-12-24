@@ -67,7 +67,7 @@ ARASTIRMA.md'de linkleriyle. Kod kopyalanmadı (Puzz GPL, diğerlerinin lisansı
 - Saklı parça kabarıklığı, el ele ve süpürme pozu: mevcut el karelerinden (generic-hand, MIT) ve kod ile; yeni kare basılmadı.
 
 ## Çarpma ve ses
-- Sesler dosyasız, Web Audio ile kodda üretilir (`js/ses/ses.js`); dışarıdan ses alınmadı.
+- Ses: kodla üretilen sesler kaldırıldı (proje sahibi beğenmedi). Yerine kaydedilmiş, serbest lisanslı (CC0) şaplak ve kayma sesleri gelecek; listesi `assets/ses/sesler.js`, her dosyanın kaynağı ve lisansı buraya yazılacak. Şu an kayıt yok, oyun sessiz: çalışılan ortamdan freesound.org, cdn.freesound.org, kenney.nl, opengameart.org ve pixabay.com açılamadı (ağ ayarı izin vermiyor).
 - Vuruş hissi için bakılan yazılar (kod ya da görsel alınmadı): "Godot 4 screen shake and hit stop in one script" (https://dev.to/saltmire/godot-4-screen-shake-and-hit-stop-in-one-script-11eh: 60-120 ms duraklama, sönen sarsıntı), "Making a game feel juicy with simple effects" (https://itch.io/blog/1059831/making-a-game-feel-juicy-with-simple-effects: kısa sarsıntı, katmanlı ve her seferinde biraz değişen ses).
 
 ## Canlı el

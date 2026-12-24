@@ -1,5 +1,6 @@
 // Uygulamanın akışı: giriş, oda kurma / odaya girme, lobi, oyun, bağlantı paneli.
 
+import { ses } from '../ses/ses.js';
 import { AYAR_TANIMI, ayarDuzelt, kayitliAyar } from '../cizim/canli-el/hareket.js';
 import { AYARLAR } from '../ayarlar.js';
 import { M } from './metin.js';
@@ -183,6 +184,35 @@ class Oda {
   }
 
   // ---------- tek kişilik deneme ----------
+  // Deneme modunda ses seçimi: bir türün birden çok kaydı varsa dinleyip biri seçilir (oyunda o çalar)
+  sesSecimKur() {
+    const yer = $('de-sesler');
+    yer.textContent = '';
+    const adlar = { saplak: 'Şaplak', kayma: 'Kayma' };
+    let var_ = false;
+    for (const [tur, liste] of Object.entries(ses.liste)) {
+      if (!liste.length) continue;
+      var_ = true;
+      const etiket = document.createElement('label');
+      etiket.textContent = (adlar[tur] || tur) + ' ';
+      const secim = document.createElement('select');
+      secim.id = 'de-ses-' + tur;
+      liste.forEach((k, i) => secim.append(new Option(String(i + 1), String(i))));
+      secim.value = String(ses.secim[tur] ?? 0);
+      secim.onchange = () => ses.sec(tur, Number(secim.value));
+      const dinle = document.createElement('button');
+      dinle.textContent = 'Dinle';
+      dinle.title = 'Seçili kaydı çalar';
+      dinle.onclick = () => {
+        ses.baglamAc();
+        setTimeout(() => ses.cal(tur, 0.8, 0, tur === 'kayma' ? 700 : null, Number(secim.value)), 60);
+      };
+      etiket.append(secim);
+      yer.append(etiket, dinle);
+    }
+    yer.hidden = !var_;
+  }
+
   // Canlı elin ayar çubukları (yalnız deneme modunda; el her modda canlı). Değerler bu tarayıcıda kalır.
   canliElKur() {
     const panel = $('el-ayar-paneli');
@@ -277,6 +307,7 @@ class Oda {
       if (is) is();
     });
     this.canliElKur();
+    this.sesSecimKur();
     // ikinci elin boyu benimkiyle aynı olsun (benimki çizimde her karede hesaplanır)
     setInterval(() => el.boyAyarla(this.oda.elEk.b), 500);
     this.denemeTohum = 1;

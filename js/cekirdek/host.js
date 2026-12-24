@@ -862,6 +862,9 @@ export class HostMantik {
       };
       let enIyi = null;
       const sapmalar = [0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05, 1.4, -1.4, 1.9, -1.9];
+      // altında kalan parça dışarı çıkmak zorunda: her yön denenir (yoksa yakında kaymış bir parçanın
+      // üstüne itilebiliyordu)
+      if (altinda) sapmalar.push(2.4, -2.4, 2.8, -2.8, Math.PI);
       for (const sapma of sapmalar) {
         const a = aci0 + sapma + (this.rnd() - 0.5) * 0.2;
         let yol0 = boy;
@@ -884,7 +887,7 @@ export class HostMantik {
             if (h === gid || d.gruplar[h].t !== null) continue;
             const l = Math.hypot(ncx - o.x, ncy - o.y);
             if (l < 0.85 * s) ceza += 0.85 * s - l;
-            if (l < 0.5 * s) ceza += s; // üst üste: çok kötü
+            if (l < 0.5 * s) ceza += altinda ? 4 * s : s; // üst üste: çok kötü
           }
           const ld = enUzak(ncx, ncy);
           if (ld < S.disEsik * s) ceza += (S.disEsik * s - ld) * 3;

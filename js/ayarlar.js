@@ -60,7 +60,10 @@ export const AYARLAR = {
     resimButcesi: 36e6,
   },
   el: {
-    boy: 64, // elin ekrandaki boyu, px (bilekten orta parmağın ucuna); yakınlaştırmayla değişmez
+    boy: 64, // elin ekrandaki boyu, px (bilekten orta parmağın ucuna), masanın tamamı görünürken
+    // yakınlaşınca el de büyür ama parçalardan yavaş: boy * yakınlık^uslu (en çok enCokKat kat)
+    yakinlikUssu: 0.5,
+    enCokKat: 2.2,
     gecis: {
       acikUzanan: 90,
       uzananTutan: 60,

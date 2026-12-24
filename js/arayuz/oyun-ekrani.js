@@ -543,7 +543,9 @@ export class OyunEkrani {
       return;
     }
     const kam = this.kam;
-    this.elBoyu = AYARLAR.el.boy;
+    // el boyu: normal görünümde sabit; yakınlaşınca parçalardan yavaş büyür
+    const yakinlik = this.gorus ? this.gorus.zoom : 1;
+    this.elBoyu = AYARLAR.el.boy * Math.min(AYARLAR.el.enCokKat, Math.pow(Math.max(1, yakinlik), AYARLAR.el.yakinlikUssu));
     // tutulan gruplar: oyuncu -> grup (el, parmakları grubun kenarına gelecek şekilde çizilir)
     const tutulan = new Map();
     for (const [gid, g] of Object.entries(d.gruplar)) if (g.t !== null) tutulan.set(g.t, Number(gid));

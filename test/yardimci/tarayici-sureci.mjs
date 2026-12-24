@@ -470,7 +470,7 @@ process.on('message', async (m) => {
         const c2 = createCanvas(W, H);
         const x = c2.getContext('2d');
         x.drawImage(t, 0, 0, W, H);
-        x.fillStyle = 'rgba(255, 250, 242, 0.88)';
+        x.fillStyle = '#fbf6ee';
         x.fillRect(0, 0, W, 48);
         x.fillStyle = 'rgba(0,0,0,0.08)';
         x.fillRect(0, 47, W, 1);

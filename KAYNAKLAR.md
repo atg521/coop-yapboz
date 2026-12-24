@@ -10,6 +10,8 @@
 
 El: WebXR Input Profiles projesinin `generic-hand` 3B el modeli (`profiles/generic-hand/right.glb`). Model oyunla gitmez; `araclar/el-bas.mjs` modeli açık, uzanan ve tutan pozlara büküp yukarıdan bakan 11 kare halinde resme basar, oyunla bu resimler gider. Kaynak: https://github.com/immersive-web/webxr-input-profiles (paket: https://www.npmjs.com/package/@webxr-input-profiles/assets).
 
+Kol ve manşet kodla çiziliyor (`js/cizim/kol.js`). Çizim kurallarında bakılanlar (kod ya da görsel alınmadı): örgü manşetin iki eğri arasında kısa düz çizgilerle çizilmesi (https://www.dummies.com/article/academics-the-arts/art-architecture/drawing/fashion-drawing/how-to-draw-fashion-sweaters-and-sweatshirts-205061/), ön kolda sarmal kıvrımlar (https://www.proko.com/lesson/spiral-folds).
+
 Başka dış kod, görsel ya da font yok. Yazı tipi: sistem yazı tipleri (`system-ui`). Kol, manşet, masa, parça kenarları, karton arkası kodla çiziliyor (`js/cizim/`).
 
 ### generic-hand lisans metni

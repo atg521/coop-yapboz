@@ -186,9 +186,11 @@ export class Sahne {
     const L = Math.hypot(dx, dy) || 1;
     const ux = dx / L;
     const uy = dy / L;
-    const enCok = Math.min(u * 1.1, L);
+    // kenar en çok 2,5 el boyu uzakta aranır (yakınken parçalar büyük)
+    const enCok = Math.min(u * 2.5, L);
     if (!o.grupIcinde(e.tutulan, e.x, e.y)) return [0, 0];
-    for (let s = 3; s <= enCok; s += 3) {
+    const adim = Math.max(3, u / 20);
+    for (let s = adim; s <= enCok; s += adim) {
       if (!o.grupIcinde(e.tutulan, e.x + ux * s, e.y + uy * s)) {
         const g = Math.max(0, s - u * 0.12);
         return [ux * g, uy * g];

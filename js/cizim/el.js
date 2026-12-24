@@ -4,6 +4,14 @@
 
 import { AYARLAR } from '../ayarlar.js';
 import EL from '../../assets/el/el-veri.js';
+import { kolCiz, kolGolgesi, mansetCiz } from './kol.js';
+
+// el resminin ışık yönü (resim koordinatında, ışığın geldiği yan): araclar/el-bas.mjs ISIK (z, y)
+const ISIK = (() => {
+  const l = [-0.4, -0.35];
+  const n = Math.hypot(l[0], l[1]);
+  return [l[0] / n, l[1] / n];
+})();
 
 // poz adı -> kare yolu üzerindeki yer (t)
 export const POZLAR = {
@@ -57,14 +65,6 @@ const K0 = EL.kareler[0];
 // resimdeki el ekseni: bilekten orta parmağın ucuna (ilk kare)
 const EKSEN = Math.atan2(K0.orta[1] - K0.bilek[1], K0.orta[0] - K0.bilek[0]);
 const BOY0 = Math.hypot(K0.orta[0] - K0.bilek[0], K0.orta[1] - K0.bilek[1]);
-
-function koyulastir(hex, k) {
-  const n = parseInt(hex.slice(1), 16);
-  const r = Math.round(((n >> 16) & 255) * k);
-  const g = Math.round(((n >> 8) & 255) * k);
-  const b = Math.round((n & 255) * k);
-  return `rgb(${r},${g},${b})`;
-}
 
 export class ElAnimasyon {
   constructor(poz = 'acik') {
@@ -150,62 +150,21 @@ export class ElAnimasyon {
       ctx.drawImage(kaynak, i * EL.kareGen, 0, EL.kareGen, EL.kareYuk, -kare.tutma[0], -kare.tutma[1], EL.kareGen, EL.kareYuk);
       ctx.restore();
     };
-    // manşetin yeri: bileğin kesik ucu (bilek noktasından biraz kola doğru)
+    // kolun yönü: bilekten çapaya (ekran kenarına)
     const ileriX = Math.cos(aci + EKSEN);
     const ileriY = Math.sin(aci + EKSEN);
-    const mx = bx - ileriX * bilekGen * 0.26;
-    const my = by - ileriY * bilekGen * 0.26;
-    // kol: bilekte dar, kenara doğru genişleyen (ön kol) dörtgen
-    const kx = capa.x - mx;
-    const ky = capa.y - my;
-    const kL = Math.hypot(kx, ky) || 1;
-    const nx = -ky / kL;
-    const ny = kx / kL;
-    const kolYolu = (ox, oy, ek) => {
-      const w1 = bilekGen * 0.66 + ek;
-      const w2 = bilekGen * Math.min(1.05, 0.66 + (kL / u) * 0.12) + ek;
-      ctx.beginPath();
-      ctx.moveTo(mx + nx * w1 + ox, my + ny * w1 + oy);
-      ctx.lineTo(capa.x + nx * w2 + ox, capa.y + ny * w2 + oy);
-      ctx.lineTo(capa.x - nx * w2 + ox, capa.y - ny * w2 + oy);
-      ctx.lineTo(mx - nx * w1 + ox, my - ny * w1 + oy);
-      ctx.closePath();
-    };
-    const kol = (ox, oy, ek, renkK) => {
-      kolYolu(ox, oy, ek);
-      ctx.fillStyle = renkK;
-      ctx.fill();
-    };
+    const d = [-ileriX, -ileriY];
+    // kol manşetin altından başlar, manşet kolun ucunu da örter
+    const W = [bx + d[0] * bilekGen * 0.36, by + d[1] * bilekGen * 0.36];
+    const C = [capa.x, capa.y];
+    // ışık: el resmiyle aynı yönden (resimde sol üst), el döndükçe döner
+    const isik = [ISIK[0] * cos - ISIK[1] * sin, ISIK[0] * sin + ISIK[1] * cos];
     const elHazir = hazirMi(resim);
     ctx.globalAlpha = saydam * (0.24 - 0.08 * this.z);
-    kol(gk, gk * 1.2, 0, '#000');
+    kolGolgesi(ctx, { W, C, bw: bilekGen, u, renk, gx: gk, gy: gk * 1.2 });
     if (elHazir && hazirMi(golgeResim)) kareCiz(golgeResim, gk, gk * 1.2);
     ctx.globalAlpha = saydam;
-
-    // kol (kazak kolu): oyuncu renginde, koyu kenarlı
-    kol(0, 0, 1.5, koyulastir(renk, 0.55));
-    kol(0, 0, 0, renk);
-    // kolun bir yanında hafif ışık, öbür yanında gölge (yuvarlak dursun)
-    ctx.save();
-    kolYolu(0, 0, 0);
-    ctx.clip();
-    ctx.lineCap = 'butt';
-    ctx.globalAlpha = saydam * 0.2;
-    ctx.strokeStyle = '#fff';
-    ctx.lineWidth = bilekGen * 0.28;
-    ctx.beginPath();
-    ctx.moveTo(mx + nx * bilekGen * 0.3, my + ny * bilekGen * 0.3);
-    ctx.lineTo(capa.x + nx * bilekGen * 0.45, capa.y + ny * bilekGen * 0.45);
-    ctx.stroke();
-    ctx.globalAlpha = saydam * 0.18;
-    ctx.strokeStyle = '#000';
-    ctx.lineWidth = bilekGen * 0.4;
-    ctx.beginPath();
-    ctx.moveTo(mx - nx * bilekGen * 0.62, my - ny * bilekGen * 0.62);
-    ctx.lineTo(capa.x - nx * bilekGen * 1.0, capa.y - ny * bilekGen * 1.0);
-    ctx.stroke();
-    ctx.restore();
-    ctx.globalAlpha = saydam;
+    kolCiz(ctx, { W, C, bw: bilekGen, u, renk, isik });
 
     if (elHazir) kareCiz(resim, 0, 0);
     else {
@@ -216,20 +175,8 @@ export class ElAnimasyon {
       ctx.fill();
     }
 
-    // manşet: bileğin kesik ucunu örter
-    ctx.save();
-    ctx.translate(mx, my);
-    ctx.rotate(aci + EKSEN + Math.PI / 2);
-    const mw = bilekGen * 0.68;
-    const mh = bilekGen * 0.2;
-    ctx.fillStyle = koyulastir(renk, 0.82);
-    ctx.strokeStyle = koyulastir(renk, 0.5);
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, mw, mh, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.restore();
+    // örgü manşet: bileğin kesik ucunu örter
+    mansetCiz(ctx, { B: [bx, by], d, bw: bilekGen, renk, isik });
     ctx.restore();
   }
 }

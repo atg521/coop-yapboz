@@ -269,8 +269,9 @@ input[type='text'] {
   align-items: center;
   gap: 8px;
   padding: 0 10px;
-  background: rgba(255, 250, 242, 0.88);
-  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+  /* opak: altından geçen kol yarı saydam görünmesin */
+  background: #fbf6ee;
+  border-bottom: 1px solid #e6ddd0;
 }
 
 .ust-cubuk .bosluk {

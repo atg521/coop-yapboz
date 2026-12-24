@@ -7,6 +7,10 @@ import { AYARLAR } from '../js/ayarlar.js';
 
 // Tuşlu şakalar oyunda şimdilik kapalı (ayarlar.js saka.tuslarAcik). Kodları duruyor; burada açıp sınıyoruz.
 AYARLAR.saka.tuslarAcik = true;
+// Eski şakaların testi: 2. aşamanın el mekanikleri (ikinci el, çarpma, iki elle son parça) bu dosyada kapalı.
+AYARLAR.eller.ikiElTutma = false;
+AYARLAR.eller.carpmaHizi = Infinity;
+AYARLAR.eller.sonParcaIkiEl = false;
 
 // Bir odadaki olayları kaydet
 function olayKaydi(oda) {

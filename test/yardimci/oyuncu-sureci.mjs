@@ -99,8 +99,15 @@ const izler = [];
     izler.push(`ret ${JSON.stringify(m)}`);
     asilRet(m);
   };
+  if (ROL === 'host') {
+    const asilIstek = oda.host.istek.bind(oda.host);
+    oda.host.istek = (oid, ist) => {
+      if (ist.tur === 'tut') izler.push(`istek ${oid} tut g=${ist.g} t=${oda.host.durum.gruplar[ist.g]?.t}`);
+      asilIstek(oid, ist);
+    };
+  }
   oda.dinle((o) => {
-    if (['tutuldu', 'birakildi', 'serbest', 'yapboz', 'kaydir', 'vurus', 'cekismeSonu', 'durum'].includes(o.tip)) izler.push(`${o.tip} g=${o.g} o=${o.o} no=${o.no}`);
+    if (['tutuldu', 'tutuldu2', 'elCekti', 'carpma', 'birakildi', 'serbest', 'yapboz', 'kaydir', 'vurus', 'cekismeSonu', 'durum'].includes(o.tip)) izler.push(`${o.tip} g=${o.g} o=${o.o} no=${o.no}`);
     if (izler.length > 30) izler.shift();
   });
 }
@@ -134,7 +141,7 @@ function bilgi() {
     bagli: ROL === 'host' ? oda.kanallar.size : oda.bagli(),
     tutulan: Object.entries(d.gruplar)
       .filter(([, g]) => g.t !== null)
-      .map(([k, g]) => [Number(k), g.t]),
+      .map(([k, g]) => [Number(k), g.t, g.t2 || null]),
     grupSayisi: Object.keys(d.gruplar).length,
     oturan: Object.values(d.gruplar)
       .filter((g) => g.o)
@@ -247,6 +254,7 @@ process.on('message', async (m) => {
         const g = oda.durum.gruplar[m.g];
         oda.oturum.elHareket(g.x + 5, g.y + 5);
         cevap = { tamam: oda.oturum.tut(m.g, g.x + 5, g.y + 5) };
+        izler.push(`tutKomutu g=${m.g} t=${g.t} t2=${g.t2} asama=${oda.durum.asama} tutma=${!!oda.oturum.tutma} sonuc=${cevap.tamam}`);
         break;
       }
       case 'elKaydir':

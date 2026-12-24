@@ -49,6 +49,12 @@ export function grupOrtasi(yb, g) {
   return [sx / g.p.length, sy / g.p.length];
 }
 
+// Bu grup oturursa yapboz biter mi (oturmamış tek grup bu mu)
+export function sonGrupMu(d, gid) {
+  for (const [k, g] of Object.entries(d.gruplar)) if (Number(k) !== gid && !g.o) return false;
+  return true;
+}
+
 export function kopya(d) {
   return JSON.parse(JSON.stringify(d));
 }
@@ -109,6 +115,9 @@ export function yapbozKur({ tohum, sutun, satir, gen, yuk, gorselHash, adet, don
       a,
       ox: 0,
       oy: 0,
+      t2: null, // ikinci tutan (iki elle taşıma)
+      ox2: 0,
+      oy2: 0,
     };
     parcaGrup.push(id);
   }
@@ -153,10 +162,45 @@ export function olayUygula(d, o) {
       g.oy = o.oy;
       break;
     }
+    case 'tutuldu2': {
+      const g = d.gruplar[o.g];
+      if (!g) break;
+      g.t2 = o.o;
+      g.ox2 = o.ox;
+      g.oy2 = o.oy;
+      break;
+    }
+    case 'elCekti': {
+      // iki tutandan biri bıraktı (ya da çekiştirmede kaybetti): kalan tek tutan olur
+      const g = d.gruplar[o.g];
+      if (!g) break;
+      g.t = o.t;
+      g.ox = o.ox;
+      g.oy = o.oy;
+      g.t2 = null;
+      g.x = o.x;
+      g.y = o.y;
+      break;
+    }
+    case 'carpma': {
+      // hızlı gelen el parça tutan ele çarptı
+      const g = d.gruplar[o.g];
+      if (!g) break;
+      g.x = o.x;
+      g.y = o.y;
+      g.t2 = null;
+      if (o.kalan) {
+        g.t = o.kalan;
+        g.ox = o.ox;
+        g.oy = o.oy;
+      } else g.t = null;
+      break;
+    }
     case 'serbest': {
       const g = d.gruplar[o.g];
       if (!g) break;
       g.t = null;
+      g.t2 = null;
       if (o.x !== undefined) {
         g.x = o.x;
         g.y = o.y;
@@ -178,6 +222,7 @@ export function olayUygula(d, o) {
       hedef.x = o.hx;
       hedef.y = o.hy;
       hedef.t = null;
+      hedef.t2 = null;
       hedef.o = o.oturdu;
       break;
     }
@@ -313,7 +358,7 @@ export function durumOzeti(d) {
   for (const k of anahtarlar) {
     const g = d.gruplar[k];
     const konum = g.t === null ? `${g.x},${g.y}` : 'tutuluyor';
-    parcalar.push(`${k}:${konum}:${g.p.join('.')}:${g.t}:${g.o ? 1 : 0}:${g.r ? 1 : 0}:${g.a || 0}`);
+    parcalar.push(`${k}:${konum}:${g.p.join('.')}:${g.t}:${g.t2 || null}:${g.o ? 1 : 0}:${g.r ? 1 : 0}:${g.a || 0}`);
   }
   const oyuncular = Object.keys(d.oyuncular)
     .sort()

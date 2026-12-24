@@ -134,8 +134,15 @@ test('gerçek WebRTC: bağlantı, eşzamanlı tutma, 500 hamle, kopma, yenileme'
     void m;
   });
 
-  await t.test('aynı parçayı aynı anda tutma (50 tekrar): tek kazanan', async () => {
+  await t.test('aynı parçayı aynı anda tutma (50 tekrar): önce basan tutar, öbürü ikinci el olur, iki ekranda aynı', async () => {
     const kazanan = { H: 0, M: 0 };
+    // ön koşul: iki ekran da oyunda (misafir görsel aktarımı bitti haberini almış olmalı;
+    // almadan basarsa oyun tıklamayı haklı olarak yok sayar)
+    await kosulBekle(async () => {
+      const hb = await host.komut('bilgi');
+      const mb = await misafir.komut('bilgi');
+      return { tamam: hb.asama === 'oyun' && mb.asama === 'oyun', a: [hb.asama, mb.asama] };
+    }, 10000, 'iki ekran oyunda değil');
     for (let i = 0; i < 50; i++) {
       const h = await host.komut('bilgi');
       if (h.asama !== 'oyun') break;
@@ -147,18 +154,22 @@ test('gerçek WebRTC: bağlantı, eşzamanlı tutma, 500 hamle, kopma, yenileme'
           const mb = await misafir.komut('bilgi');
           const tutulan = hb.tutulan.find(([k]) => k === g);
           const mtutulan = mb.tutulan.find(([k]) => k === g);
-          const hT = hb.tutma && hb.tutma.g === g;
-          const mT = mb.tutma && mb.tutma.g === g;
-          const kararli = tutulan && mtutulan && tutulan[1] === mtutulan[1] && hT !== mT && (hT ? hb.tutma.onayli : mb.tutma.onayli);
-          return { tamam: kararli, tutan: tutulan && tutulan[1] };
+          const hT = hb.tutma && hb.tutma.g === g && hb.tutma.onayli;
+          const mT = mb.tutma && mb.tutma.g === g && mb.tutma.onayli;
+          // önce basan birinci tutan, öbürü ikinci el; iki ekran aynı, iki el de tutuyor
+          const kararli =
+            tutulan && mtutulan && tutulan[1] === mtutulan[1] && tutulan[2] === mtutulan[2] && tutulan[2] && tutulan[2] !== tutulan[1] && hT && mT;
+          return { tamam: kararli, tutan: tutulan && tutulan[1], ikinci: tutulan && tutulan[2], hi: hb.izler, mi: mb.izler, ht: hb.tutma, mt: mb.tutma };
         },
         10000,
         `tekrar ${i}`,
       );
       kazanan[s.tutan]++;
       const sahip = s.tutan === 'H' ? host : misafir;
-      await sahip.komut('elKaydir', { dx: 600, dy: 0 });
+      const ikinci = s.tutan === 'H' ? misafir : host;
       await sahip.komut('birak');
+      await ikinci.komut('elKaydir', { dx: 600, dy: 0 });
+      await ikinci.komut('birak');
       await ozetlerEsit(host, misafir, `tutma tekrar ${i}`);
     }
     console.log(`  kazananlar ${JSON.stringify(kazanan)}`);

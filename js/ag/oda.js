@@ -10,6 +10,7 @@ import { Aradeger, SaatFarki } from './aradeger.js';
 function elMesaji(o, el, ts) {
   const m = { t: 'el', o, x: Math.round(el.x * 10) / 10, y: Math.round(el.y * 10) / 10, ts: Math.round(ts) };
   if (el.p) m.p = el.p;
+  if (typeof el.b === 'number' && el.b > 0) m.b = Math.round(el.b * 10) / 10; // el boyu (dünya birimi)
   return m;
 }
 
@@ -133,7 +134,7 @@ export class HostOda extends OdaTemel {
         break;
       case 'el': {
         if (typeof m.x !== 'number' || typeof m.y !== 'number' || typeof m.ts !== 'number') return;
-        this.host.elGuncelle(oid, m.x, m.y);
+        this.host.elGuncelle(oid, m.x, m.y, m.ts, m.b);
         this.uzakElTampon(oid).ekle(m.ts, m.x, m.y, m.p, this.saat());
         const iletilen = { t: 'el', o: oid, x: m.x, y: m.y, ts: m.ts };
         if (m.p) iletilen.p = m.p;
@@ -193,8 +194,8 @@ export class HostOda extends OdaTemel {
   // Kendi elimi herkese yolla. ek: poz gibi ek bilgi
   elGonder() {
     const el = this.oturum.el;
-    this.host.elGuncelle(this.oyuncuId, el.x, el.y);
-    this.herkese(elMesaji(this.oyuncuId, { ...el, p: this.elEk.p }, this.saat()));
+    this.host.elGuncelle(this.oyuncuId, el.x, el.y, this.saat(), this.elEk.b);
+    this.herkese(elMesaji(this.oyuncuId, { ...el, p: this.elEk.p, b: this.elEk.b }, this.saat()));
   }
 
   rtt(oid) {
@@ -283,7 +284,7 @@ export class MisafirOda extends OdaTemel {
   elGonder() {
     if (!this.kanal) return;
     const el = this.oturum.el;
-    this.kanal.gonder(elMesaji(this.oyuncuId, { ...el, p: this.elEk.p }, this.saat() + this.saatFarki.fark));
+    this.kanal.gonder(elMesaji(this.oyuncuId, { ...el, p: this.elEk.p, b: this.elEk.b }, this.saat() + this.saatFarki.fark));
   }
 
   rtt() {

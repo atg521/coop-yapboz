@@ -75,6 +75,39 @@ export const AYARLAR = {
       sarsilma: 450,
     },
   },
+  // 2. aşama: eller çarpışır, büyük kısımlar ağır, son parça iki elle.
+  // Hızlar "el boyu / saniye" (ekrandaki el boyuna göre, yakınlaştırmadan bağımsız).
+  eller: {
+    ikiElTutma: true, // ikinci oyuncu tutulan gruba ikinci el olarak tutunabilir
+    // çarpışma: hızlı gelen el, parça tutan ele değerse parça düşer
+    carpmaHizi: 14, // el boyu/sn; bunun altı "değme" sayılır, düşürmez (yaklaşık 900 px/sn)
+    temasMesafesi: 0.6, // iki elin uçları arası, el boyuna oranla
+    carpmaKaymasi: 0.45, // düşen grup çarpma yönünde bu kadar kayar (parça boyu), hızla en çok 2 katı
+    carpmaKaymaSuresi: 420,
+    carpmaKorumasi: 2500, // çarpılan bu süre yeniden düşürülmez
+    carpmaBeklemesi: 1500, // çarpan bu süre yeniden düşüremez
+    hizPenceresi: 90, // el hızı bu kadar ms'lik harekete göre ölçülür
+    // tek örnekte bundan uzağa geçen el "sıçramış" sayılır (dokunmatikte yeni dokunuş): çarpmaz.
+    // 30 Hz örnekte 3 el boyu = 90 el boyu/sn; gerçek bir savurma bunun çok altında kalır.
+    sicramaMesafesi: 3,
+    elGecmisi: 700, // host'un sakladığı el geçmişi (zaman hizalı karşılaştırma için)
+    // aynı grubu iki kişi tutarken ayrı yönlere çekerse çekiştirme: hızlı çeken alır
+    cekismeAyrilmasi: 0.9, // iki elin istediği yerler arası, parça boyu
+    cekismeSuresi: 160, // bu kadar süre ayrı kalırsa karar
+    cekismeBeklemesi: 900, // kaybeden bu süre aynı gruba yeniden tutunamaz
+    // ağırlık: birleşmiş parça sayısıyla artar (yalnız çizim ve bırakma yeri; host durumu etkilenmez)
+    agirlikBaslangic: 5, // bundan küçük gruplarda hissedilmez
+    agirlikTam: 40, // bu kadar ve üstü en ağır
+    hafifFrekans: 14, // Hz, hafif grup (neredeyse anında izler)
+    agirFrekans: 1.5, // Hz, en ağır grup tek elle
+    agirSonum: 0.32, // tek elle ağır grup salınır (1 = salınımsız)
+    ikiElFrekans: 7, // Hz, iki elle ağır grup
+    ikiElSonum: 0.85,
+    enCokEgim: 0.22, // radyan, salınırken grubun en çok yatması (~13°)
+    // son parça: iki kişi bağlıyken yalnız iki el birlikte tutunca oturur
+    sonParcaIkiEl: true,
+    sonParcaItme: 0.5, // tek elle oturtulmaya çalışılan son parça bu kadar geri itilir (parça boyu)
+  },
   saka: {
     // Tuşlu şakalar (kapma, vurma, fiske, gıdıklama, beşlik, ters çevirme) şimdilik kapalı:
     // Şakalar menü ayarı değil, oyunun içinden doğan mekanikler olacak (sonraki aşamalar).

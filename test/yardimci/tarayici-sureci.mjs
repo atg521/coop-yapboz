@@ -260,6 +260,8 @@ process.on('message', async (m) => {
           gorunenEkran: gorunen()[0],
           oturan: d && d.yapboz ? Object.values(d.gruplar).filter((g) => g.o).reduce((t, g) => t + g.p.length, 0) : 0,
           sayac: $('parca-sayac') ? $('parca-sayac').textContent : null,
+          ipucu: $('ipucu').hidden ? null : $('ipucu').textContent,
+          tutma2: d && d.yapboz ? Object.entries(d.gruplar).filter(([, g]) => g.t2).map(([k, g]) => [Number(k), g.t, g.t2]) : [],
           resimGorunur: !$('resim-onizleme').hidden && !!$('resim-onizleme').getAttribute('src'),
           resimBuyuk: $('resim-onizleme').classList.contains('buyuk'),
           dokunmatikGorunur: !$('dokunmatik').hidden,
@@ -344,6 +346,34 @@ process.on('message', async (m) => {
         h.pencere = pen;
         break;
       }
+      case 'kalanGruplar': {
+        const d = app.oda.durum;
+        c = { gruplar: Object.keys(d.gruplar).map(Number).filter((k) => !d.gruplar[k].o) };
+        break;
+      }
+      case 'oturumTut': {
+        // grubu ilk parçasının ortasından tut (ekrandaki yerine göre), el orada kalır
+        const d = app.oda.durum;
+        const ot = app.oda.oturum;
+        const gr = d.gruplar[m.g];
+        const k = ot.grupKonumu(m.g, (oid) => app.oda.uzakEl(oid)) || gr;
+        const pid = gr.p[0];
+        const yb = d.yapboz;
+        const [x, y] = dondur(k.a || 0, (pid % yb.sutun) * yb.pw + yb.pw / 2, Math.floor(pid / yb.sutun) * yb.ph + yb.ph / 2);
+        ot.elHareket(x + k.x, y + k.y);
+        c = { tuttu: ot.tut(m.g, x + k.x, y + k.y, { x: k.x, y: k.y }) };
+        break;
+      }
+      case 'oturumDogruYere': {
+        // tuttuğum grubu doğru yere götür: el = tutma noktası (öteleme 0)
+        const ot = app.oda.oturum;
+        if (ot.tutma) ot.elHareket(ot.tutma.ox + (m.dx || 0), ot.tutma.oy + (m.dy || 0));
+        c = { tutma: ot.tutma };
+        break;
+      }
+      case 'oturumBirak':
+        c = { birakti: !!app.oda.oturum.birak() };
+        break;
       case 'eliParcayaGotur': {
         // tek parçalı serbest bir grubun ortasına eli getir
         const o = app.oyun;
@@ -412,6 +442,16 @@ process.on('message', async (m) => {
             }
           }
           if (c.sx !== undefined) break;
+        }
+        break;
+      }
+      case 'imlecYolu': {
+        // imleci a'dan b'ye sure ms'de götür (gerçek zaman, 8 ms adımlar)
+        const t = $('tuval');
+        const adim = Math.max(1, Math.round(m.sure / 8));
+        for (let i = 0; i <= adim; i++) {
+          olay(t, 'pointermove', { clientX: m.a[0] + ((m.b[0] - m.a[0]) * i) / adim, clientY: m.a[1] + ((m.b[1] - m.a[1]) * i) / adim });
+          await bekleMs(m.sure / adim);
         }
         break;
       }

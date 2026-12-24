@@ -1,6 +1,6 @@
 # DURUM
 
-Son güncelleme: 2026-12-24 ~10:40 (TR)
+Son güncelleme: 2026-12-24 ~11:30 (TR)
 
 ## Biten
 - Aşama 0: araştırma ve plan.
@@ -15,10 +15,11 @@ Son güncelleme: 2026-12-24 ~10:40 (TR)
   - Referans resim sağ üstte hep görünür; masa onun solunda kalan alana sığar. Üst çubukta "Yerinde: n / toplam".
   - Lobideki şaka ayarı kalktı. Eski tuşlu şakalar (kapma, vurma, fiske, gıdıklama, beşlik, ters çevirme) kapalı, kodları duruyor.
   - Çoğaltılan sekme kendini host sanmıyor.
+- **Yeni plan, 2. aşama (24 Aralık):** eller çarpışır (hızlı gelen el tutan eli düşürür, yavaş değme düşürmez, koruma var), aynı gruba iki el tutunur, ayrı yöne çekince hızlı çeken alır, büyük grup tek elle geriden ve salınarak gelir, iki elle normal, son parça yalnız iki elle oturur. Ayarlar `AYARLAR.eller`.
 - Testler: `npm test`.
 
 ## Sıradaki
-- Yeni plan, 2. aşama (onaylandı): eller çarpışır, büyük kısımlar ağır, son parça iki elle.
+- 2. aşamanın gerçek tarayıcıda iki kişiyle denenmesi.
 - 3. aşama (kedi, parça saklama, çay bardağı, rüzgâr, zorla oturtma) ayrı onay bekler.
 
 ## Bilinen sorunlar ve riskler

@@ -1,7 +1,9 @@
 // Masa, tahta, parçalar ve eller. Sadece Canvas 2D.
 
 import { ElAnimasyon, KolCapasi } from './el.js';
-import { dondur } from '../cekirdek/durum.js';
+import { AYARLAR } from '../ayarlar.js';
+import { dondur, grupOrtasi } from '../cekirdek/durum.js';
+import { yayAyari, yayAdimi, egim } from '../cekirdek/agirlik.js';
 
 export function kameraHesapla(masa, w, h) {
   const k = Math.min(w / masa.w, h / masa.h);
@@ -26,6 +28,7 @@ export class Sahne {
     this.eller = new Map(); // oyuncuId -> ElAnimasyon
     this.capalar = new Map(); // oyuncuId -> KolCapasi
     this.uclar = new Map(); // oyuncuId -> {x, y} elin imleçten kayması (tutarken kenara)
+    this.itme = new Map(); // oyuncuId -> {x, y} ellerin birbirinden itilmesi
     this.sonZaman = null;
     this.yavasBitis = new Map(); // gid -> {bitis, tau}  şakalarda yavaş kayma
   }
@@ -113,9 +116,25 @@ export class Sahne {
       if (!hedef) continue;
       let g = this.gorunur.get(gid);
       const a = hedef.a || 0;
-      // tutulan grup ele yapışık; dönen grup yeni yerine hemen geçer
-      if (!g || hedef.tutan !== null || g.a !== a) g = { x: hedef.x, y: hedef.y, a };
-      else {
+      let egimA = 0;
+      let merkez = null;
+      if (hedef.tutan !== null) {
+        // tutulan grup: ağırlığına göre elden geriden ve salınarak gelir (iki elle normal)
+        const gr = d.gruplar[gid];
+        if (!g || g.a !== a || !g.tutulu) g = { x: hedef.x, y: hedef.y, a, vx: 0, vy: 0, tutulu: true };
+        yayAdimi(g, hedef.x, hedef.y, dt, yayAyari(gr.p.length, hedef.ikiEl ? 2 : 1));
+        // yatma: elden grubun ortasına giden vektör ile geride kalma
+        const [cx, cy] = grupOrtasi(yb, gr);
+        const [rcx, rcy] = dondur(a, cx, cy);
+        merkez = { x: rcx + g.x, y: rcy + g.y };
+        const el = hedef.tutan === o.oturum.oyuncuId ? o.oturum.el : o.uzakEl && o.uzakEl(hedef.tutan);
+        if (el && !hedef.ikiEl) egimA = egim(rcx + hedef.x - el.x, rcy + hedef.y - el.y, g.x - hedef.x, g.y - hedef.y);
+        g.egim = (g.egim || 0) + (egimA - (g.egim || 0)) * (1 - Math.exp(-dt / 60));
+        egimA = g.egim;
+      } else if (!g || g.a !== a || g.tutulu) {
+        // bırakılan grup çizildiği yerden (ağırsa geride kalmış olabilir) yerine kayar
+        g = g && g.a === a ? { x: g.x, y: g.y, a } : { x: hedef.x, y: hedef.y, a };
+      } else {
         g.x += (hedef.x - g.x) * yk;
         g.y += (hedef.y - g.y) * yk;
         if (Math.abs(hedef.x - g.x) < 0.05 && Math.abs(hedef.y - g.y) < 0.05) {
@@ -124,7 +143,7 @@ export class Sahne {
         }
       }
       this.gorunur.set(gid, g);
-      konumlar.set(gid, { x: g.x, y: g.y, a, tutan: hedef.tutan });
+      konumlar.set(gid, { x: g.x, y: g.y, a, tutan: hedef.tutan, ikiEl: !!hedef.ikiEl, egim: egimA, merkez });
     }
     for (const gid of [...this.gorunur.keys()]) if (!konumlar.has(gid)) this.gorunur.delete(gid);
 
@@ -133,27 +152,40 @@ export class Sahne {
       const kp = konumlar.get(gid);
       if (!gr || !kp) return;
       const a = kp.a || 0;
+      const e = kp.egim || 0;
+      // salınan grup ortası etrafında hafif yatar
+      const ec = Math.cos(e);
+      const es = Math.sin(e);
+      const mx = kp.merkez ? kp.merkez.x * kam.k + kam.ox : 0;
+      const my = kp.merkez ? kp.merkez.y * kam.k + kam.oy : 0;
+      const aci = (a * Math.PI) / 2 + e;
       for (const pid of gr.p) {
         const r = resimler[pid];
         const olc = kam.k / r.olcek;
         // parça resminin doğru-yerdeki köşesi, grubun dönüşümüyle
         const [wx, wy] = dondur(a, r.kx, r.ky);
-        const sx = (wx + kp.x) * kam.k + kam.ox;
-        const sy = (wy + kp.y) * kam.k + kam.oy;
-        f(r, gr, sx, sy, r.on.width * olc, r.on.height * olc, r.pay * olc, a);
+        let sx = (wx + kp.x) * kam.k + kam.ox;
+        let sy = (wy + kp.y) * kam.k + kam.oy;
+        if (e) {
+          const dx = sx - mx;
+          const dy = sy - my;
+          sx = mx + dx * ec - dy * es;
+          sy = my + dx * es + dy * ec;
+        }
+        f(r, gr, sx, sy, r.on.width * olc, r.on.height * olc, r.pay * olc, aci);
       }
     };
-    // resmi (sx, sy) köşesinden a çeyrek tur döndürerek çiz; b: büyütme (kalkık parça)
-    const resim = (kaynak, sx, sy, sw, sh, pay, a, b = 1, dy = 0) => {
+    // resmi (sx, sy) köşesinden aci radyan döndürerek çiz; b: büyütme (kalkık parça)
+    const resim = (kaynak, sx, sy, sw, sh, pay, aci, b = 1, dy = 0) => {
       const x0 = -pay - (sw * (b - 1)) / 2;
       const y0 = -pay - (sh * (b - 1)) / 2;
-      if (!a) {
+      if (!aci) {
         ctx.drawImage(kaynak, sx + x0, sy + y0 + dy, sw * b, sh * b);
         return;
       }
       ctx.save();
       ctx.translate(sx, sy + dy);
-      ctx.rotate((a * Math.PI) / 2);
+      ctx.rotate(aci);
       ctx.drawImage(kaynak, x0, y0, sw * b, sh * b);
       ctx.restore();
     };
@@ -204,6 +236,32 @@ export class Sahne {
     const u = o.elBoyu;
     // önce başkaları, en son kendi elim
     const sirali = [...o.eller].sort((a, b) => (a.ben ? 1 : 0) - (b.ben ? 1 : 0));
+    const itmeler = new Map();
+    const enAz = u * AYARLAR.eller.temasMesafesi * 0.85;
+    for (let i = 0; i < sirali.length; i++) {
+      for (let j = i + 1; j < sirali.length; j++) {
+        const a = sirali[i];
+        const b = sirali[j];
+        let dx = b.x - a.x;
+        let dy = b.y - a.y;
+        let L = Math.hypot(dx, dy);
+        if (L >= enAz) continue;
+        if (L < 0.01) {
+          dx = 1;
+          dy = 0;
+          L = 1;
+        }
+        const yari = (enAz - L) / 2;
+        const ia = itmeler.get(a.oid) || { x: 0, y: 0 };
+        const ib = itmeler.get(b.oid) || { x: 0, y: 0 };
+        ia.x -= (dx / L) * yari;
+        ia.y -= (dy / L) * yari;
+        ib.x += (dx / L) * yari;
+        ib.y += (dy / L) * yari;
+        itmeler.set(a.oid, ia);
+        itmeler.set(b.oid, ib);
+      }
+    }
     for (const e of sirali) {
       const anim = this.elAnim(e.oid);
       anim.guncelle(dt, e.x, e.y, e.poz);
@@ -225,7 +283,17 @@ export class Sahne {
       const ku = 1 - Math.exp(-dt / 50);
       k.x += (hx - k.x) * ku;
       k.y += (hy - k.y) * ku;
-      anim.ciz(ctx, { x: e.x + k.x, y: e.y + k.y, capa, u, renk: e.renk, saydam: e.saydam ?? 1 });
+      // eller birbirinin içinden geçmez: yakınsa ikisi de yarı yarıya itilir
+      const it = itmeler.get(e.oid) || { x: 0, y: 0 };
+      let p = this.itme.get(e.oid);
+      if (!p) {
+        p = { x: 0, y: 0 };
+        this.itme.set(e.oid, p);
+      }
+      const ki = 1 - Math.exp(-dt / 35);
+      p.x += (it.x - p.x) * ki;
+      p.y += (it.y - p.y) * ki;
+      anim.ciz(ctx, { x: e.x + k.x + p.x, y: e.y + k.y + p.y, capa, u, renk: e.renk, saydam: e.saydam ?? 1 });
     }
   }
 }

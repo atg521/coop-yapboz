@@ -1,6 +1,7 @@
 // Senkron testleri: sahte ağ, sanal saat, 150 ms ± 50 ms gecikme.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { AYARLAR } from '../js/ayarlar.js';
 import { Simulasyon, kanalCifti } from './yardimci/sahte-ag.mjs';
 import { HostOda, MisafirOda } from '../js/ag/oda.js';
 import { durumOzeti, kopya } from '../js/cekirdek/durum.js';
@@ -115,7 +116,12 @@ test('bağlanma: misafir katılır, iki taraf aynı durum', () => {
   assert.ok(o.misafir.rtt() > 200 && o.misafir.rtt() < 420, `rtt ${o.misafir.rtt()}`);
 });
 
-test('aynı parçayı aynı anda tutma: tek kazanan, iki ekranda aynı (200 tekrar)', () => {
+for (const ikiEl of [false, true]) {
+test(`aynı parçayı aynı anda tutma: ${ikiEl ? 'önce basan tutar, öbürü ikinci el' : 'ikinci el kapalıyken tek kazanan'}, iki ekranda aynı (200 tekrar)`, () => {
+  AYARLAR.eller.ikiElTutma = ikiEl;
+  // bu test tutma yarışını sınar: eller parçadan parçaya ışınlandığı için çarpma burada kapalı
+  const carpmaHizi = AYARLAR.eller.carpmaHizi;
+  AYARLAR.eller.carpmaHizi = Infinity;
   const o = kur(2);
   o.sim.ilerle(2000);
   const kazananlar = { H: 0, M: 0 };
@@ -150,15 +156,31 @@ test('aynı parçayı aynı anda tutma: tek kazanan, iki ekranda aynı (200 tekr
     const kazanan = tutan === 'H' ? o.host.oturum : o.misafir.oturum;
     const kaybeden = tutan === 'H' ? o.misafir.oturum : o.host.oturum;
     assert.ok(kazanan.tutma && kazanan.tutma.onayli, 'kazananın eli parçayı tutuyor');
-    assert.equal(kaybeden.tutma, null, 'kaybedenin eli boş');
+    const ikinci = o.host.host.durum.gruplar[g].t2;
+    assert.equal(o.misafir.durum.gruplar[g].t2, ikinci, 'iki ekranda aynı ikinci el');
+    if (ikiEl) {
+      assert.equal(ikinci, tutan === 'H' ? 'M' : 'H', 'öbürü ikinci el olmalı');
+      assert.ok(kaybeden.tutma && kaybeden.tutma.onayli, 'ikinci elin eli de tutuyor');
+      kazanan.birak();
+      o.sim.ilerle(600);
+      assert.equal(o.host.host.durum.gruplar[g].t, ikinci, 'bırakınca grup ikinci elde kalmalı');
+      kaybeden.elHareket(kaybeden.el.x + 400, kaybeden.el.y);
+      kaybeden.birak();
+    } else {
+      assert.equal(ikinci, null);
+      assert.equal(kaybeden.tutma, null, 'kaybedenin eli boş');
+      kazanan.elHareket(kazanan.el.x + 400, kazanan.el.y);
+      kazanan.birak();
+    }
     kazananlar[tutan]++;
-    kazanan.elHareket(kazanan.el.x + 400, kazanan.el.y);
-    kazanan.birak();
     o.sim.ilerle(1200);
     ozetlerAyni(o, `tekrar ${i}`);
   }
   assert.ok(kazananlar.H > 20 && kazananlar.M > 20, `iki taraf da kazanabilmeli: ${JSON.stringify(kazananlar)}`);
+  AYARLAR.eller.ikiElTutma = true;
+  AYARLAR.eller.carpmaHizi = carpmaHizi;
 });
+}
 
 test('500 rastgele hamle, 150 ms ± 50 ms: iki taraf birebir aynı', () => {
   const turlar = [[3, 12], [4, 60], [5, 100]];

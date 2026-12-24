@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { AYARLAR } from '../js/ayarlar.js';
 import { kesimOlustur, parcaDuzeni, komsular } from '../js/cekirdek/kesim.js';
 import { bosDurum, olayUygula, birakmaSonucu, yapbozKur, durumOzeti, hepsiOturdu } from '../js/cekirdek/durum.js';
 import { HostMantik } from '../js/cekirdek/host.js';
@@ -128,13 +129,23 @@ test('dağılım: hiçbir parça tahtanın üstünde başlamaz, hepsi masada', (
   }
 });
 
-test('tutma kilidi: tutulan parçayı başkası alamaz', () => {
+test('tutma kilidi: tutulan parçayı başkası alamaz (ikinci el kapalıyken reddedilir, açıkken ikinci el olur)', () => {
   const { h, d, ret } = hostKur();
   h.istek('A', { tur: 'tut', g: 3, no: 1, ox: 0, oy: 0 });
   assert.equal(d.gruplar[3].t, 'A');
+  AYARLAR.eller.ikiElTutma = false;
   h.istek('B', { tur: 'tut', g: 3, no: 1, ox: 0, oy: 0 });
+  AYARLAR.eller.ikiElTutma = true;
   assert.equal(d.gruplar[3].t, 'A');
+  assert.equal(d.gruplar[3].t2, null);
   assert.deepEqual(ret[0], ['B', { t: 'ret', no: 1, g: 3 }]);
+  // ikinci el: A tutmaya devam eder, B yanına tutunur; üçüncü bir kişi tutunamaz
+  h.istek('B', { tur: 'tut', g: 3, no: 2, ox: 5, oy: 5 });
+  assert.equal(d.gruplar[3].t, 'A');
+  assert.equal(d.gruplar[3].t2, 'B');
+  h.istek('B', { tur: 'birak', g: 3, x: 0, y: 0 });
+  assert.equal(d.gruplar[3].t, 'A');
+  assert.equal(d.gruplar[3].t2, null);
   // aynı anda ikinci parça tutulamaz
   h.istek('A', { tur: 'tut', g: 4, no: 2, ox: 0, oy: 0 });
   assert.equal(d.gruplar[4].t, null);
@@ -169,7 +180,7 @@ test('birleşme ve yerine oturma, oturan parçaya dokunulmaz', () => {
   assert.deepEqual(d.gruplar[5].p, [5]);
 });
 
-test('bütün parçalar yerine konunca bitti', () => {
+test('bütün parçalar yerine konunca bitti (son parça iki elle)', () => {
   const { h, d } = hostKur(24);
   for (let id = 0; id < d.yapboz.adet; id++) {
     const gid = d.parcaGrup[id];
@@ -177,6 +188,18 @@ test('bütün parçalar yerine konunca bitti', () => {
     h.istek('A', { tur: 'tut', g: gid, no: id, ox: 0, oy: 0 });
     h.istek('A', { tur: 'birak', g: gid, x: 1, y: -1 });
   }
+  // son parça tek elle oturmadı
+  const kalan = Object.keys(d.gruplar).map(Number).filter((g) => !d.gruplar[g].o);
+  assert.equal(kalan.length, 1);
+  assert.equal(d.asama, 'oyun');
+  // iki elle: A ve B tutar, ikisi de doğru yerde; biri bırakınca oturur
+  const g = kalan[0];
+  h.istek('A', { tur: 'tut', g, no: 900, ox: 0, oy: 0 });
+  h.istek('B', { tur: 'tut', g, no: 901, ox: 0, oy: 0 });
+  assert.equal(d.gruplar[g].t2, 'B');
+  h.elGuncelle('A', 1, -1, 0, 100);
+  h.elGuncelle('B', 2, 0, 0, 100);
+  h.istek('B', { tur: 'birak', g, x: 2, y: 0 });
   assert.ok(hepsiOturdu(d));
   assert.equal(d.asama, 'bitti');
   assert.equal(Object.keys(d.gruplar).length, 1, 'oturanlar tek grup olmalı');

@@ -180,8 +180,35 @@ test('arayüz: oda kur, link, katıl, görsel seç, başla, parça taşı', { ti
   h = await host.komut('bilgi');
   assert.equal(h.oyuncuSayisi, 2, 'yeni oyuncu açılmadı');
 
-  // bitir ve aynı odada yeni görselle devam
+  // bitir: son parça dışında hepsi yerine; son parça tek elle oturmaz, iki elle oturur
   await host.komut('hepsiniYerlestir');
+  const kalan = await kosulBekle(async () => {
+    const x = await host.komut('kalanGruplar');
+    return { tamam: x.gruplar.length === 1, ...x };
+  }, 10000, 'son parça kalmadı');
+  const son = kalan.gruplar[0];
+  assert.ok((await host.komut('oturumTut', { g: son })).tuttu);
+  await bekle(300);
+  await host.komut('oturumDogruYere');
+  await host.komut('oturumBirak');
+  await kosulBekle(async () => {
+    const mm = await misafir.komut('bilgi');
+    return { tamam: mm.ipucu === 'Son parça. İkiniz birlikte tutup yerine koyun.', i: mm.ipucu };
+  }, 5000, 'son parça ipucu görünmedi');
+  h = await host.komut('bilgi');
+  assert.equal(h.asama, 'oyun', 'son parça tek elle oturdu');
+  assert.ok((await host.komut('oturumTut', { g: son })).tuttu);
+  await bekle(500);
+  assert.ok((await misafir.komut('oturumTut', { g: son })).tuttu, 'misafir ikinci el olarak tutamadı');
+  await kosulBekle(async () => {
+    const hh = await host.komut('bilgi');
+    const mm = await misafir.komut('bilgi');
+    return { tamam: hh.tutma2.length === 1 && mm.tutma2.length === 1, h: hh.tutma2, m: mm.tutma2 };
+  }, 5000, 'iki el tutmadı');
+  await host.komut('oturumDogruYere');
+  await misafir.komut('oturumDogruYere');
+  await bekle(600);
+  await misafir.komut('oturumBirak');
   await kosulBekle(async () => {
     const mm = await misafir.komut('bilgi');
     const hh = await host.komut('bilgi');

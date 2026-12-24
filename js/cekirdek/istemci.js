@@ -2,6 +2,7 @@
 // Host'tan gelen olayları uygular, kendi tutmasını iyimser gösterir.
 
 import { bosDurum, olayUygula, kopya, dondur } from './durum.js';
+import { AYARLAR } from '../ayarlar.js';
 
 export class Oturum {
   // gonder(mesaj): istekleri host'a yollar (host'ta doğrudan HostMantik'e gider)
@@ -27,11 +28,12 @@ export class Oturum {
     this.birakilan = {};
     if (this.tutma) {
       const g = this.durum.gruplar[this.tutma.g];
-      if (!g || g.t !== this.oyuncuId) this.tutma = null;
+      if (!g || (g.t !== this.oyuncuId && g.t2 !== this.oyuncuId)) this.tutma = null;
       else {
+        const ikinci = g.t2 === this.oyuncuId;
         this.tutma.onayli = true;
-        this.tutma.ox = g.ox;
-        this.tutma.oy = g.oy;
+        this.tutma.ox = ikinci ? g.ox2 : g.ox;
+        this.tutma.oy = ikinci ? g.oy2 : g.oy;
         this.tutma.don = 0;
       }
     }
@@ -45,7 +47,7 @@ export class Oturum {
     if (!this.gonderilenSahipsiz) this.gonderilenSahipsiz = new Set();
     for (const [k, g] of Object.entries(this.durum.gruplar)) {
       const gid = Number(k);
-      if (g.t !== this.oyuncuId) {
+      if (g.t !== this.oyuncuId && g.t2 !== this.oyuncuId) {
         this.gonderilenSahipsiz.delete(gid);
         continue;
       }
@@ -77,7 +79,38 @@ export class Oturum {
             t.onayli = true;
           }
           this.birakGiden.delete(o.no);
+        } else if (t && t.g === o.g && !t.onayli && AYARLAR.eller.ikiElTutma) {
+          // aynı anda bastık, başkası önce tuttu: isteğim ikinci el olarak işlenecek (ya da reddedilecek)
         } else if (t && t.g === o.g) this.tutma = null;
+        break;
+      case 'tutuldu2':
+        if (o.o === this.oyuncuId) {
+          if (t && t.g === o.g && t.no === o.no) {
+            t.onayli = true;
+            t.ox = o.ox;
+            t.oy = o.oy;
+          }
+          this.birakGiden.delete(o.no);
+        }
+        break;
+      case 'elCekti':
+        if (o.o === this.oyuncuId) {
+          // bıraktım ya da çekiştirmede kaybettim
+          if (t && t.g === o.g && t.onayli) this.tutma = null;
+          delete this.birakilan[o.g];
+        } else if (o.t === this.oyuncuId && t && t.g === o.g) {
+          t.ox = o.ox;
+          t.oy = o.oy;
+        }
+        break;
+      case 'carpma':
+        delete this.birakilan[o.g];
+        if (t && t.g === o.g && t.onayli) {
+          if (o.kalan === this.oyuncuId) {
+            t.ox = o.ox;
+            t.oy = o.oy;
+          } else if (o.h === this.oyuncuId) this.tutma = null;
+        }
         break;
       case 'birakildi':
         for (const b of o.birlesen) delete this.birakilan[b];
@@ -134,17 +167,22 @@ export class Oturum {
   }
 
   // Elin altındaki grubu tutmaya çalış. hx, hy: el konumu (masa birimi).
-  tut(gid, hx, hy) {
+  // konum: grubun ekranda göründüğü öteleme (verilmezse durumdaki)
+  tut(gid, hx, hy, konum) {
     const d = this.durum;
     if (this.tutma || d.asama !== 'oyun') return false;
     const g = d.gruplar[gid];
-    if (!g || g.t !== null || g.o) return false;
+    if (!g || g.o) return false;
+    // başkası tutuyorsa ikinci el olarak tutunulur (yer yoksa olmaz)
+    if (g.t !== null && (g.t === this.oyuncuId || g.t2 !== null || g.r)) return false;
     // döndürme isteği yoldaysa (bir saniyeden kısa süredir) bekle: konumu değişecek
     const db = this.donBekleyen.get(gid);
     if (db !== undefined && this.zamanDamgasi() - db < 1000) return false;
     const no = ++this.istekNo;
-    const ox = hx - g.x;
-    const oy = hy - g.y;
+    // tutma noktası, grubun şu an göründüğü yere göre (başkasının elindeyse onun eline göre)
+    const k = konum || (g.t !== null ? { x: g.x, y: g.y } : g);
+    const ox = hx - k.x;
+    const oy = hy - k.y;
     this.tutma = { g: gid, no, ox, oy, onayli: false, don: 0 };
     delete this.birakilan[gid];
     this.gonder({ t: 'istek', ist: { tur: 'tut', g: gid, no, ox, oy, ts: Math.round(this.zamanDamgasi()), yn: d.yapbozNo } });
@@ -167,6 +205,7 @@ export class Oturum {
     if (d.asama !== 'oyun') return false;
     const g = d.gruplar[gid];
     if (!g || g.o || g.r) return false;
+    if (g.t2 !== null) return false; // iki elle tutulan grup dönmez
     if (this.tutma && this.tutma.g === gid) {
       if (!this.tutma.onayli) return false;
       this.tutma.don = (this.tutma.don || 0) + 1;
@@ -178,15 +217,19 @@ export class Oturum {
     return true;
   }
 
-  birak() {
+  // yer: bırakılan yer (ağır grubun geriden gelen çizim yeri); verilmezse el - tutma noktası
+  birak(yer) {
     const t = this.tutma;
     if (!t) return null;
     const gr = this.tutmaGorunumu();
-    const x = Math.round((this.el.x - gr.ox) * 1000) / 1000;
-    const y = Math.round((this.el.y - gr.oy) * 1000) / 1000;
+    const g0 = this.durum.gruplar[t.g];
+    const x = Math.round((yer ? yer.x : this.el.x - gr.ox) * 1000) / 1000;
+    const y = Math.round((yer ? yer.y : this.el.y - gr.oy) * 1000) / 1000;
     this.tutma = null;
     if (!t.onayli) this.birakGiden.add(t.no);
-    this.birakilan[t.g] = { x, y, a: gr.a, donSayi: t.don || 0 };
+    // iki elle tutuluyorsa grup öbür elde kalır: bıraktığım yer gösterilmez
+    const ikiEl = g0 && g0.t2 !== null && t.onayli;
+    if (!ikiEl) this.birakilan[t.g] = { x, y, a: gr.a, donSayi: t.don || 0 };
     this.gonder({ t: 'istek', ist: { tur: 'birak', g: t.g, x, y, yn: this.durum.yapbozNo } });
     return { g: t.g, x, y };
   }
@@ -208,7 +251,31 @@ export class Oturum {
     const g = this.durum.gruplar[gid];
     if (!g) return null;
     const a = g.a || 0;
-    if (this.tutma && this.tutma.g === gid) {
+    // iki elle: iki elin istediği yerlerin ortası (benimki hemen, karşınınki ara değerli)
+    if (g.t2 !== null && g.t !== null) {
+      const benimMi = this.tutma && this.tutma.g === gid && this.tutma.onayli;
+      const yerler = [];
+      for (const [h, ox, oy] of [
+        [g.t, g.ox, g.oy],
+        [g.t2, g.ox2, g.oy2],
+      ]) {
+        if (h === this.oyuncuId) {
+          if (benimMi) yerler.push({ x: this.el.x - ox, y: this.el.y - oy });
+        } else {
+          const e = uzakEl ? uzakEl(h) : null;
+          if (e) yerler.push({ x: e.x - ox, y: e.y - oy });
+        }
+      }
+      // bıraktıysam yalnız karşınınki
+      if (yerler.length) {
+        const x = yerler.reduce((t, p) => t + p.x, 0) / yerler.length;
+        const y = yerler.reduce((t, p) => t + p.y, 0) / yerler.length;
+        return { x, y, a, tutan: benimMi ? this.oyuncuId : g.t === this.oyuncuId ? g.t2 : g.t, ikiEl: yerler.length === 2 };
+      }
+      return { x: g.x, y: g.y, a, tutan: g.t };
+    }
+    // (başkasının tuttuğu gruba ikinci el isteğim yoldaysa grup onun elinde gösterilir)
+    if (this.tutma && this.tutma.g === gid && (this.tutma.onayli || g.t === null || g.t === this.oyuncuId)) {
       const gr = this.tutmaGorunumu();
       return { x: this.el.x - gr.ox, y: this.el.y - gr.oy, a: gr.a, tutan: this.oyuncuId };
     }

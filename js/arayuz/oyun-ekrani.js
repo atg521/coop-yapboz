@@ -1,5 +1,7 @@
 // Oyun ekranı: tuval, çizim döngüsü, fare/dokunma, şakaların görüntüsü.
 
+import { CanliEller } from '../cizim/canli-el/canli-el.js';
+import { kayitliAyar, ayarKaydet, ayarDuzelt } from '../cizim/canli-el/hareket.js';
 import { AYARLAR } from '../ayarlar.js';
 import { M } from './metin.js';
 import { Sahne, kameraHesapla, ekrana, dunyaya } from '../cizim/sahne.js';
@@ -54,6 +56,7 @@ export class OyunEkrani {
     this.denetim = document.createElement('canvas').getContext('2d'); // isPointInPath için
     this.patlar = []; // çarpma anındaki "şap" çizgileri: {x, y, dx, dy, bas, guc}
     this.temasBekleyen = []; // ekranda eller değince oynayacak etkiler (çarpma, beşlik, dürtme, sinek)
+    this.canliEliYukle();
     this.ses = ses;
     ses.kilidiAcmayiBekle();
     this.girdiKur();
@@ -87,9 +90,36 @@ export class OyunEkrani {
     clearInterval(this.bostaSayac);
   }
 
+  // Canlı el: el modeli WebGL ile her karede çizilir. WebGL açılmazsa eller basit (resim) çizilir ve
+  // ekranda kısa bir uyarı çıkar; oyun çalışmaya devam eder.
+  canliEliYukle() {
+    this.canliAyar = kayitliAyar();
+    this.canliDurum = 'yukleniyor';
+    this.canliSoz = CanliEller.yukle()
+      .then((ce) => {
+        ce.ayarla(this.canliAyar);
+        this.sahne.canli = ce;
+        this.canliDurum = 'hazir';
+      })
+      .catch(() => {
+        this.canliDurum = 'yok';
+        const u = typeof document !== 'undefined' && document.getElementById('el-uyari');
+        // test ortamında (WebGL hiç yok) uyarı gösterilmez
+        if (u && typeof WebGLRenderingContext !== 'undefined') u.hidden = false;
+      });
+  }
+
+  canliAyarla(a) {
+    this.canliAyar = ayarDuzelt(a);
+    ayarKaydet(this.canliAyar);
+    if (this.sahne.canli) this.sahne.canli.ayarla(this.canliAyar);
+  }
+
   // Karşı el ekranda ara değer gecikmesiyle geriden çizilir. Bir el olayının etkisi, en çok bu kadar
-  // beklenir (ms): iki el de benimse beklemez.
-  temasBeklemesi(a, b) {
+  // beklenir (ms): iki el de benimse beklemez. Vuran el benimse (vuranBenim) de beklemez: benim elim
+  // ekranda gerçek yerinde, değme olay bana gelmeden önce bu ekranda zaten oldu.
+  temasBeklemesi(a, b, vuranBenim = true) {
+    if (vuranBenim && a === this.ben) return 0;
     let enCok = 0;
     for (const oid of [a, b]) {
       if (!oid || oid === this.ben) continue;
@@ -745,7 +775,7 @@ export class OyunEkrani {
         this.temastaOynat({
           a: o.o[0],
           b: o.o[1],
-          enCok: this.temasBeklemesi(o.o[0], o.o[1]),
+          enCok: this.temasBeklemesi(o.o[0], o.o[1], false),
           oynat: (an) => {
             for (const p of o.o) this.pozUst.set(p, { poz: 'beslik', bitis: an + 480 });
             this.parilti.push({ x: o.x, y: o.y, bas: an, buyuk: o.dx !== undefined });
@@ -856,7 +886,7 @@ export class OyunEkrani {
         this.sahne.uste(o.g);
         this.sahne.zipla(o.g, 360, simdi);
         if (o.neden === 'bulundu' && o.bulan === this.ben) this.ipucu(M.buldun, 2400);
-        else if (o.o === this.ben) this.ipucu(o.neden === 'bulundu' ? M.bulundu : M.kolundanDustu, 2400);
+        else if (o.o === this.ben) this.ipucu(o.neden === 'bulundu' ? M.bulundu : M.avucundanDustu, 2400);
         else this.ipucu(M.arkadasindanDustu, 2000);
         break;
       case 'sinek':

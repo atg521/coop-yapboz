@@ -1,10 +1,10 @@
 // El: generic-hand modelinden (WebXR Input Profiles, MIT) önceden basılmış resim kareleri.
 // Kareler araclar/el-bas.mjs ile üretilir: açık (t=0) -> uzanan (t=0.4) -> tutan (t=1).
-// Çizim yalnız Canvas 2D: resim karesi, gölgesi, oyuncu renginde kol ve manşet.
+// Canlı el (WebGL) açılamayan tarayıcıda yedek: resim karesi, gölgesi ve oyuncu renginde manşet (kol yok).
 
 import { AYARLAR } from '../ayarlar.js';
 import EL from '../../assets/el/el-veri.js';
-import { kolCiz, kolGolgesi, mansetCiz, kabariklikCiz } from './kol.js';
+import { mansetCiz } from './kol.js';
 
 // el resminin ışık yönü (resim koordinatında, ışığın geldiği yan): araclar/el-bas.mjs ISIK (z, y)
 const ISIK = (() => {
@@ -219,21 +219,15 @@ export class ElAnimasyon {
     const ileriX = Math.cos(aci + EKSEN);
     const ileriY = Math.sin(aci + EKSEN);
     const d = [-ileriX, -ileriY];
-    // kol manşetin altından başlar, manşet kolun ucunu da örter
-    const W = [bx + d[0] * bilekGen * 0.36, by + d[1] * bilekGen * 0.36];
-    const C = [capa.x, capa.y];
     // ışık: el resmiyle aynı yönden (resimde sol üst), el döndükçe döner
     const isik = [ISIK[0] * cos - ISIK[1] * sin, ISIK[0] * sin + ISIK[1] * cos];
     const elHazir = hazirMi(resim);
     ctx.globalAlpha = saydam * (0.24 - 0.08 * this.z);
-    kolGolgesi(ctx, { W, C, bw: bilekGen, u, renk, gx: gk, gy: gk * 1.2 });
     if (elHazir && hazirMi(golgeResim)) kareCiz(golgeResim, gk, gk * 1.2);
     ctx.globalAlpha = saydam;
-    kolCiz(ctx, { W, C, bw: bilekGen, u, renk, isik });
 
     if (sakli) {
-      // saklı parça: kolda kabarıklık, manşetin altından bir köşesi görünür
-      kabariklikCiz(ctx, { B: [bx, by], d, bw: bilekGen, renk, isik });
+      // saklı parça: avucun altından bir köşesi görünür
       const n = [-d[1], d[0]];
       const yan = n[0] * isik[0] + n[1] * isik[1] > 0 ? -1 : 1;
       const px = bx + d[0] * bilekGen * 0.3 + n[0] * bilekGen * 0.62 * yan;

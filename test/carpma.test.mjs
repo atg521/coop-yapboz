@@ -142,3 +142,22 @@ test('çarpma: masa kenarına doğru vurulan parça kenarda durmaz, kenar boyunc
   assert.ok(son.x <= m.x + m.w && son.x >= m.x && son.y >= m.y && son.y <= m.y + m.h, 'masadan çıktı');
   assert.ok(ozetlerAyni(o), 'iki ekran farklı');
 });
+
+test('çarpmanın hemen ardından aynı geçiş beşlik ya da dürtme sayılmaz', () => {
+  const o = kur(405, 60);
+  o.sim.ilerle(1500);
+  const L = elBoyuAyarla(o);
+  const h = o.host.host;
+  const kayit = olayKaydi(o);
+  const [a, b] = Object.keys(h.durum.oyuncular);
+  const temas = { ax: 0, ay: 0, bx: L * 0.5, by: 0, ts: h.saat() };
+  // hızla birbirine gelen iki boş el: normalde beşlik
+  h.bosElTemasi(a, b, { vx: 40 * L, vy: 0, v: 40 * L }, L, temas);
+  assert.ok(kayit.some((x) => x.tip === 'beslik'), 'beşlik olmadı (deneme kurulumu yanlış)');
+  kayit.length = 0;
+  o.sim.ilerle(E.beslikBeklemesi + 500);
+  // a az önce çarptı: aynı geçiş beşlik olmaz
+  h.carpmaZamani.set(a, h.saat() + E.carpmaBeklemesi);
+  h.bosElTemasi(a, b, { vx: 40 * L, vy: 0, v: 40 * L }, L, { ...temas, ts: h.saat() });
+  assert.ok(!kayit.some((x) => x.tip === 'beslik' || x.tip === 'durtme'), kayit.map((x) => x.tip).join(','));
+});

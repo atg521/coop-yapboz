@@ -451,8 +451,11 @@ export class Sahne {
       const L = Math.hypot(fx, fy) || 1;
       fx /= L;
       fy /= L;
-      const tx = mx + fx * u * 0.3 - fy * u * 0.05;
-      const ty = my + fy * u * 0.3 + fx * u * 0.05;
+      // iki el aynı yönden geliyorsa üst üste tam binmesin: biri bir yana, öbürü öbür yana kayar ve
+      // biraz döner (ikisi çapraz durur)
+      const yan = (e.ben ? 1 : -1) * 0.16;
+      const tx = mx + fx * u * 0.3 - fy * u * (0.05 + yan);
+      const ty = my + fy * u * 0.3 + fx * u * (0.05 + yan);
       itmeler.set(e.oid, { x: tx - e.x, y: ty - e.y });
     }
     for (const e of sirali) {
@@ -506,11 +509,11 @@ export class Sahne {
         if (Math.abs(ed.a) < 0.005) this.elDonmeleri.delete(e.oid);
       }
       if (this.canliCizer()) {
-        // canlı el: kol yok, bilekte manşet; hareket elin kendi yaylarında
+        // canlı el: bilekte manşet; hareket elin kendi yaylarında
         const x = e.x + k.x + p.x;
         const y = e.y + k.y + p.y;
-        const ileri = Math.atan2(y - capa.y, x - capa.x) + (e.poz === 'supuren' ? 0.7 : 0);
-        if (this.canli.ciz(ctx, e.oid, { x, y, ileri, poz: e.poz, u, renk: e.renk, saydam: e.saydam ?? 1, tutuyor: e.tutulan !== undefined, dt })) continue;
+        const ileri = Math.atan2(y - capa.y, x - capa.x) + (e.poz === 'supuren' ? 0.7 : 0) + (e.elele ? (e.ben ? -0.32 : 0.32) : 0);
+        if (this.canli.ciz(ctx, e.oid, { x, y, ileri, poz: e.poz, u, renk: e.renk, saydam: e.saydam ?? 1, tutuyor: e.tutulan !== undefined, dt, yorgun: e.yorgun || 0, sakli: e.sakli || null })) continue;
       }
       anim.ciz(ctx, { x: e.x + k.x + p.x + bx2, y: e.y + k.y + p.y + by2, capa, u, renk: e.renk, saydam: e.saydam ?? 1, yorgun: e.yorgun || 0, sakli: e.sakli || null, donme });
     }

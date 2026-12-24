@@ -5,6 +5,7 @@
 // yakınlaştırınca davranış değişmez.
 
 import { POZ, OYUN_POZU, YUKSEKLIK, PARMAK_ADLARI } from './model.js';
+import { AYARLAR } from '../../ayarlar.js';
 
 export const AYAR_TANIMI = [
   { ad: 'takip', etiket: 'Fareyi takip', aciklama: 'El fareye ne kadar çabuk yetişir', min: 2, max: 16, adim: 0.5, varsayilan: 8 },
@@ -19,6 +20,23 @@ export const AYAR_TANIMI = [
 export function varsayilanAyar() {
   return Object.fromEntries(AYAR_TANIMI.map((t) => [t.ad, t.varsayilan]));
 }
+// ayarlar bu tarayıcıda saklanır
+export const AYAR_ANAHTARI = 'cy:canli-el';
+export function kayitliAyar() {
+  try {
+    return ayarDuzelt(JSON.parse(localStorage.getItem(AYAR_ANAHTARI) || '{}'));
+  } catch {
+    return ayarDuzelt({});
+  }
+}
+export function ayarKaydet(a) {
+  try {
+    localStorage.setItem(AYAR_ANAHTARI, JSON.stringify(ayarDuzelt(a)));
+  } catch {
+    /* kapalı */
+  }
+}
+
 export function ayarDuzelt(a) {
   const o = varsayilanAyar();
   for (const t of AYAR_TANIMI) {
@@ -167,7 +185,9 @@ export class CanliElHareketi {
     const hedefYaw = this.yaw.y + aciFark(g.ileri - this.yaw.y) + sinir(vYan * 0.022 * A.geride, 0.42);
     this.yaw.adim(dt, hedefYaw, Math.max(1.2, A.takip * 0.42), 0.32 + 0.6 * z, 0);
     // yana yatma: yana ivmede ve yana hızda el yan yatar; öne ivmede parmak uçları kalkar, dururken iner
-    const hedefRoll = sinir((-aYan * 0.008 - vYan * 0.014) * A.yatma, 0.45);
+    let hedefRoll = sinir((-aYan * 0.008 - vYan * 0.014) * A.yatma, 0.45);
+    // avuçla süpürürken el yan yatar, avucun kenarı masaya değer
+    if (g.poz === 'supuren') hedefRoll += 1.05;
     const hedefPitch = sinir((aIleri * 0.006 + vIleri * 0.015) * A.yatma, 0.32);
     this.roll.adim(dt, hedefRoll, 3.2, 0.35 + 0.5 * z, 0);
     this.pitch.adim(dt, hedefPitch, 3.6, 0.35 + 0.5 * z, 0);
@@ -183,9 +203,15 @@ export class CanliElHareketi {
     const ps = A.parmakSallanma;
     // parmak tıkırdatma: sırayla serçe, yüzük, orta, işaret masaya iner
     let tikP = -1;
+    this.tik = null;
     if (g.poz === 'tikirdatan') {
-      const d = ((this.zaman - this.pozZamani) % 2400) / 130;
-      if (d < 4) tikP = Math.floor(d);
+      const dongu = (this.zaman - this.pozZamani) % AYARLAR.el.bosta.tikDongu;
+      const d = dongu / 130;
+      if (d < 4) {
+        tikP = Math.floor(d);
+        // inen parmak ve inişin neresinde (0 başı, 1 sonu): üstte kısa çizgiler için
+        this.tik = { parmak: ['pinky', 'ring', 'middle', 'index'][tikP], k: d - tikP };
+      }
     }
     for (let i = 0; i < PARMAK_ADLARI.length; i++) {
       const p = PARMAK_ADLARI[i];

@@ -1,5 +1,6 @@
-// Canlı el: modeli yükler, her oyuncunun eli için hareketi tutar ve çizer.
-// Şimdilik yalnız deneme modunda açılır (bkz. KARARLAR 83).
+// Canlı el: modeli yükler, her oyuncunun eli için hareketi tutar ve çizer. Elin üstündeki küçük
+// çizimler (uyuyan elin "z" yazıları, yorgun elin teri, tıkırdatma çizgileri, avuçta saklı parça)
+// de burada, elin eklemlerinin ekrandaki yerine göre çizilir.
 
 import { glbOku } from './model.js';
 import { CanliElHareketi, ayarDuzelt } from './hareket.js';
@@ -50,17 +51,117 @@ export class CanliEller {
     this.hareket(oid).dondur(aci);
   }
 
-  // g: { x, y, ileri, poz, u, renk, saydam, tutuyor, dt }
+  // g: { x, y, ileri, poz, u, renk, saydam, tutuyor, dt, yorgun, sakli }
   ciz(ctx, oid, g) {
     const h = this.hareket(oid);
-    h.adim(g.dt, g);
+    const u = g.u;
+    let { x, y } = g;
+    const yorgun = g.yorgun || 0;
+    if (yorgun > 0) {
+      // yorgun el hızlı, giderek büyüyen titreme
+      const gen = (0.025 + 0.06 * yorgun) * u;
+      x += Math.sin(h.zaman * 0.083) * gen;
+      y += Math.cos(h.zaman * 0.071) * gen * 0.8;
+    }
+    h.adim(g.dt, { ...g, x, y });
     const hal = h.hal();
-    const d = elDonusumu(this.model, hal, h.parmakPozu(), g.u);
+    const d = elDonusumu(this.model, hal, h.parmakPozu(), u);
     this.son = { oid, hal, enAz: d.enAltYuk };
-    return this.cizici.ciz(ctx, d, { x: hal.x, y: hal.y, u: g.u, renk: g.renk, saydam: g.saydam });
+    const ekran = (ad) => {
+      const p = d.nokta(ad);
+      return [hal.x + p[0], hal.y + p[1]];
+    };
+    const bilek = ekran('wrist');
+    const orta = ekran('middle-finger-phalanx-proximal');
+    const avuc = [(bilek[0] + orta[0] * 2) / 3, (bilek[1] + orta[1] * 2) / 3];
+    const saydam = g.saydam ?? 1;
+    ctx.save();
+    ctx.globalAlpha = saydam;
+    // avuçta saklı parça: elin altında, başparmak yanından bir köşesi görünür
+    if (g.sakli) {
+      const bas = ekran('thumb-phalanx-proximal');
+      const px = avuc[0] * 0.55 + bas[0] * 0.45;
+      const py = avuc[1] * 0.55 + bas[1] * 0.45;
+      g.sakli.ciz(ctx, px, py, hal.yaw + 0.6, u * 0.62);
+    }
+    ctx.restore();
+    const cizildi = this.cizici.ciz(ctx, d, { x: hal.x, y: hal.y, u, renk: g.renk, saydam });
+    if (!cizildi) return false;
+    ctx.save();
+    ctx.globalAlpha = saydam;
+    if (h.tik) this.tikCiz(ctx, ekran(`${h.tik.parmak}-finger-tip`), ekran(`${h.tik.parmak}-finger-phalanx-intermediate`), h.tik.k, u);
+    if (yorgun > 0) this.terCiz(ctx, avuc, bilek, h.zaman, yorgun, u, saydam);
+    if (g.poz === 'uyuyan' && h.zaman - h.pozZamani > 400) this.zCiz(ctx, avuc, h.zaman, u, saydam);
+    ctx.restore();
+    return true;
   }
 
-  // eski elle aynı yerde mi: testler ve kare dizisi için ucun çizildiği yer
+  // tıkırdatma: inen parmağın ucunun önünde kısa iki çizgi
+  tikCiz(ctx, uc, eklem, k, u) {
+    let fx = uc[0] - eklem[0];
+    let fy = uc[1] - eklem[1];
+    const L = Math.hypot(fx, fy) || 1;
+    fx /= L;
+    fy /= L;
+    const yx = -fy;
+    const yy = fx;
+    ctx.globalAlpha *= 0.75 * (1 - k);
+    ctx.strokeStyle = '#5c3428';
+    ctx.lineWidth = Math.max(1.2, u * 0.03);
+    ctx.lineCap = 'round';
+    for (const s of [-1, 1]) {
+      const ax = uc[0] + fx * 0.05 * u + yx * s * 0.07 * u;
+      const ay = uc[1] + fy * 0.05 * u + yy * s * 0.07 * u;
+      ctx.beginPath();
+      ctx.moveTo(ax + fx * 0.03 * u, ay + fy * 0.03 * u);
+      ctx.lineTo(ax + fx * 0.12 * u + yx * s * 0.04 * u, ay + fy * 0.12 * u + yy * s * 0.04 * u);
+      ctx.stroke();
+    }
+  }
+
+  // yorgunluk: elin sırtından süzülen ter damlaları
+  terCiz(ctx, avuc, bilek, zaman, yorgun, u, saydam) {
+    const mx = avuc[0] * 0.6 + bilek[0] * 0.4;
+    const my = avuc[1] * 0.6 + bilek[1] * 0.4;
+    for (let j = 0; j < 2; j++) {
+      const f = (((zaman / 900 + j * 0.5) % 1) + 1) % 1;
+      const r = u * (0.1 + 0.05 * yorgun);
+      const dx = mx + (j ? -1 : 1) * u * 0.42;
+      const dy = my - u * 0.2 + f * u * 0.35;
+      ctx.globalAlpha = saydam * Math.min(1, (1 - f) * 1.5);
+      ctx.beginPath();
+      ctx.moveTo(dx, dy - r * 1.9);
+      ctx.bezierCurveTo(dx + r * 0.9, dy - r * 0.6, dx + r, dy + r * 0.2, dx, dy + r);
+      ctx.bezierCurveTo(dx - r, dy + r * 0.2, dx - r * 0.9, dy - r * 0.6, dx, dy - r * 1.9);
+      ctx.fillStyle = '#9fd6f5';
+      ctx.fill();
+      ctx.strokeStyle = '#3b7fa8';
+      ctx.lineWidth = Math.max(1, u * 0.02);
+      ctx.stroke();
+    }
+  }
+
+  // uyku: elin yanından yükselen "z" harfleri (ekranda hep yukarı doğru)
+  zCiz(ctx, avuc, zaman, u, saydam) {
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    for (let j = 0; j < 3; j++) {
+      const f = (((zaman / 2600 + j / 3) % 1) + 1) % 1;
+      const boy = Math.round(u * (0.32 + 0.22 * f));
+      ctx.globalAlpha = saydam * 0.95 * Math.min(1, Math.sin(f * Math.PI) * 1.6);
+      ctx.font = `bold ${boy}px sans-serif`;
+      const zx = avuc[0] + u * (0.45 + 0.35 * f) + Math.sin(f * 6) * u * 0.05;
+      const zy = avuc[1] - u * (0.25 + 0.75 * f);
+      ctx.strokeStyle = 'rgba(255,250,240,0.9)';
+      ctx.lineWidth = Math.max(2, boy * 0.16);
+      ctx.strokeText('z', zx, zy);
+      ctx.fillStyle = '#3a2a22';
+      ctx.fillText('z', zx, zy);
+    }
+  }
+
+  // testler ve kare dizisi için: ucun çizildiği yer
   uc(oid) {
     const h = this.hareketler.get(oid);
     return h ? h.hal() : null;

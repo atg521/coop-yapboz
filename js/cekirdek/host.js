@@ -1115,6 +1115,9 @@ export class HostMantik {
   // (değilen el irkilir). Yaklaşma hızı iki elin hızlarından: biri dururken öteki hızlı gelse de olur.
   bosElTemasi(oid, hedef, hiz, boy, temas) {
     const simdi = this.saat();
+    // az önce çarpma olduysa aynı geçiş beşlik ya da dürtme sayılmaz (vuran el, parçası düşen elin
+    // üstünden geçip gider; gerçek tarayıcıda iki oyunculu denemede görüldü)
+    if ((this.carpmaZamani.get(oid) || 0) > simdi || (this.carpmaZamani.get(hedef) || 0) > simdi) return;
     // karşı elin hızı, temas anında (onun örnekleri gecikmeli gelir; şimdiki hızı başka bir anın hızı olabilir)
     const hb = this.elHizi(hedef, E.hizPenceresi, temas.ts);
     let nx = temas.bx - temas.ax;

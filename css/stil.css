@@ -549,3 +549,16 @@ dialog form {
   width: 100%;
   font-size: 12px;
 }
+
+.el-uyari {
+  position: absolute;
+  left: 50%;
+  top: 56px;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 4px 10px;
+  background: rgba(255, 250, 242, 0.95);
+  border: 1px solid var(--cizgi);
+  border-radius: 8px;
+  font-size: 13px;
+}

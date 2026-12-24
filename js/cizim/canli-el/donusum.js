@@ -56,5 +56,10 @@ export function elDonusumu(model, hal, poz, u) {
     if (h < enAz) enAz = h;
   }
   m = carp(oteleme(0, 0, -enAz + Math.max(0, hal.lift)), m);
-  return { uM: m, eklemMat, s, enAltYuk: Math.max(0, hal.lift) };
+  // bir eklemin ekrandaki yeri (uca göre px) ve masadan yüksekliği
+  const nokta = (ad) => {
+    const j = dunya[model.adlar.indexOf(ad)];
+    return [m[0] * j[12] + m[4] * j[13] + m[8] * j[14] + m[12], m[1] * j[12] + m[5] * j[13] + m[9] * j[14] + m[13], m[2] * j[12] + m[6] * j[13] + m[10] * j[14] + m[14]];
+  };
+  return { uM: m, eklemMat, s, enAltYuk: Math.max(0, hal.lift), nokta };
 }

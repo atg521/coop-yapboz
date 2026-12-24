@@ -79,6 +79,7 @@
 
     <section id="ekran-oyun" class="ekran oyun" hidden>
       <canvas id="tuval"></canvas>
+      <p id="el-uyari" class="el-uyari" hidden>Bu tarayıcıda 3B çizim (WebGL) kapalı. Eller basit çiziliyor.</p>
       <div class="ust-cubuk">
         <span id="oyun-durum" class="durum"><span class="nokta"></span><span class="yazi">Bağlanıyor…</span></span>
         <span id="parca-sayac" class="sayac"></span>
@@ -100,7 +101,7 @@
         <p><b>0</b>: masanın tamamını göster</p>
         <p><b>Boş yere basılı tut</b>: arkadaşına bir yeri göster</p>
         <p><b>Sağ tuşla boş yeri sürükle</b>: avuçla gevşek parçaları it</p>
-        <p><b>Tek parçayı ekranın alt kenarından dışarı çekip bırak</b>: koluna sakla; elini sallarsan düşer</p>
+        <p><b>Tek parçayı ekranın alt kenarından dışarı çekip bırak</b>: avucuna sakla; elini sallarsan düşer</p>
         <p><b>Parçaları ayır</b>: üst üste binen gevşek parçaları boş yere açar</p>
         <p>Dokunmatikte: <b>iki parmak</b> ile yakınlaştır ve kaydır, tutarken <b>ikinci parmakla dokun</b>: döndür</p>
       </div>
@@ -129,7 +130,6 @@
         <p class="ea-dugmeler">
           <button id="ea-kopyala" title="Ayarları metin olarak kopyalar">Ayarları kopyala</button>
           <button id="ea-sifirla" title="Ayarları ilk hâline döndürür">Sıfırla</button>
-          <button id="ea-eski" title="Eski el ile canlı el arasında geçer">Eski eli göster</button>
         </p>
         <p id="ea-durum" class="ea-durum"></p>
         <textarea id="ea-metin" rows="2" readonly hidden></textarea>

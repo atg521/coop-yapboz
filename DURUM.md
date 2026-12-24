@@ -21,8 +21,8 @@ Son güncelleme: 2026-12-24 ~18:30 (TR)
 - **3. aşama, 3. paket (24 Aralık):** Parçaları ayır düğmesi (masa düğmelerinde), sağ tuşla avuçla süpürme, parçayı alt kenardan çekip kola saklama, el ele tutuşma, sinek. Ayrıntı KARARLAR 69-76.
 - **Tek kişilik deneme modu (24 Aralık):** "Tek başına dene" ya da `#deneme`. İkinci el gerçek ikinci oyuncu gibi, düğmelerle yönetilir. KARARLAR 77-79.
 - **Çarpma ve ilk ses (24 Aralık):** savrulan el, dönerek uzağa kayan parça, şaplak ve kayma sesi, Ses düğmesi. Deneme modunda 1-4 tuşları. KARARLAR 80-82.
-- **Canlı el (24 Aralık, yalnız deneme modunda):** el modeli her karede WebGL ile çiziliyor, yaylı bilek, sırayla kapanan parmaklar, savrulma, kolsuz manşet, ayar çubukları. KARARLAR 83-87. Normal oyuna geçmesi onay bekliyor.
-- Testler: `npm test` (112 test). Çarpma görüntüleri: `node test/gorsel/carpma-dizi.mjs`. Canlı el kareleri (gerçek tarayıcı gerekir): `node test/gorsel/canli-el-dizi.mjs`. Görüntü dizileri: `node test/gorsel/paket1-dizi.mjs`, `paket2-dizi.mjs`, `paket3-dizi.mjs`.
+- **Canlı el (24 Aralık):** el modeli her karede WebGL ile çiziliyor, yaylı bilek, sırayla kapanan parmaklar, savrulma, kolsuz manşet; normal oyunda da. Ayar çubukları deneme modunda. WebGL yoksa eller basit resimle çizilir. KARARLAR 83-95.
+- Testler: `npm test` (112 test). Çarpma görüntüleri: `node test/gorsel/carpma-dizi.mjs`. Gerçek tarayıcı gereken kontroller: `node test/gorsel/canli-el-dizi.mjs` (deneme modunda el kareleri), `node test/gorsel/arayuz-kontrol.mjs` (düğmeler, dört ekran boyu), `ADET=60 node test/gorsel/iki-oyuncu-dizi.mjs` (iki oyunculu oyun, iki ekran). Görüntü dizileri: `node test/gorsel/paket1-dizi.mjs`, `paket2-dizi.mjs`, `paket3-dizi.mjs`.
 
 ## Sıradaki
 - 1., 2. ve 3. paketin gerçek tarayıcıda iki kişiyle denenmesi.

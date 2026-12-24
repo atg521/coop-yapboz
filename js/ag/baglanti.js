@@ -3,10 +3,10 @@
 
 import { AYARLAR, iceSunuculari } from '../ayarlar.js';
 
-export function peerSecenekleri() {
+export function peerSecenekleri(config) {
   // Dikkat: config verilince PeerJS kendi varsayılanını (STUN + ücretsiz TURN) tamamen bırakır.
   // O yüzden TURN listesi ayarlar.js içinde açıkça var.
-  const s = { config: { iceServers: iceSunuculari(), iceTransportPolicy: AYARLAR.ag.icePolitikasi || 'all' }, debug: 1 };
+  const s = { config: config || { iceServers: iceSunuculari(), iceTransportPolicy: AYARLAR.ag.icePolitikasi || 'all' }, debug: 1 };
   if (AYARLAR.ag.peerSunucu) Object.assign(s, AYARLAR.ag.peerSunucu);
   return s;
 }
@@ -112,12 +112,20 @@ export class Teshis {
   constructor() {
     this.adim = 'basliyor';
     this.deneme = 0;
+    this.gecmis = [];
+    this.webrtcHata = 0;
+    this.sifirla();
+  }
+  sifirla() {
     this.ice = null;
     this.toplama = null;
-    this.yerel = new Set();
-    this.uzak = new Set();
+    this.yerel = new Set(); // bu tarafın bulup karşıya gönderdiği yollar
+    this.uzak = new Set(); // karşıdan sinyal ile gelen yollar
+    this.uzakSayi = 0;
+    this.uzakHata = 0; // eklenemeyen karşı yol sayısı
     this.cevapGeldi = false;
-    this.gecmis = [];
+    this.adayHatalari = {}; // sunucu adresi -> hata kodu (icecandidateerror)
+    this.cift = { denenen: 0, basarili: 0 };
   }
   yaz(adim) {
     this.adim = adim;
@@ -126,11 +134,23 @@ export class Teshis {
   }
   yeniDeneme() {
     this.deneme++;
-    this.ice = null;
-    this.toplama = null;
-    this.yerel = new Set();
-    this.uzak = new Set();
-    this.cevapGeldi = false;
+    this.sifirla();
+  }
+  // TURN (aktarma) sunucusunun durumu: çalışıyor mu, hata mı verdi?
+  turnDurumu(turnVar = AYARLAR.ag.turnSunuculari.length > 0) {
+    if (!turnVar) return { tur: 'yok' };
+    if (this.yerel.has('relay')) return { tur: 'calisiyor' };
+    const kodlar = Object.entries(this.adayHatalari)
+      .filter(([u]) => /^turns?:/i.test(u))
+      .map(([, k]) => k);
+    if (kodlar.length) {
+      const red = kodlar.find((k) => k >= 400 && k < 700);
+      if (red) return { tur: 'reddetti', kod: red };
+      return { tur: 'cevapYok', kod: kodlar[0] };
+    }
+    if (this.toplama === 'complete') return { tur: 'yolVermedi' };
+    if (this.deneme === 0) return { tur: 'bekliyor' };
+    return { tur: 'deneniyor' };
   }
   // Bir RTCPeerConnection'ı izler; bırakmak için dönen fonksiyonu çağır.
   izle(pc, { onIce } = {}) {
@@ -147,11 +167,33 @@ export class Teshis {
       const t = adayTuru(e && e.candidate);
       if (t) this.yerel.add(t);
     });
+    ekle('icecandidateerror', (e) => {
+      if (e && e.url) this.adayHatalari[String(e.url)] = Number(e.errorCode) || 0;
+    });
     ekle('iceconnectionstatechange', () => {
       oku();
       if (onIce) onIce(this.ice);
     });
     ekle('icegatheringstatechange', oku);
+    ekle('signalingstatechange', oku);
+    // Karşıdan sinyal ile gelen yollar: PeerJS her birini addIceCandidate ile ekler
+    if (typeof pc.addIceCandidate === 'function') {
+      const asil = pc.addIceCandidate.bind(pc);
+      pc.addIceCandidate = async (c, ...r) => {
+        const t = adayTuru(c);
+        if (t) {
+          this.uzak.add(t);
+          this.uzakSayi++;
+        }
+        this.cevapGeldi = true;
+        try {
+          return await asil(c, ...r);
+        } catch (e) {
+          if (t) this.uzakHata++;
+          throw e;
+        }
+      };
+    }
     oku();
     let bitti = false;
     const z = setInterval(async () => {
@@ -175,13 +217,14 @@ export class Teshis {
       }
       if (pc.getStats) {
         const r = await pc.getStats();
+        let denenen = 0;
+        let basarili = 0;
         r.forEach((x) => {
-          if (x.type !== 'local-candidate' && x.type !== 'remote-candidate') return;
-          let t = x.candidateType;
-          if (t === 'prflx') t = 'srflx';
-          if (t === 'host' && /\.local$/i.test(x.address || x.ip || '')) t = 'mdns';
-          if (t) (x.type === 'local-candidate' ? this.yerel : this.uzak).add(t);
+          if (x.type !== 'candidate-pair') return;
+          denenen++;
+          if (x.state === 'succeeded') basarili++;
         });
+        this.cift = { denenen, basarili };
       }
     } catch (e) {
       /* istatistik alınamadı */
@@ -291,6 +334,8 @@ export class HostAg {
         this.onDurum({ tur: 'sunucuHatasi', hata: e.type, ms });
       } else if (e.type === 'browser-incompatible') {
         this.onDurum({ tur: 'desteklenmiyor' });
+      } else if (e.type === 'webrtc') {
+        this.teshis.webrtcHata++;
       } else {
         this.onDurum({ tur: 'hata', hata: e.type });
       }
@@ -306,8 +351,8 @@ export class HostAg {
 
 // Misafir: kendi Peer'ını açar, odaya bağlanır, koparsa tekrar bağlanır.
 export class MisafirAg {
-  constructor({ Peer, odaId, secenek, onKanal, onDurum }) {
-    Object.assign(this, { Peer, odaId, secenek: secenek || peerSecenekleri(), onKanal, onDurum: onDurum || (() => {}) });
+  constructor({ Peer, odaId, secenek, onKanal, onDurum, hazirla }) {
+    Object.assign(this, { Peer, odaId, secenek: secenek || peerSecenekleri(), onKanal, onDurum: onDurum || (() => {}), hazirla });
     this.tekrar = new Tekrar();
     this.kanal = null;
     this.kapali = false;
@@ -355,6 +400,9 @@ export class MisafirAg {
         this.onDurum({ tur: 'sunucuHatasi', hata: e.type, ms });
       } else if (e.type === 'browser-incompatible') {
         this.onDurum({ tur: 'desteklenmiyor' });
+      } else if (e.type === 'webrtc') {
+        // Tek bir yolun eklenememesi gibi hatalar: sürmekte olan denemeyi bozmasın, sadece say
+        this.teshis.webrtcHata++;
       } else {
         const ms = this.tekrar.sonra(() => this.olustur());
         this.onDurum({ tur: 'hata', hata: e.type, ms });
@@ -362,7 +410,23 @@ export class MisafirAg {
     });
   }
 
+  // Her denemeden önce aracı sunucu bilgisinin süresi dolduysa yenile
   baglan() {
+    if (this.hazirla) {
+      if (this.hazirlaniyor) return;
+      this.hazirlaniyor = true;
+      Promise.resolve(this.hazirla())
+        .catch(() => {})
+        .then(() => {
+          this.hazirlaniyor = false;
+          this.baglanSimdi();
+        });
+      return;
+    }
+    this.baglanSimdi();
+  }
+
+  baglanSimdi() {
     if (this.kapali || (this.kanal && this.kanal.acik)) return;
     const peer = this.peer;
     if (!peer || peer.destroyed) return this.olustur();

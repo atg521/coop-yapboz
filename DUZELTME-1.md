@@ -32,3 +32,13 @@ Gerçek TURN sunucusuna bağlanmak bu ortamda denenemez (dış ağ kapalı).
 
 ## Bulunan ama bu belirtinin sebebi olmayan bir hata
 Sekmeyi "Çoğalt" ile kopyalamak (Chrome sekme oturum deposunu kopyalar) ikinci sekmeyi de oda kuran sanar. Senin ekranında misafir paneli göründüğü için sebep bu değil. Sıradaki işe yazıldı.
+
+## İkinci deneme (24 Aralık, 06:00)
+Yeni panelde misafir: ICE "deneniyor", bu tarafta yerel (gizli), STUN ve yerel adres; karşıdan yalnız STUN adresi; aracı (TURN) yolu hiç yok.
+- **Kanıt:** PeerJS'in ücretsiz TURN'ü aracı yolu vermedi.
+- **Tahmin:** aynı modemin arkasındaki iki taraf birbirinin dış adresine ulaşamıyor (modem kendine dönen bağlantıyı geçirmiyor) ve karşının gizli yerel adresi çözülemiyor.
+
+Yapılan:
+- Aracı sunucu Cloudflare TURN'e geçti (KARARLAR 25-27).
+- Panel: "Aracı sunucu bilgisi" (hazır / alınamadı), "Aracı sunucu" (çalışıyor / cevap vermedi (hata kodu) / reddetti (hata kodu) / yol vermedi), "Karşıdan gelen yollar" artık sinyalden gelen her yolu sayar (eklenemeyen varsa söyler), "Denenen yollar" (denenen ve başarılı yol çifti sayısı).
+- Testler: `test/araci.test.mjs` (sahte Worker: başarı, boş adres, 502, ağ hatası, cevapsız, süre dolumu, misafirin her denemeden önce yenilemesi), `test/arayuz.test.mjs` (gerçek arayüz, sahte Worker; biri bilgi alır, öbürü alamaz, ikisi yine bağlanır).

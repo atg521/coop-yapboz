@@ -3,6 +3,7 @@
 import { AYARLAR } from '../ayarlar.js';
 import { HostOda, MisafirOda } from './oda.js';
 import { HostAg, MisafirAg, peerSecenekleri, baglantiTuru } from './baglanti.js';
+import { Araci } from './araci.js';
 
 export function odaAnahtari(odaId) {
   return `cy:oda:${odaId}`;
@@ -14,6 +15,10 @@ export function oyunBaglantisiKur({ rol, odaId, oyuncuId, Peer, secenek, depo, s
   const durumBildir = agDurumu || (() => {});
   const zamanlayicilar = [];
   const sonuc = { rol, odaId, oyuncuId, kanallar: new Map(), son: { tur: 'baglaniyor' } };
+  // Testler kendi seçeneğini verir; tarayıcıda aracı sunucu bilgisi Worker'dan alınır
+  const araci = secenek ? null : new Araci();
+  sonuc.araci = araci;
+  const secenekler = secenek || peerSecenekleri(araci ? araci.config : undefined);
   const agBildir = (d) => {
     sonuc.son = d;
     durumBildir(d);
@@ -48,7 +53,7 @@ export function oyunBaglantisiKur({ rol, odaId, oyuncuId, Peer, secenek, depo, s
     sonuc.ag = new HostAg({
       Peer,
       odaId,
-      secenek: secenek || peerSecenekleri(),
+      secenek: secenekler,
       onDurum: agBildir,
       onKanal: (k, conn) => {
         const kk = sar(k);
@@ -65,8 +70,9 @@ export function oyunBaglantisiKur({ rol, odaId, oyuncuId, Peer, secenek, depo, s
     sonuc.ag = new MisafirAg({
       Peer,
       odaId,
-      secenek: secenek || peerSecenekleri(),
+      secenek: secenekler,
       onDurum: agBildir,
+      hazirla: araci ? () => araci.hazirla() : null,
       onKanal: (k, conn) => {
         const kk = sar(k);
         kk.conn = conn;
@@ -78,8 +84,13 @@ export function oyunBaglantisiKur({ rol, odaId, oyuncuId, Peer, secenek, depo, s
     zamanlayicilar.push(setInterval(() => oda.pingAt(), AYARLAR.ag.pingAraligi));
   }
 
-  sonuc.baslat = () => sonuc.ag.baslat();
+  // PeerJS başlamadan aracı bilgisi alınır (en çok araciZamanAsimi kadar beklenir)
+  sonuc.baslat = async () => {
+    if (araci) await araci.hazirla();
+    sonuc.ag.baslat();
+  };
   sonuc.kapat = () => {
+    if (araci) araci.kapat();
     for (const z of zamanlayicilar) clearInterval(z);
     sonuc.ag.kapat();
   };

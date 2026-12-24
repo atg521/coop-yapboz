@@ -43,3 +43,10 @@ Elenenler:
 - **Oturmuş parçayı sökmek:** ilerleme siler, kural dışı.
 - **Parçayı masanın öbür ucuna fırlatmak:** toparlaması uzun.
 - **Karşı eli dondurmak:** kaçış yolu yok.
+
+## 24 Aralık eklemeleri
+
+25. **Aracı sunucu: Cloudflare TURN, küçük bir Worker ile.** (Emre'nin onayıyla.) PeerJS'in ücretsiz TURN'ü Emre'nin denemesinde hiç aracı yolu vermedi. "Kendi sunucumuz yok" kararı yalnız bu tek küçük parça için esnedi: Cloudflare hesabında çalışan bir Worker, TURN anahtarını saklar ve oyuna 6 saat geçerli kullanıcı adı/şifre verir (`https://coop-yapboz-turn.zlhwg82.workers.dev/turn`). Oyun yine GitHub Pages'te, anahtar repoda yok. Worker'ı kurup yükleyen ayrı bir oturum; kodu bu repoda değil.
+26. **Worker'ın korunması tam değil.** Worker yalnız `https://atg521.github.io` ve yerel geliştirme adreslerinden gelen isteklere cevap verir. Ama `Origin` başlığını tarayıcı dışından herkes yazabilir; bu kontrol sadece başka sitelerin bir tarayıcıda kullanmasını zorlaştırır. Asıl sınırlar: IP başına dakikada 20 istek ve bilginin 6 saatte geçersiz olması. Biri bilgiyi alıp aracı sunucuyu kendi işi için kullanırsa Cloudflare'in ücretsiz kotası (ayda 1.000 GB) harcanır. Kotayı aşmak para tutabilir; Cloudflare panelinden kullanım takip edilmeli.
+27. **Oyun tarafı:** PeerJS başlamadan (kuran ve misafir) bilgi Worker'dan alınır, en çok 5 sn beklenir. Gelirse PeerJS'in ücretsiz TURN'ü yerine Cloudflare'inki kullanılır; gelmezse eski ayarla sürer ve bir dakika sonra yeniden denenir. Bilgi süresinin dörtte üçünde yenilenir; misafir her bağlanma denemesinden önce süreye bakar. Tarayıcıların engellediği 53 numaralı kapı listeden çıkarılır.
+28. **PeerJS "webrtc" hatasında misafir artık Peer'ı yıkmıyor.** Eskiden tek bir yolun eklenememesi bile bütün bağlantıyı baştan kurduruyordu.

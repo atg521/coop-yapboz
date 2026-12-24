@@ -24,6 +24,9 @@ export const AYARLAR = {
         credential: 'peerjsp',
       },
     ],
+    // Aracı sunucu (Cloudflare TURN) bilgisini veren Worker. Boşsa yukarıdaki TURN listesi kullanılır.
+    araciAdresi: 'https://coop-yapboz-turn.zlhwg82.workers.dev/turn',
+    araciZamanAsimi: 5000, // ms
     icePolitikasi: 'all', // 'relay' sadece TURN kullanır (test ve hata ayıklama için)
     odaOnEki: 'cyb-',
     elGondermeAraligi: 33, // ms, 30 Hz

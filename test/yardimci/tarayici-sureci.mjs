@@ -149,6 +149,7 @@ const { AYARLAR } = await import(path.join(kok, 'js/ayarlar.js'));
 AYARLAR.ag.peerSunucu = { host: '127.0.0.1', port: PORT, path: '/p', secure: false };
 AYARLAR.ag.iceSunuculari = [];
 AYARLAR.ag.turnSunuculari = [];
+AYARLAR.ag.araciAdresi = process.env.ARACI_ADRES || '';
 if (process.env.ICE_POLITIKA) AYARLAR.ag.icePolitikasi = process.env.ICE_POLITIKA;
 if (process.env.ZAMAN_ASIMI) AYARLAR.ag.baglantiZamanAsimi = Number(process.env.ZAMAN_ASIMI);
 const { uygulamaBaslat } = await import(path.join(kok, 'js/arayuz/uygulama.js'));

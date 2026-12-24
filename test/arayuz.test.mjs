@@ -232,3 +232,51 @@ test('arayüz: yol bulunamayınca misafir ekranı takılan adımı ve yolları g
   misafir.kill('SIGKILL');
   sunucu.kill('SIGKILL');
 });
+
+test('arayüz: aracı sunucu bilgisi Worker\'dan alınır; alınamazsa oyun eski ayarla bağlanır', { timeout: 120000 }, async () => {
+  // Sahte Worker: /iyi Cloudflare biçiminde bilgi verir, /kotu 502 döner.
+  const http = await import('node:http');
+  const istekler = { iyi: 0, kotu: 0 };
+  const worker = http.createServer((q, r) => {
+    if (q.url === '/iyi') {
+      istekler.iyi++;
+      r.writeHead(200, { 'Content-Type': 'application/json' });
+      r.end(JSON.stringify({ iceServers: [{ urls: ['turn:127.0.0.1:9?transport=udp'], username: 'k', credential: 's' }], sureSn: 21600 }));
+    } else {
+      istekler.kotu++;
+      r.writeHead(502, { 'Content-Type': 'application/json' });
+      r.end(JSON.stringify({ hata: 'turn alinamadi', kod: 500 }));
+    }
+  });
+  await new Promise((c) => worker.listen(0, '127.0.0.1', c));
+  const wp = worker.address().port;
+  const sunucu = baslat('peer-sunucu.mjs', ['0']);
+  const { port } = await sunucu.hazir;
+  const tmp = fs.mkdtempSync(path.join((await import('node:os')).tmpdir(), 'cy-araci-'));
+  const host = baslat('tarayici-sureci.mjs', [], { URL: 'http://localhost:8080/oyun/index.html', PORT: String(port), DEPO_DOSYA: path.join(tmp, 'h.json'), ARACI_ADRES: `http://127.0.0.1:${wp}/iyi` });
+  await host.hazir;
+  await host.komut('tikla', { el: 'oda-kur' });
+  const { link } = await kosulBekle(async () => {
+    const x = await host.komut('bilgi');
+    return { tamam: x.link.includes('#oda=') && x.teshis && x.teshis.sunucu, ...x };
+  }, 15000, 'oda kurulmadı');
+  const misafir = baslat('tarayici-sureci.mjs', [], { URL: link, PORT: String(port), DEPO_DOSYA: path.join(tmp, 'm.json'), ARACI_ADRES: `http://127.0.0.1:${wp}/kotu` });
+  await misafir.hazir;
+  await kosulBekle(async () => {
+    const x = await misafir.komut('bilgi');
+    return { tamam: x.bekleme === 'Bağlandı. Oda kuran görsel seçiyor.', ...x };
+  }, 40000, 'misafir bağlanmadı');
+  const h = await host.komut('bilgi');
+  const m = await misafir.komut('bilgi');
+  console.log(`  host aracı: ${JSON.stringify(h.teshis.araci)}, misafir aracı: ${JSON.stringify(m.teshis.araci)}, istek: ${JSON.stringify(istekler)}`);
+  assert.equal(h.teshis.araci.durum, 'hazir');
+  assert.ok(h.teshis.araci.kalanSn > 21000);
+  assert.equal(m.teshis.araci.durum, 'alinamadi');
+  assert.match(m.teshis.araci.hata, /502/);
+  assert.ok(istekler.iyi >= 1 && istekler.kotu >= 1);
+  await misafir.komut('tikla', { el: 'bekleme-baglanti' });
+  host.kill('SIGKILL');
+  misafir.kill('SIGKILL');
+  sunucu.kill('SIGKILL');
+  worker.close();
+});

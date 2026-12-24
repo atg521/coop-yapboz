@@ -395,6 +395,13 @@ class Oda {
       cevapGeldi: t.cevapGeldi,
       yerel: [...t.yerel],
       uzak: [...t.uzak],
+      uzakSayi: t.uzakSayi,
+      uzakHata: t.uzakHata,
+      adayHatalari: t.adayHatalari,
+      turn: t.turnDurumu ? t.turnDurumu() : null,
+      cift: t.cift,
+      webrtcHata: t.webrtcHata,
+      araci: this.baglanti.araci ? { durum: this.baglanti.araci.durum, hata: this.baglanti.araci.hata, kalanSn: Math.round((this.baglanti.araci.bitis - Date.now()) / 1000) } : null,
       son: this.agSon && this.agSon.tur,
       tarayici: navigator.userAgent,
       gecmis: (t.gecmis || []).slice(-10).map((g) => g.adim),
@@ -425,9 +432,19 @@ class Oda {
     const t = this.teshis();
     $('bp-adim').textContent = M.adim[t.adim] || '-';
     $('bp-deneme').textContent = t.deneme ? String(t.deneme) : '-';
-    $('bp-ice').textContent = t.ice ? `${M.ice[t.ice] || t.ice} (${t.ice})` : '-';
+    $('bp-ice').textContent = t.ice
+      ? `${M.ice[t.ice] || t.ice} (${t.ice}), ${t.toplama === 'complete' ? M.aramaBitti : M.aramaSuruyor}`
+      : '-';
     $('bp-yerel').textContent = t.deneme ? this.yolMetni(t.yerel) : '-';
-    $('bp-uzak').textContent = t.deneme ? this.yolMetni(t.uzak) : '-';
+    $('bp-uzak').textContent = t.deneme
+      ? this.yolMetni(t.uzak) + (t.uzakHata ? `, ${M.eklenemedi(t.uzakHata)}` : '')
+      : '-';
+    const ar = this.baglanti.araci;
+    $('bp-araci').textContent = ar ? M.araci[ar.durum] + (ar.durum === 'alinamadi' && ar.hata ? ` (${ar.hata})` : '') : M.araci.yok;
+    const td = t.turnDurumu ? t.turnDurumu() : { tur: 'bekliyor' };
+    const tm = M.turn[td.tur];
+    $('bp-turn').textContent = t.deneme ? (typeof tm === 'function' ? tm(td.kod) : tm) : '-';
+    $('bp-cift').textContent = t.deneme && t.cift ? M.ciftler(t.cift.denenen, t.cift.basarili) : '-';
     $('bp-hata').hidden = !hata;
     $('bp-hata').textContent = hata || '';
     if (arkadas) {

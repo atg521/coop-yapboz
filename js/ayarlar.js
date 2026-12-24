@@ -87,8 +87,12 @@ export const AYARLAR = {
     // çarpışma: hızlı gelen el, parça tutan ele değerse parça düşer
     carpmaHizi: 14, // el boyu/sn; bunun altı "değme" sayılır, düşürmez (yaklaşık 900 px/sn)
     temasMesafesi: 0.6, // iki elin uçları arası, el boyuna oranla
-    carpmaKaymasi: 0.45, // düşen grup çarpma yönünde bu kadar kayar (parça boyu), hızla en çok 2 katı
-    carpmaKaymaSuresi: 420,
+    // düşen grup çarpma yönünde bu kadar kayar (parça boyu); el ne kadar hızlıysa o kadar uzağa (en çok
+    // carpmaEnCokKat katı), ağır grup daha az (parça sayısının karekökü kadar kısa). Masada kalır.
+    carpmaKaymasi: 2.4,
+    carpmaEnCokKat: 1.8,
+    carpmaKaymaSuresi: 820, // kayma süresi (ms), yol uzadıkça biraz uzar
+    carpmaDuraklama: 70, // vuruş anında kısa duraklama (ms): parça ve eller bir an durur, sonra savrulur
     carpmaKorumasi: 2500, // çarpılan bu süre yeniden düşürülmez
     carpmaBeklemesi: 1500, // çarpan bu süre yeniden düşüremez
     hizPenceresi: 90, // el hızı bu kadar ms'lik harekete göre ölçülür

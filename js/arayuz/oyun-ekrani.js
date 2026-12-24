@@ -9,6 +9,7 @@ import { agirlik } from '../cekirdek/agirlik.js';
 import { parcaResimleri, parcaYollari } from '../cizim/parca-resim.js';
 import { tuvalOlustur } from './tarayici.js';
 import { SinekGorunumu } from '../cizim/sinek.js';
+import { ses } from '../ses/ses.js';
 
 const $ = (id) => document.getElementById(id);
 const UST = 48; // üst çubuk yüksekliği
@@ -51,6 +52,9 @@ export class OyunEkrani {
     this.supuruyor = false; // sağ tuşla boş yeri sürükleyip avuçla parça itiyorum
     this.sinek = null; // SinekGorunumu
     this.denetim = document.createElement('canvas').getContext('2d'); // isPointInPath için
+    this.patlar = []; // çarpma anındaki "şap" çizgileri: {x, y, dx, dy, bas, guc}
+    this.ses = ses;
+    ses.kilidiAcmayiBekle();
     this.girdiKur();
     oda.dinle((o) => this.olay(o));
   }
@@ -80,6 +84,34 @@ export class OyunEkrani {
   durdur() {
     this.calisiyor = false;
     clearInterval(this.bostaSayac);
+  }
+
+  // Elin son 1,5 sn'lik yolu (dünya). Fare masadan bir düğmeye giderken el de onunla gider; düğmeye
+  // gelince el, yola çıkmadan önce durduğu yere geri alınır.
+  elIziEkle(x, y) {
+    const t = performance.now();
+    if (!this.elYolu) this.elYolu = [];
+    this.elYolu.push({ t, x, y });
+    while (this.elYolu.length > 2 && this.elYolu[0].t < t - 1500) this.elYolu.shift();
+  }
+
+  eliDurduguYereGeriAl() {
+    const yol = this.elYolu || [];
+    if (yol.length < 2 || !this.kam) return;
+    // sondan geriye: hızın düşük olduğu (el durmuş) ilk an
+    const esik = (this.elBoyu || 64) / this.kam.k * 1.5; // dünya/sn: 1,5 el boyu/sn
+    let durak = yol[0];
+    for (let i = yol.length - 1; i > 0; i--) {
+      const a = yol[i - 1];
+      const b = yol[i];
+      const dt = (b.t - a.t) / 1000;
+      if (dt > 0.12 || (dt > 0 && Math.hypot(b.x - a.x, b.y - a.y) / dt < esik)) {
+        durak = a;
+        break;
+      }
+    }
+    this.oda.oturum.elHareket(durak.x, durak.y);
+    this.elYolu = [durak];
   }
 
   // el kıpırdadı (fare, dokunma, tuş): uyuyorsa uyanır ve gerinir
@@ -207,6 +239,7 @@ export class OyunEkrani {
       }
       const [wx, wy] = dunyaya(this.kam, sx, sy);
       this.oda.oturum.elHareket(wx, wy);
+      this.elIziEkle(wx, wy);
       if (b && b.id === e.pointerId && b.tur === 'parca' && !b.tutuldu && Math.hypot(sx - b.sx0, sy - b.sy0) > 4) this.tutBasla();
     });
     const birak = (e) => {
@@ -302,6 +335,15 @@ export class OyunEkrani {
     if ($('d-yakin')) $('d-yakin').onclick = () => this.yakinlastir(1.25);
     if ($('d-uzak')) $('d-uzak').onclick = () => this.yakinlastir(0.8);
     if ($('d-tumu')) $('d-tumu').onclick = () => this.gorusSifirla();
+    if ($('d-ses')) {
+      const yaz = () => ($('d-ses').textContent = ses.acik ? M.sesAcik : M.sesKapali);
+      yaz();
+      $('d-ses').onclick = () => {
+        ses.ayarla(!ses.acik);
+        ses.baglamAc();
+        yaz();
+      };
+    }
     if ($('d-ayir')) $('d-ayir').onclick = () => {
       if (this.oda.durum.asama === 'oyun') this.oda.oturum.istekGonder({ tur: 'ayir' });
     };
@@ -540,11 +582,38 @@ export class OyunEkrani {
         if (o.anim) this.sahne.yavas(o.g, o.sure || 400, simdi);
         break;
       case 'carpma': {
-        // çarpılan el sarsılır, çarpan biraz geri teper; düşen grup kayarak yerine gider
+        // Vuruş: bir an durur (duraklama), sonra vurulan el vuruş yönünde savrulur ve döner, vuran el biraz
+        // geri teper, düşen grup dönerek uzağa kayar; masa hafifçe sarsılır, şaplak ve kayma sesi.
+        const E = AYARLAR.eller;
+        const dur = E.carpmaDuraklama;
+        const kat = o.kat || 1;
+        const u = this.elBoyu || 64;
+        const kx = o.dx || 0;
+        const ky = o.dy || 0;
+        // vuruş yeri: vurulan elin şimdiki yeri
+        const vurulan = o.h === this.ben ? this.oda.oturum.el : this.oda.uzakEl(o.h, simdi);
+        if (vurulan) this.patlar.push({ x: vurulan.x, y: vurulan.y, dx: kx, dy: ky, bas: simdi, guc: Math.min(1, 0.6 + 0.4 * (kat - 1)) });
         this.sahne.elAnim(o.h).sarsinti = 1;
-        this.sahne.elAnim(o.o).sarsinti = 0.4;
-        ust(o.h, 'sarsilan', AYARLAR.el.gecis.sarsilma);
-        if (!o.kalan) this.sahne.yavas(o.g, AYARLAR.eller.carpmaKaymaSuresi, simdi);
+        this.sahne.elAnim(o.o).sarsinti = 0.5;
+        ust(o.h, 'sarsilan', AYARLAR.el.gecis.sarsilma + 200);
+        ust(o.o, 'vuran', 180);
+        setTimeout(() => {
+          this.sahne.darbe(o.h, kx * u * (0.75 + 0.35 * (kat - 1)), ky * u * (0.75 + 0.35 * (kat - 1)), 230);
+          // el vuruş yönüne göre bir yana döner (ekranda saat yönü ya da tersi)
+          const yan = kx * 0.6 - ky * 0.8 >= 0 ? 1 : -1;
+          this.sahne.elDondur(o.h, yan * (0.55 + 0.25 * (kat - 1)), 300);
+          this.sahne.darbe(o.o, -kx * u * 0.22, -ky * u * 0.22, 140);
+        }, dur);
+        this.sahne.sars(0.35 + 0.35 * (kat - 1), 220, simdi + dur);
+        ses.saplak(0.65 + 0.35 * (kat - 1));
+        if (!o.kalan) {
+          const sure = o.sure || E.carpmaKaymaSuresi;
+          this.sahne.uste(o.g);
+          this.sahne.kaydir(o.g, sure, simdi + dur);
+          if (o.don) this.sahne.dondurerekAt(o.g, sure, o.don, simdi + dur);
+          this.sahne.zipla(o.g, Math.min(380, sure * 0.45), simdi + dur);
+          ses.kayma(sure, 0.5 + 0.3 * (kat - 1), dur);
+        }
         if (o.h === this.ben) this.birKez('carpildin', M.carpildin);
         else if (o.o === this.ben) this.birKez('carptin', M.carptin);
         break;
@@ -982,6 +1051,35 @@ export class OyunEkrani {
       ctx.lineWidth = Math.max(1.5, u * 0.035);
       ctx.beginPath();
       ctx.arc(e.x, e.y, u * (0.22 + 0.55 * f), 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+    // çarpma: vuruş yerinde kısa, sert çizgiler (vuruş yönünde açılır) ve bir halka
+    this.patlar = this.patlar.filter((p) => simdi - p.bas < 260);
+    for (const p of this.patlar) {
+      const k = (simdi - p.bas) / 260;
+      const [x, y] = ekrana(this.kam, p.x, p.y);
+      const u = (this.elBoyu || 64) / 64;
+      ctx.save();
+      ctx.globalAlpha = (1 - k) * (0.7 + 0.3 * p.guc);
+      ctx.strokeStyle = '#fffbea';
+      ctx.lineCap = 'round';
+      ctx.lineWidth = (5 - 3 * k) * u;
+      const ana = Math.atan2(p.dy, p.dx);
+      for (let i = 0; i < 7; i++) {
+        // çizgiler vuruş yönünde toplanır
+        const a = ana + (i - 3) * 0.42;
+        const r1 = (14 + 46 * k) * u;
+        const r2 = r1 + (18 + 10 * p.guc) * u * (1 - k * 0.6);
+        ctx.beginPath();
+        ctx.moveTo(x + Math.cos(a) * r1, y + Math.sin(a) * r1);
+        ctx.lineTo(x + Math.cos(a) * r2, y + Math.sin(a) * r2);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = 'rgba(255,236,170,0.9)';
+      ctx.lineWidth = 3 * u * (1 - k);
+      ctx.beginPath();
+      ctx.arc(x, y, (10 + 34 * k) * u, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     }

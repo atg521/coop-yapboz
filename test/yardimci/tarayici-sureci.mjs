@@ -291,6 +291,8 @@ process.on('message', async (m) => {
           sureMs: app && d && d.sure ? app.oda.oturum.sureMs() : null,
           durdu: !!(d && d.sure && d.sure.durdu),
           egreti: d && d.yapboz ? Object.keys(d.gruplar).filter((k) => d.gruplar[k].zr).map(Number) : [],
+          sesCalinan: app && app.oyun && app.oyun.ses ? app.oyun.ses.calinan.slice(-10) : [],
+          sesYazi: $('d-ses') ? $('d-ses').textContent : null,
           tutanlar: d && d.yapboz ? Object.keys(d.gruplar).filter((k) => d.gruplar[k].t !== null).map((k) => [Number(k), d.gruplar[k].t]) : [],
           denemePaneli: $('deneme-paneli') ? !$('deneme-paneli').hidden : false,
           baglantiGorunur: $('d-baglanti') ? !$('d-baglanti').hidden : null,
@@ -309,6 +311,9 @@ process.on('message', async (m) => {
       }
       case 'tikla':
         $(m.el).click();
+        break;
+      case 'olayGonder':
+        $(m.el).dispatchEvent(new win.PointerEvent(m.tur, { bubbles: false }));
         break;
       case 'sec':
         $(m.el).value = m.deger;

@@ -40,6 +40,7 @@ export class Sahne {
     // 2. paket
     this.titremeler = new Map(); // gid -> {bas, sure}  "olmuyor" titremesi (bastırma)
     this.donusler = new Map(); // gid -> {bas, sure, yon}  fırlayan eğreti parça döner
+    this.elDonmeleri = new Map(); // oid -> {a, tau}  vurulan elin bir an dönmesi
   }
 
   titret(gid, sure, simdi) {
@@ -70,11 +71,21 @@ export class Sahne {
     this.sarsma = { bas: simdi, sure, guc };
   }
 
-  darbe(oid, dx, dy) {
+  // el ekranda (dx, dy) kadar itilir, tau (ms) ile söner
+  darbe(oid, dx, dy, tau = 110) {
     const d = this.darbeler.get(oid) || { x: 0, y: 0 };
     d.x += dx;
     d.y += dy;
+    d.tau = Math.max(d.tau || 0, tau);
     this.darbeler.set(oid, d);
+  }
+
+  // el bir an döner (radyan), tau ile yerine gelir: vurulan elin savrulması
+  elDondur(oid, aci, tau = 260) {
+    const d = this.elDonmeleri.get(oid) || { a: 0, tau };
+    d.a += aci;
+    d.tau = tau;
+    this.elDonmeleri.set(oid, d);
   }
 
   // grup bir süre yavaşça hedefine kaysın (fiske, ele vurma)
@@ -127,7 +138,7 @@ export class Sahne {
     if (this.sarsma) {
       const k = (simdi - this.sarsma.bas) / this.sarsma.sure;
       if (k >= 1) this.sarsma = null;
-      else {
+      else if (k >= 0) {
         const gen = 7 * this.sarsma.guc * (1 - k) * (1 - k);
         ctx.translate(Math.sin(k * 38) * gen, Math.cos(k * 31) * gen * 0.7);
       }
@@ -195,7 +206,7 @@ export class Sahne {
           ky.x0 = g.x;
           ky.y0 = g.y;
         }
-        const t = Math.min(1, (simdi - ky.bas) / ky.sure);
+        const t = Math.max(0, Math.min(1, (simdi - ky.bas) / ky.sure));
         const e = 1 - (1 - t) * (1 - t);
         g.x = ky.x0 + (hedef.x - ky.x0) * e;
         g.y = ky.y0 + (hedef.y - ky.y0) * e;
@@ -221,7 +232,7 @@ export class Sahne {
         }
         const dn = this.donusler.get(gid);
         if (dn) {
-          const t = (simdi - dn.bas) / dn.sure;
+          const t = Math.max(0, (simdi - dn.bas) / dn.sure);
           if (t >= 1) this.donusler.delete(gid);
           else e += dn.yon * Math.PI * 2 * (1 - (1 - t) * (1 - t));
         }
@@ -465,12 +476,19 @@ export class Sahne {
       if (db) {
         bx2 = db.x;
         by2 = db.y;
-        const sn = Math.exp(-dt / 110);
+        const sn = Math.exp(-dt / (db.tau || 110));
         db.x *= sn;
         db.y *= sn;
         if (Math.hypot(db.x, db.y) < 0.3) this.darbeler.delete(e.oid);
       }
-      anim.ciz(ctx, { x: e.x + k.x + p.x + bx2, y: e.y + k.y + p.y + by2, capa, u, renk: e.renk, saydam: e.saydam ?? 1, yorgun: e.yorgun || 0, sakli: e.sakli || null, donme: e.poz === 'supuren' ? 0.7 : 0 });
+      let donme = e.poz === 'supuren' ? 0.7 : 0;
+      const ed = this.elDonmeleri.get(e.oid);
+      if (ed) {
+        donme += ed.a;
+        ed.a *= Math.exp(-dt / ed.tau);
+        if (Math.abs(ed.a) < 0.005) this.elDonmeleri.delete(e.oid);
+      }
+      anim.ciz(ctx, { x: e.x + k.x + p.x + bx2, y: e.y + k.y + p.y + by2, capa, u, renk: e.renk, saydam: e.saydam ?? 1, yorgun: e.yorgun || 0, sakli: e.sakli || null, donme });
     }
   }
 }

@@ -1166,14 +1166,30 @@ export class HostMantik {
       o.y = yuvarla(e ? e.y - oy : g.y);
       this.ayrilma.delete(gid);
     } else {
-      // tek elle tutuluyordu: grup düşer ve çarpma yönünde kayar (masada kalır, oturmaz)
-      const kat = Math.min(2, Math.max(1, hiz.v / this.elBoyuAl(oid) / E.carpmaHizi));
-      const yol = E.carpmaKaymasi * yb.s * kat;
-      const m = yb.masa;
-      const [cx, cy] = grupOrtasi(yb, g);
-      const [rx, ry] = dondur(g.a || 0, cx, cy);
-      o.x = yuvarla(Math.min(Math.max(g.x + rx + dx * yol, m.x), m.x + m.w) - rx);
-      o.y = yuvarla(Math.min(Math.max(g.y + ry + dy * yol, m.y), m.y + m.h) - ry);
+      // tek elle tutuluyordu: grup düşer, çarpma yönünde dönerek uzağa kayar. Masada kalır, oturmuş
+      // parçaların üstünde durmaz. Ağır grup daha az gider.
+      const kat = Math.min(E.carpmaEnCokKat, Math.max(1, hiz.v / this.elBoyuAl(oid) / E.carpmaHizi));
+      const yol = (E.carpmaKaymasi * yb.s * kat) / Math.sqrt(g.p.length);
+      let son = this.kaymaSonu(g, g.x, g.y, dx, dy, yol);
+      if (Math.hypot(son.x - g.x, son.y - g.y) < 0.3 * yb.s) {
+        // grup masanın kenarındaydı (tamamı masada değil): ortası masada kalacak kadar kayar
+        const m = yb.masa;
+        const [cx, cy] = grupOrtasi(yb, g);
+        const [rx, ry] = dondur(g.a || 0, cx, cy);
+        son = {
+          x: yuvarla(Math.min(Math.max(g.x + rx + dx * yol, m.x), m.x + m.w) - rx),
+          y: yuvarla(Math.min(Math.max(g.y + ry + dy * yol, m.y), m.y + m.h) - ry),
+        };
+      }
+      o.x = son.x;
+      o.y = son.y;
+      o.x0 = yuvarla(g.x);
+      o.y0 = yuvarla(g.y);
+      const gidilen = Math.hypot(son.x - g.x, son.y - g.y) / yb.s;
+      o.sure = Math.round(E.carpmaKaymaSuresi * (0.7 + 0.3 * Math.min(1.5, gidilen / E.carpmaKaymasi)));
+      // görüntü için dönüş (tam tur, son açı değişmez): hızlı vuruşta iki tur; yön, vuruşun yanına göre
+      o.don = (kat >= 1.45 && g.p.length <= 4 ? 2 : 1) * (this.rnd() < 0.5 ? -1 : 1);
+      o.kat = yuvarla(kat);
       if (this.sakaHost) this.sakaHost.grupBirakildi(gid);
     }
     this.olay(o);

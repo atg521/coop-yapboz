@@ -67,7 +67,41 @@ test('deneme modu: #deneme ile açılır, hazır resimle hemen başlar, ikinci e
     const y = await s.komut('bilgi');
     return { tamam: !y.tutma && y.olaylar.filter((o) => o === 'carpma').length >= 2, o: y.olaylar.slice(-8), tutma: y.tutma };
   }, 8000, 'ikinci el vurunca parçam düşmedi');
+  // vuruşta şaplak ve kayma sesi istenir (happy-dom'da ses çıkmaz, istek kaydı tutulur)
+  x = await s.komut('bilgi');
+  assert.ok(x.sesCalinan.includes('saplak') && x.sesCalinan.includes('kayma'), `ses: ${x.sesCalinan}`);
+  // sesi kapat düğmesi
+  assert.equal(x.sesYazi, M.sesAcik);
+  await s.komut('tikla', { el: 'd-ses' });
+  assert.equal((await s.komut('bilgi')).sesYazi, M.sesKapali);
+  await s.komut('tikla', { el: 'd-ses' });
+  assert.equal((await s.komut('bilgi')).sesYazi, M.sesAcik);
   await s.komut('birak');
+  // 4 tuşu da vurur (parça tutarken fareyle düğmeye basmak gerekmesin)
+  const n0 = (await s.komut('bilgi')).olaylar.filter((o) => o === 'carpma').length;
+  await bekle(2600);
+  const p2 = await s.komut('parcaSurukle', { birakma: true });
+  assert.ok(p2.tutuyor, 'parça tutamadım (2)');
+  await bekle(300);
+  await s.komut('tus', { tus: '4' });
+  await kosulBekle(async () => {
+    const y = await s.komut('bilgi');
+    return { tamam: !y.tutma && y.olaylar.filter((o) => o === 'carpma').length > n0, o: y.olaylar.slice(-6) };
+  }, 8000, '4 tuşu vurmadı');
+  await s.komut('birak');
+  // düğmelere giderken: fare masada durur, sonra panele doğru gider; panele girince el durduğu yere döner
+  await s.komut('imlec', { sx: 600, sy: 330 });
+  await bekle(400);
+  await s.komut('imlecYolu', { a: [600, 330], b: [60, 700], sure: 160 });
+  await s.komut('olayGonder', { el: 'deneme-paneli', tur: 'pointerenter' });
+  await bekle(100);
+  {
+    const y = await s.komut('bilgi');
+    const ben = y.eller.find((e) => e.ben);
+    const sx = ben.x * y.kam.k + y.kam.ox;
+    const sy = ben.y * y.kam.k + y.kam.oy;
+    assert.ok(Math.hypot(sx - 600, sy - 330) < 40, `el panele gitti: ${Math.round(sx)},${Math.round(sy)}`);
+  }
   // yanıma gel: ikinci el benim elimin yanına gelir
   await s.komut('imlec', { sx: 400, sy: 400 });
   await bekle(100);

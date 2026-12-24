@@ -197,6 +197,15 @@ class Oda {
     $('de-birak').onclick = () => el.birak();
     $('de-vur').onclick = () => el.elimeVur();
     $('de-yeni').onclick = () => this.denemeYeni();
+    // düğmelere giderken fare masadan çıkar; el, fare yola çıkmadan önce durduğu yerde kalsın
+    $('deneme-paneli').addEventListener('pointerenter', () => this.oyun.eliDurduguYereGeriAl());
+    // aynı işler klavyeden (parça tutarken de): 1 yanıma gel, 2 parça tut, 3 bırak, 4 elime vur
+    window.addEventListener('keydown', (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
+      const is = { 1: () => el.yanimaGel(), 2: () => el.parcaTut(), 3: () => el.birak(), 4: () => el.elimeVur() }[e.key];
+      if (is) is();
+    });
     // ikinci elin boyu benimkiyle aynı olsun (benimki çizimde her karede hesaplanır)
     setInterval(() => el.boyAyarla(this.oda.elEk.b), 500);
     this.denemeTohum = 1;

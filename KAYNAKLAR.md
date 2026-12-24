@@ -65,3 +65,7 @@ ARASTIRMA.md'de linkleriyle. Kod kopyalanmadı (Puzz GPL, diğerlerinin lisansı
 ## 3. aşama, 3. paket
 - Sinek çizimi kod ile (resim dosyası yok, `js/cizim/sinek.js`). Görünüş ve davranış bilgisi: Vikipedi "Housefly" (https://en.wikipedia.org/wiki/Housefly: boy, dört koyu çizgili gri göğüs, kırmızı bileşik gözler, sarımsı gri karın, üçer bacakla yürüme, bacak sürterek temizlenme, hızlı görme ile kaçma) ve UWM Field Station "House Fly" (https://uwm.edu/field-station/bug-of-the-week/house-fly/). Metin ya da görsel kopyalanmadı.
 - Saklı parça kabarıklığı, el ele ve süpürme pozu: mevcut el karelerinden (generic-hand, MIT) ve kod ile; yeni kare basılmadı.
+
+## Çarpma ve ses
+- Sesler dosyasız, Web Audio ile kodda üretilir (`js/ses/ses.js`); dışarıdan ses alınmadı.
+- Vuruş hissi için bakılan yazılar (kod ya da görsel alınmadı): "Godot 4 screen shake and hit stop in one script" (https://dev.to/saltmire/godot-4-screen-shake-and-hit-stop-in-one-script-11eh: 60-120 ms duraklama, sönen sarsıntı), "Making a game feel juicy with simple effects" (https://itch.io/blog/1059831/making-a-game-feel-juicy-with-simple-effects: kısa sarsıntı, katmanlı ve her seferinde biraz değişen ses).

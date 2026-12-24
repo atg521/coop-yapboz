@@ -1,6 +1,6 @@
 # NOTLAR
 
-Emre'nin bu iş için verdiği talimat, kelimesi kelimesine. Her aşama başında yeniden okunur.
+Proje sahibinin bu iş için verdiği talimat, kelimesi kelimesine. Her aşama başında yeniden okunur.
 
 Mesajın ilk satırı (kod bloğunun dışında):
 

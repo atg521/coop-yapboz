@@ -81,7 +81,18 @@ await sayfa.evaluate(() => {
       c.fillText(`${i}  ${Math.round(performance.now() - t0)} ms`, x + 5, y + 14);
       c.strokeStyle = '#fff';
       c.strokeRect(x + 0.5, y + 0.5, gen - 1, yuk - 1);
-      kay.kareler.push(h ? { t: Math.round(performance.now() - t0), ...Object.fromEntries(Object.entries(h).map(([k, v]) => [k, Math.round(v * 1000) / 1000])), enAz: sahne.canli.son && sahne.canli.son.enAz } : null);
+      const oy = window.__yapboz.oyun;
+      const el = (o) => {
+        const e = (oy.sonEller || []).find((x) => x.oid === o);
+        return e ? [Math.round(e.x), Math.round(e.y)] : null;
+      };
+      const ip = sahne.canli.hareketler.get(oid);
+      kay.kareler.push(h ? {
+        ben: el(window.__yapboz.oyuncuId),
+        bot: el('deneme-el'),
+        pat: oy.patlar.length,
+        bekleyen: oy.temasBekleyen.length,
+        isaret: ip ? Math.round(ip.parmak.index.acilar[1].y * 100) / 100 : null, t: Math.round(performance.now() - t0), ...Object.fromEntries(Object.entries(h).map(([k, v]) => [k, Math.round(v * 1000) / 1000])), enAz: sahne.canli.son && sahne.canli.son.enAz } : null);
       requestAnimationFrame(adim);
     };
     requestAnimationFrame(adim);
@@ -105,6 +116,12 @@ async function surukle(a, b, sure) {
   }
 }
 const ben = await sayfa.evaluate(() => window.__yapboz.oyuncuId);
+await sayfa.evaluate(() => {
+  window.__carpmalar = [];
+  window.__yapboz.oda.dinle((o) => {
+    if (o.tip === 'carpma') window.__carpmalar.push({ ...o, an: Math.round(performance.now()), s: window.__yapboz.oda.durum.yapboz.s });
+  });
+});
 const sonuc = {};
 
 // 1) hızlı sağa gidip durma: bilek geride kalır, yatar, durunca sallanıp oturur
@@ -153,6 +170,7 @@ if (parca) {
   await sayfa.waitForFunction(() => { const s = window.__yapboz.oyun.sahne; const h = s.canli.uc('deneme-el'); const b = s.canli.uc(window.__yapboz.oyuncuId); return h && b && Math.hypot(h.x - b.x, h.y - b.y) < 260; }, { timeout: 8000 });
   await sayfa.evaluate(() => window.__kayitBasla('vurulma', 36, window.__yapboz.oyuncuId, 420, 300));
   sonuc.vurulma = await kaydet('vurulma');
+  sonuc.carpmalar = await sayfa.evaluate(() => window.__carpmalar);
   await sayfa.mouse.up();
 }
 // 4) kare hızı
@@ -195,7 +213,7 @@ sonuc.eskiKareHizi = await sayfa.evaluate(() => new Promise((ok) => {
   };
   requestAnimationFrame(f);
 }));
-fs.writeFileSync(path.join(cikti, 'canli-el-ozet.json'), JSON.stringify({ hatalar, kareHizi: sonuc.kareHizi, eskiKareHizi: sonuc.eskiKareHizi, birElMs: sonuc.elSuresi }, null, 1));
+fs.writeFileSync(path.join(cikti, 'canli-el-ozet.json'), JSON.stringify({ hatalar, carpmalar: sonuc.carpmalar, kareHizi: sonuc.kareHizi, eskiKareHizi: sonuc.eskiKareHizi, birElMs: sonuc.elSuresi }, null, 1));
 console.log('hatalar:', hatalar.length ? hatalar : 'yok', ' kare/sn:', sonuc.kareHizi, ' eski elle:', sonuc.eskiKareHizi, ' bir el ms:', sonuc.elSuresi, ' parça:', !!parca);
 await tarayici.close();
 sunucu.close();

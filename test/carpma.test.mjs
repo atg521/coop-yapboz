@@ -121,3 +121,24 @@ test('çarpma: ağır kısım daha az gider', () => {
   assert.ok(yol > 0.3, `ağır kısım hiç gitmedi: ${yol.toFixed(2)}`);
   ozetlerAyni(o, 'ağır vuruş');
 });
+
+test('çarpma: masa kenarına doğru vurulan parça kenarda durmaz, kenar boyunca kayar', () => {
+  const o = kur(403, 60);
+  o.sim.ilerle(1500);
+  const L = elBoyuAyarla(o);
+  const d = o.host.host.durum;
+  const yb = d.yapboz;
+  const m = yb.masa;
+  const kayit = olayKaydi(o);
+  const [g1] = serbestGruplar(d).filter((k) => d.gruplar[k].p.length === 1);
+  // masanın sağ kenarına bir parça kala, sağa doğru vuruş: düz gitse hemen kenara çarpar
+  const yer = { x: m.x + m.w - 0.9 * yb.s, y: m.y + m.h * 0.5 };
+  const once = vurus(o, g1, yer, 16, L);
+  const c = kayit.find((x) => x.tip === 'carpma');
+  assert.ok(c && c.g === g1 && !c.kalan, 'çarpma olmadı');
+  const son = ortasi(d, g1);
+  const yol = Math.hypot(son.x - once.x, son.y - once.y) / yb.s;
+  assert.ok(yol >= 1.8, `kenarda kaldı: ${yol.toFixed(2)} parça`);
+  assert.ok(son.x <= m.x + m.w && son.x >= m.x && son.y >= m.y && son.y <= m.y + m.h, 'masadan çıktı');
+  assert.ok(ozetlerAyni(o), 'iki ekran farklı');
+});

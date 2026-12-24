@@ -58,6 +58,14 @@ export class Sahne {
     this.kaymalar.set(gid, { bas: simdi, sure, x0: g ? g.x : null, y0: g ? g.y : null });
   }
 
+  // bekleyen kayma, dönüş ve zıplamanın başlangıcını değiştir (çarpma bu ekranda değince başlar)
+  ertele(gid, bas) {
+    for (const m of [this.kaymalar, this.donusler, this.ziplar]) {
+      const k = m.get(gid);
+      if (k) k.bas = bas;
+    }
+  }
+
   zipla(gid, sure, simdi) {
     this.ziplar.set(gid, { bas: simdi, sure });
   }

@@ -11,7 +11,9 @@ import { glbOku, pozla, deriUygula, POZ, OYUN_POZU, PARMAK_ADLARI } from '../js/
 import { elDonusumu, modelOlculeri } from '../js/cizim/canli-el/donusum.js';
 import { CanliElHareketi, ayarDuzelt, varsayilanAyar, AYAR_TANIMI } from '../js/cizim/canli-el/hareket.js';
 import { mansetYap } from '../js/cizim/canli-el/cizici.js';
-import { baslat, surecler, kosulBekle } from './yardimci/surec.mjs';
+import { baslat, surecler, kosulBekle, bekle } from './yardimci/surec.mjs';
+import { OyunEkrani } from '../js/arayuz/oyun-ekrani.js';
+import { AYARLAR } from '../js/ayarlar.js';
 
 const kok = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const b = fs.readFileSync(path.join(kok, 'assets/el/el-sag.glb'));
@@ -228,4 +230,40 @@ test('canlı el ayar paneli: çubuklar, değer bu tarayıcıda saklanır, kopyal
   await s.komut('tikla', { el: 'ea-sifirla' });
   x = await s.komut('bilgi');
   assert.equal(JSON.parse(x.eaKayit).takip, varsayilanAyar().takip);
+  // parçaya basınca el hemen kavramaya başlar (tutma 0,2 sn sonra başlıyor), tıklama çıkarsa döner
+  const p = await s.komut('tekParcaEkranda');
+  assert.ok(p.gid !== undefined, 'ekranda tek parça yok');
+  await s.komut('imlecOlay', { tur: 'pointermove', sx: p.sx, sy: p.sy });
+  await bekle(150);
+  await s.komut('imlecOlay', { tur: 'pointerdown', sx: p.sx, sy: p.sy });
+  await bekle(70);
+  x = await s.komut('bilgi');
+  assert.equal(x.tutma, null, 'tutma çok erken başladı');
+  assert.equal(x.benimPoz, 'tutan', `basınca el kavramadı: ${x.benimPoz}`);
+  await s.komut('imlecOlay', { tur: 'pointerup', sx: p.sx, sy: p.sy });
+  await bekle(600);
+  x = await s.komut('bilgi');
+  assert.notEqual(x.benimPoz, 'tutan', 'tıklamadan sonra el kapalı kaldı');
+});
+
+test('el olayları ekranda değince oynar: karşı el geriden çizilirken etki erken başlamaz', () => {
+  const oynayan = [];
+  const ben = { temasBekleyen: [], elBoyu: 64, kam: { k: 1, ox: 0, oy: 0 }, ben: 'b' };
+  const yokla = (eller, t) => OyunEkrani.prototype.temaslariYokla.call(ben, eller, t);
+  const esik = 64 * AYARLAR.eller.temasMesafesi * 1.15;
+  ben.temasBekleyen.push({ a: 'k', b: 'b', enCok: 300, sinir: 1300, onceki: null, oynat: (an) => oynayan.push(['vurus', an]) });
+  // karşı el (k) hâlâ uzakta: oynamaz
+  yokla([{ oid: 'b', x: 500, y: 300 }, { oid: 'k', x: 200, y: 300 }], 1000);
+  yokla([{ oid: 'b', x: 500, y: 300 }, { oid: 'k', x: 300, y: 300 }], 1016);
+  assert.equal(oynayan.length, 0);
+  // bir karede elin üstünden geçip gitti (kareler arasında değdi): oynar
+  yokla([{ oid: 'b', x: 500, y: 300 }, { oid: 'k', x: 500 + esik * 3, y: 300 }], 1032);
+  assert.deepEqual(oynayan, [['vurus', 1032]]);
+  assert.equal(ben.temasBekleyen.length, 0);
+  // hiç değmezse en geç sınırda oynar
+  ben.temasBekleyen.push({ a: 'k', nokta: { x: 0, y: 0 }, enCok: 200, sinir: 2200, onceki: null, oynat: (an) => oynayan.push(['sinek', an]) });
+  yokla([{ oid: 'k', x: 900, y: 900 }], 2100);
+  assert.equal(oynayan.length, 1);
+  yokla([{ oid: 'k', x: 900, y: 900 }], 2201);
+  assert.deepEqual(oynayan[1], ['sinek', 2201]);
 });

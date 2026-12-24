@@ -1171,6 +1171,22 @@ export class HostMantik {
       const kat = Math.min(E.carpmaEnCokKat, Math.max(1, hiz.v / this.elBoyuAl(oid) / E.carpmaHizi));
       const yol = (E.carpmaKaymasi * yb.s * kat) / Math.sqrt(g.p.length);
       let son = this.kaymaSonu(g, g.x, g.y, dx, dy, yol);
+      if (Math.hypot(son.x - g.x, son.y - g.y) < 0.8 * yol) {
+        // masa kenarı yolu kesti: kenar boyunca ya da kenardan seker gibi kayar. Gidilen yol ile vuruş
+        // yönüne yakınlığa göre en iyi yön seçilir.
+        const adaylar = [[dx, 0], [0, dy], [dx, -dy], [-dx, dy]];
+        let enIyi = { son, puan: Math.hypot(son.x - g.x, son.y - g.y) };
+        for (const [ax, ay] of adaylar) {
+          const L = Math.hypot(ax, ay);
+          if (L < 0.2) continue;
+          const ux = ax / L;
+          const uy = ay / L;
+          const p = this.kaymaSonu(g, g.x, g.y, ux, uy, yol);
+          const puan = Math.hypot(p.x - g.x, p.y - g.y) * (0.7 + 0.3 * (ux * dx + uy * dy));
+          if (puan > enIyi.puan + 1e-6) enIyi = { son: p, puan };
+        }
+        son = enIyi.son;
+      }
       if (Math.hypot(son.x - g.x, son.y - g.y) < 0.3 * yb.s) {
         // grup masanın kenarındaydı (tamamı masada değil): ortası masada kalacak kadar kayar
         const m = yb.masa;

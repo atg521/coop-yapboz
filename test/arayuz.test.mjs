@@ -193,3 +193,42 @@ test('arayüz: oda kur, link, katıl, görsel seç, başla, parça taşı', { ti
   assert.deepEqual(h.hatalar, [], `host hataları: ${h.hatalar.join('\n')}`);
   assert.deepEqual(m.hatalar, [], `misafir hataları: ${m.hatalar.join('\n')}`);
 });
+
+test('arayüz: yol bulunamayınca misafir ekranı takılan adımı ve yolları gösterir', { timeout: 120000 }, async () => {
+  // Misafir hiçbir yol (aday) bulamaz ve karşınınkileri görmez: sunucuya ikisi de bağlanır,
+  // aralarındaki bağlantı kurulamaz. Gerçek tarayıcıda yaşanan durum bu.
+  const sunucu = baslat('peer-sunucu.mjs', ['0']);
+  const { port } = await sunucu.hazir;
+  const tmp = fs.mkdtempSync(path.join((await import('node:os')).tmpdir(), 'cy-yol-'));
+  const host = baslat('tarayici-sureci.mjs', [], { URL: 'http://localhost:8080/oyun/index.html', PORT: String(port), DEPO_DOSYA: path.join(tmp, 'h.json'), ZAMAN_ASIMI: '3000' });
+  await host.hazir;
+  await host.komut('tikla', { el: 'oda-kur' });
+  const { link } = await kosulBekle(async () => {
+    const x = await host.komut('bilgi');
+    return { tamam: x.link.includes('#oda=') && x.teshis && x.teshis.sunucu, ...x };
+  }, 10000, 'oda kurulmadı');
+  const misafir = baslat('tarayici-sureci.mjs', [], { URL: link, PORT: String(port), DEPO_DOSYA: path.join(tmp, 'm.json'), YOL_YOK: '1', ZAMAN_ASIMI: '3000' });
+  await misafir.hazir;
+  const m = await kosulBekle(async () => {
+    const x = await misafir.komut('bilgi');
+    return { tamam: !!x.beklemeHata && x.teshis.deneme >= 2, ...x };
+  }, 40000, 'misafir hata göstermedi');
+  console.log(`  misafir: "${m.bekleme}" / "${m.beklemeHata}" / ${JSON.stringify(m.teshis)}`);
+  assert.equal(m.teshis.sunucu, true, 'misafir sunucuya bağlı');
+  assert.equal(m.teshis.cevapGeldi, true, 'oda kuran cevap verdi');
+  assert.equal(m.beklemeHata, 'Oda kuran cevap verdi ama aranızda bağlantı kurulamadı. Tekrar deneniyor.');
+  assert.deepEqual(m.teshis.yerel, [], 'bu tarafta yol yok');
+  // hata yazısı yeni deneme başlayınca silinmez
+  for (let i = 0; i < 6; i++) {
+    await bekle(500);
+    const x = await misafir.komut('bilgi');
+    assert.ok(x.beklemeHata, `hata yazısı kayboldu (adım ${x.teshis.adim})`);
+  }
+  const h = await host.komut('bilgi');
+  console.log(`  host: "${h.lobiArkadas}" / ${JSON.stringify(h.teshis)}`);
+  assert.ok(['arkadasDeniyor', 'arkadasBaglanamadi'].includes(h.teshis.adim), h.teshis.adim);
+  assert.match(h.lobiArkadas, /Arkadaşın bağlanmaya çalış/);
+  host.kill('SIGKILL');
+  misafir.kill('SIGKILL');
+  sunucu.kill('SIGKILL');
+});

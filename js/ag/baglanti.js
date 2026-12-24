@@ -4,7 +4,9 @@
 import { AYARLAR, iceSunuculari } from '../ayarlar.js';
 
 export function peerSecenekleri() {
-  const s = { config: { iceServers: iceSunuculari() }, debug: 1 };
+  // Dikkat: config verilince PeerJS kendi varsayılanını (STUN + ücretsiz TURN) tamamen bırakır.
+  // O yüzden TURN listesi ayarlar.js içinde açıkça var.
+  const s = { config: { iceServers: iceSunuculari(), iceTransportPolicy: AYARLAR.ag.icePolitikasi || 'all' }, debug: 1 };
   if (AYARLAR.ag.peerSunucu) Object.assign(s, AYARLAR.ag.peerSunucu);
   return s;
 }
@@ -90,6 +92,103 @@ export async function baglantiTuru(conn) {
   }
 }
 
+// ---------- Teşhis: bağlantının hangi adımda olduğu ----------
+// Aday (yol) türleri: host = yerel adres, mdns = gizlenmiş yerel adres (.local), srflx = internet adresi (STUN),
+// relay = aktarma sunucusu (TURN).
+export function adayTuru(c) {
+  if (!c) return null;
+  const s = typeof c === 'string' ? c : c.candidate || '';
+  let tur = (typeof c === 'object' && c.type) || (/ typ (\w+)/.exec(s) || [])[1];
+  if (!tur) return null;
+  if (tur === 'prflx') tur = 'srflx';
+  if (tur === 'host') {
+    const adres = (typeof c === 'object' && (c.address || c.ip)) || s.split(' ')[4] || '';
+    if (/\.local$/i.test(adres)) tur = 'mdns';
+  }
+  return tur;
+}
+
+export class Teshis {
+  constructor() {
+    this.adim = 'basliyor';
+    this.deneme = 0;
+    this.ice = null;
+    this.toplama = null;
+    this.yerel = new Set();
+    this.uzak = new Set();
+    this.cevapGeldi = false;
+    this.gecmis = [];
+  }
+  yaz(adim) {
+    this.adim = adim;
+    this.gecmis.push({ adim, zaman: Date.now() });
+    if (this.gecmis.length > 20) this.gecmis.shift();
+  }
+  yeniDeneme() {
+    this.deneme++;
+    this.ice = null;
+    this.toplama = null;
+    this.yerel = new Set();
+    this.uzak = new Set();
+    this.cevapGeldi = false;
+  }
+  // Bir RTCPeerConnection'ı izler; bırakmak için dönen fonksiyonu çağır.
+  izle(pc, { onIce } = {}) {
+    if (!pc) return () => {};
+    const oku = () => {
+      this.ice = pc.iceConnectionState || null;
+      this.toplama = pc.iceGatheringState || null;
+      if (pc.remoteDescription) this.cevapGeldi = true;
+    };
+    const ekle = (k, f) => {
+      if (pc.addEventListener) pc.addEventListener(k, f);
+    };
+    ekle('icecandidate', (e) => {
+      const t = adayTuru(e && e.candidate);
+      if (t) this.yerel.add(t);
+    });
+    ekle('iceconnectionstatechange', () => {
+      oku();
+      if (onIce) onIce(this.ice);
+    });
+    ekle('icegatheringstatechange', oku);
+    oku();
+    let bitti = false;
+    const z = setInterval(async () => {
+      await this.istatistik(pc);
+      if (bitti) clearInterval(z);
+      if (['connected', 'completed', 'failed', 'closed'].includes(pc.iceConnectionState)) bitti = true;
+    }, 1000);
+    return () => clearInterval(z);
+  }
+  async istatistik(pc) {
+    try {
+      this.ice = pc.iceConnectionState || this.ice;
+      this.toplama = pc.iceGatheringState || this.toplama;
+      const sdp = pc.remoteDescription && pc.remoteDescription.sdp;
+      if (sdp) {
+        this.cevapGeldi = true;
+        for (const l of sdp.split(/\r?\n/)) if (l.startsWith('a=candidate:')) {
+          const t = adayTuru(l.slice(2));
+          if (t) this.uzak.add(t);
+        }
+      }
+      if (pc.getStats) {
+        const r = await pc.getStats();
+        r.forEach((x) => {
+          if (x.type !== 'local-candidate' && x.type !== 'remote-candidate') return;
+          let t = x.candidateType;
+          if (t === 'prflx') t = 'srflx';
+          if (t === 'host' && /\.local$/i.test(x.address || x.ip || '')) t = 'mdns';
+          if (t) (x.type === 'local-candidate' ? this.yerel : this.uzak).add(t);
+        });
+      }
+    } catch (e) {
+      /* istatistik alınamadı */
+    }
+  }
+}
+
 class Tekrar {
   constructor() {
     this.deneme = 0;
@@ -124,6 +223,7 @@ export class HostAg {
     Object.assign(this, { Peer, odaId, secenek: secenek || peerSecenekleri(), onKanal, onDurum: onDurum || (() => {}) });
     this.tekrar = new Tekrar();
     this.kapali = false;
+    this.teshis = new Teshis();
   }
 
   baslat() {
@@ -139,16 +239,38 @@ export class HostAg {
         /* yok */
       }
     }
+    this.teshis.yaz('sunucuyaBaglaniyor');
     this.onDurum({ tur: 'baglaniyor' });
     const peer = new this.Peer(this.odaId, this.secenek);
     this.peer = peer;
     peer.on('open', () => {
       if (peer !== this.peer) return;
       this.tekrar.sifirla();
+      this.teshis.yaz('arkadasBekleniyor');
       this.onDurum({ tur: 'hazir' });
     });
     peer.on('connection', (conn) => {
-      conn.on('open', () => this.onKanal(kanalSar(conn), conn));
+      // Arkadaşın isteği sunucu üzerinden geldi. Bağlantı açılana kadar izle.
+      const t = this.teshis;
+      t.yeniDeneme();
+      t.yaz('arkadasDeniyor');
+      const birak = t.izle(conn.peerConnection);
+      const zaman = setTimeout(() => {
+        if (!conn.open) {
+          birak();
+          t.yaz('arkadasBaglanamadi');
+        }
+      }, AYARLAR.ag.baglantiZamanAsimi);
+      conn.on('open', () => {
+        clearTimeout(zaman);
+        t.yaz('bagli');
+        const k = kanalSar(conn);
+        k.kapanDinleyiciler.push(() => {
+          birak();
+          if (!this.kapali && t.adim === 'bagli') t.yaz('koptu');
+        });
+        this.onKanal(k, conn);
+      });
     });
     peer.on('disconnected', () => {
       if (peer !== this.peer || this.kapali || peer.destroyed) return;
@@ -189,6 +311,7 @@ export class MisafirAg {
     this.tekrar = new Tekrar();
     this.kanal = null;
     this.kapali = false;
+    this.teshis = new Teshis();
   }
 
   baslat() {
@@ -204,11 +327,13 @@ export class MisafirAg {
         /* yok */
       }
     }
+    this.teshis.yaz('sunucuyaBaglaniyor');
     this.onDurum({ tur: 'baglaniyor' });
     const peer = new this.Peer(this.secenek);
     this.peer = peer;
     peer.on('open', () => {
       if (peer !== this.peer) return;
+      this.teshis.yaz('odaAraniyor');
       this.baglan();
     });
     peer.on('disconnected', () => {
@@ -222,6 +347,7 @@ export class MisafirAg {
     peer.on('error', (e) => {
       if (peer !== this.peer || this.kapali) return;
       if (e.type === 'peer-unavailable') {
+        this.teshis.yaz('odaYok');
         const ms = this.tekrar.sonra(() => this.baglan());
         this.onDurum({ tur: 'odaYok', ms });
       } else if (SUNUCU_HATALARI.includes(e.type)) {
@@ -250,26 +376,47 @@ export class MisafirAg {
       this.tekrar.sonra(() => this.baglan());
       return;
     }
-    const zaman = setTimeout(() => {
-      if (!conn.open) {
-        try {
-          conn.close();
-        } catch (e) {
-          /* yok */
-        }
-        const ms = this.tekrar.sonra(() => this.baglan());
-        this.onDurum({ tur: 'zamanAsimi', ms });
+    const t = this.teshis;
+    t.yeniDeneme();
+    t.yaz('yolAraniyor');
+    let bitti = false;
+    // Açılmadan biten deneme: oda kuran hiç cevap vermediyse "cevapYok", cevap verdi ama yol bulunamadıysa "yolYok"
+    const basarisiz = () => {
+      if (bitti || conn.open) return;
+      bitti = true;
+      clearTimeout(zaman);
+      birak();
+      try {
+        conn.close();
+      } catch (e) {
+        /* yok */
       }
-    }, AYARLAR.ag.baglantiZamanAsimi);
+      if (this.kapali) return;
+      const tur = t.cevapGeldi ? 'yolYok' : 'cevapYok';
+      t.yaz(tur);
+      const ms = this.tekrar.sonra(() => this.baglan());
+      this.onDurum({ tur, ms });
+    };
+    const birak = t.izle(conn.peerConnection, {
+      onIce: (d) => {
+        if (d === 'failed') basarisiz();
+      },
+    });
+    const zaman = setTimeout(basarisiz, AYARLAR.ag.baglantiZamanAsimi);
     conn.on('open', () => {
+      if (bitti) return;
+      bitti = true;
       clearTimeout(zaman);
       if (this.kapali) return conn.close();
       this.tekrar.sifirla();
+      t.yaz('bagli');
       const k = kanalSar(conn);
       this.kanal = k;
       k.kapanDinleyiciler.push(() => {
+        birak();
         if (this.kanal === k) this.kanal = null;
         if (this.kapali) return;
+        t.yaz('koptu');
         const ms = this.tekrar.sonra(() => this.baglan());
         this.onDurum({ tur: 'koptu', ms });
       });

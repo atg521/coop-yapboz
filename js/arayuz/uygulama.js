@@ -195,6 +195,10 @@ class Oda {
 
   agDurumu(d) {
     this.agSon = d;
+    // Son hata bir sonraki deneme başlayınca kaybolmasın: bağlanana kadar ekranda kalsın
+    const h = this.hataMetni(d);
+    if (h) this.sonHata = h;
+    if (d.tur === 'bagli' || d.tur === 'hazir') this.sonHata = null;
     if (this.oyun) this.durumGuncelle();
   }
 
@@ -267,9 +271,12 @@ class Oda {
     const arkadas = this.arkadasBagliMi();
     let sinif = null;
     let metin;
-    const hata = this.hataMetni(a);
+    let hata = this.hataMetni(a);
+    const adim = this.teshis().adim;
     if (this.rol === 'misafir') {
       const bagli = this.oda.bagli();
+      if (bagli) this.sonHata = null;
+      hata = hata || (bagli ? null : this.sonHata);
       if (bagli) {
         sinif = 'iyi';
         metin = rtt ? `${M.bagli} · ${M.ms(Math.round(rtt))}` : M.bagli;
@@ -278,7 +285,7 @@ class Oda {
         metin = this.oda.durum.yapboz ? M.koptu : M.odayaBaglaniyor;
       }
       if (!this.oda.durum.yapboz) {
-        $('bekleme-yazi').textContent = bagli ? M.baglandiBekle : M.odayaBaglaniyor;
+        $('bekleme-yazi').textContent = bagli ? M.baglandiBekle : M.adim[adim] || M.odayaBaglaniyor;
         $('bekleme-hata').hidden = !hata || bagli;
         $('bekleme-hata').textContent = hata || '';
       }
@@ -292,7 +299,8 @@ class Oda {
         sinif = hata ? 'kotu' : null;
         metin = hata || M.baglaniyor;
       }
-      this.lobi && this.lobi.arkadas(arkadas);
+      const lobiMetin = !arkadas && (adim === 'arkadasDeniyor' || adim === 'arkadasBaglanamadi') ? M.adim[adim] : undefined;
+      this.lobi && this.lobi.arkadas(arkadas, lobiMetin);
       if (arkadas) this.arkadasGeldi = true;
       $('uyari').hidden = arkadas || !this.arkadasGeldi || !this.oda.durum.yapboz;
       $('uyari').textContent = M.arkadasKoptu;
@@ -315,7 +323,10 @@ class Oda {
       case 'odaYok':
         return M.hataOdaYok;
       case 'zamanAsimi':
+      case 'yolYok':
         return M.hataZamanAsimi;
+      case 'cevapYok':
+        return M.hataCevapYok;
       case 'kimlikMesgul':
         return M.hataKimlik;
       case 'desteklenmiyor':
@@ -352,6 +363,46 @@ class Oda {
   // ---------- bağlantı testi paneli ----------
   panelKur() {
     this.panel = $('baglanti-paneli');
+    const k = $('bp-kopyala');
+    if (k) {
+      k.onclick = async () => {
+        try {
+          await navigator.clipboard.writeText(this.teshisMetni());
+          k.textContent = M.bilgilerKopyalandi;
+          setTimeout(() => (k.textContent = 'Bilgileri kopyala'), 1500);
+        } catch (e) {
+          /* pano kapalı */
+        }
+      };
+    }
+  }
+
+  teshis() {
+    return (this.baglanti && this.baglanti.ag && this.baglanti.ag.teshis) || { adim: null, yerel: new Set(), uzak: new Set() };
+  }
+
+  // Panoya kopyalanan düz metin: sorun bildirirken yapıştırmak için
+  teshisMetni() {
+    const t = this.teshis();
+    const peer = this.baglanti.ag.peer;
+    return JSON.stringify({
+      rol: this.rol,
+      sunucu: !!(peer && peer.open),
+      adim: t.adim,
+      deneme: t.deneme,
+      ice: t.ice,
+      toplama: t.toplama,
+      cevapGeldi: t.cevapGeldi,
+      yerel: [...t.yerel],
+      uzak: [...t.uzak],
+      son: this.agSon && this.agSon.tur,
+      tarayici: navigator.userAgent,
+      gecmis: (t.gecmis || []).slice(-10).map((g) => g.adim),
+    });
+  }
+
+  yolMetni(s) {
+    return s && s.size ? [...s].map((x) => M.yol[x] || x).join(', ') : M.yolYok;
   }
 
   panelAc() {
@@ -370,7 +421,13 @@ class Oda {
     $('bp-arkadas').textContent = arkadas ? M.bagli : this.rol === 'host' ? M.bekleniyor : M.bagliDegil;
     const rtt = this.rol === 'host' ? this.hostRtt() : this.oda.rtt();
     $('bp-gecikme').textContent = arkadas && rtt ? M.ms(Math.round(rtt)) : '-';
-    const hata = this.hataMetni(a);
+    const hata = this.hataMetni(a) || (arkadas ? null : this.sonHata);
+    const t = this.teshis();
+    $('bp-adim').textContent = M.adim[t.adim] || '-';
+    $('bp-deneme').textContent = t.deneme ? String(t.deneme) : '-';
+    $('bp-ice').textContent = t.ice ? `${M.ice[t.ice] || t.ice} (${t.ice})` : '-';
+    $('bp-yerel').textContent = t.deneme ? this.yolMetni(t.yerel) : '-';
+    $('bp-uzak').textContent = t.deneme ? this.yolMetni(t.uzak) : '-';
     $('bp-hata').hidden = !hata;
     $('bp-hata').textContent = hata || '';
     if (arkadas) {

@@ -16,6 +16,6 @@ Son güncelleme: 2026-12-24 ~01:40 (TR)
 
 ## Bilinen sorunlar ve riskler
 - Gerçek tarayıcıda hiç çalıştırılmadı (bu ortamda tarayıcı yok). DOM akışı happy-dom ile, çizim napi-rs/canvas ile denendi.
-- TURN yok: bazı ağlarda (mobil veri, sıkı şirket/okul ağı) doğrudan bağlantı kurulamayabilir. Bağlantı paneli bunu söyler.
+- TURN: PeerJS'in ücretsiz TURN'ü eklendi (24 Aralık). Bağlantı paneli artık son adımı, ICE durumunu ve iki taraftaki yol türlerini gösterir.
 - Host yenilemede görselin IndexedDB'den geri gelmesi denenmedi.
 - Yakınlaştırma/kaydırma yok; 100 parça küçük ekranda küçük kalır.

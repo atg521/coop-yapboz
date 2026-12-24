@@ -9,15 +9,28 @@ export const AYARLAR = {
       { urls: 'stun:stun.l.google.com:19302' },
       { urls: 'stun:stun.cloudflare.com:3478' },
     ],
-    // TURN: boş. Hesap gerektirdiği için eklenmedi. Eklemek için:
-    // { urls: 'turn:ornek.com:3478', username: '...', credential: '...' }
-    turnSunuculari: [],
+    // TURN (aktarma sunucusu): doğrudan yol bulunamazsa veri bunun üzerinden gider.
+    // PeerJS kütüphanesinin kendi ücretsiz TURN sunucuları; hesap istemez, PeerJS'in varsayılan ayarında
+    // bu bilgilerle gelir (kullanıcı adı ve şifre herkese açıktır, gizli değildir).
+    // Kendi TURN'ünü eklemek için: { urls: 'turn:ornek.com:3478', username: '...', credential: '...' }
+    turnSunuculari: [
+      {
+        urls: [
+          'turn:eu-0.turn.peerjs.com:3478',
+          'turn:us-0.turn.peerjs.com:3478',
+          'turn:eu-0.turn.peerjs.com:3478?transport=tcp', // UDP kapalı ağlar için
+        ],
+        username: 'peerjs',
+        credential: 'peerjsp',
+      },
+    ],
+    icePolitikasi: 'all', // 'relay' sadece TURN kullanır (test ve hata ayıklama için)
     odaOnEki: 'cyb-',
     elGondermeAraligi: 33, // ms, 30 Hz
     pingAraligi: 1000,
     yenidenBaglanmaIlk: 500,
     yenidenBaglanmaEnCok: 8000,
-    baglantiZamanAsimi: 12000,
+    baglantiZamanAsimi: 20000, // aktarmalı bağlantı biraz daha uzun sürebilir
     gorselParcaBoyu: 12000, // base64 karakter
     gorselAyniAndaParca: 8, // onay beklemeden gönderilebilecek parça sayısı
   },

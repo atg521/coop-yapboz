@@ -27,7 +27,7 @@ Ekran görüntülerine baktım (`node test/gorsel/el-pozlari.mjs`, `node test/go
 Testler bu hataları da yakaladı, düzelttim: kurulum sırasında gelen olayda çökme, "bağlantı koptu" uyarısının bir saniye sonra kaybolması, yenilenen misafire görselin tekrar gitmemesi, ağ yarışında bir parçanın kimsenin elinde olmadan kilitli kalması (üç farklı yol), görsel aktarımının ara sıra hiç başlamaması.
 
 ## Ne çalışmıyor / eksik
-- **TURN yok.** Ücretsiz TURN'lerin hepsi hesap istiyor. Mobil veri ya da sıkı ağlarda bağlantı kurulamayabilir. Bağlantı paneli o zaman "Bağlantı kurulamadı. Ağın doğrudan bağlantıya izin vermiyor olabilir." der. TURN eklemek için `js/ayarlar.js` içinde `turnSunuculari` var.
+- **[24 Aralık düzeltme]** İlk sürümde TURN yoktu ve "ücretsiz TURN'ler hesap istiyor" yazmıştım. Yanlıştı: PeerJS kendi ücretsiz TURN'üyle (hesapsız) gelir, ama ayarlarda STUN listesi verdiğimiz için PeerJS o TURN'ü bırakıyordu. Gerçek denemede iki taraf sunucuya bağlandı, birbirine bağlanamadı. Şimdi TURN `js/ayarlar.js` içinde açıkça var. Ayrıntı: `DUZELTME-1.md`.
 - Yakınlaştırma ve kaydırma yok. 100 parça küçük ekranda küçük kalır.
 - Bu gece yapılmayanlar (planlı): ses, bitiş sahnesi, 4 kişi. Oyuncular kodda liste; 4 kişi için kol kenarları ve renkler hazır.
 - Host yenilerse ve görsel bu tarayıcının deposunda yoksa, lobi "yeni görsel seç" der; yapboz baştan başlar.
@@ -58,7 +58,7 @@ Hepsi nedenleriyle `KARARLAR.md`'de (24 madde). Önemlileri:
 ## İkimizin gerçek ağda deneyeceği 5 adım
 1. **Tek bilgisayar, iki sekme.** GitHub Pages açıldıktan sonra linki aç (ya da klasörde `npx serve .` çalıştırıp çıkan `http://localhost:...` adresi; dosyayı çift tıklayıp açmak çalışmaz). "Oda kur", linki kopyala, ikinci sekmede aç. Görsel seç, 24 parça, Başla. İki sekmede de parça taşı.
 2. **Aynı Wi-Fi, iki bilgisayar.** Sen oda kur, o linki açsın. Üst çubuktaki "Bağlantı"ya bas: Sunucu "Bağlı", Bağlantı türü "Doğrudan", gecikme kaç ms bak.
-3. **Farklı ağlar.** O evdeki Wi-Fi'de, sen telefonun hotspot'unda. Panelde ne yazdığını not al. "Bağlantı kurulamadı" derse TURN gerekiyor demek.
+3. **Farklı ağlar.** O evdeki Wi-Fi'de, sen telefonun hotspot'unda. Panelde ne yazdığını not al. Bağlanamazsa bağlantı panelinin ekran görüntüsünü iki taraftan da al.
 4. **Asıl oyun.** 60 parçalık bir resim. Aynı parçaya aynı anda tıklayın, birbirinizin parçasını kapın, Boşluk ile ele vurun, F ile ters çevirin, Q ile beşlik çakın. İki ekranda aynı şey oluyor mu bakın.
 5. **Kopma.** Oyunun ortasında o sayfayı yenilesin; sonra Wi-Fi'ını 10 sn kapatıp açsın; sonra sen sayfanı yenile. Her seferinde kaldığınız yerden devam ediyor mu bakın.
 
@@ -74,7 +74,7 @@ Not: Repoda kişisel bilgi, anahtar ya da fotoğraf yok. Görseller oyun sıras�
 
 ## Sıradaki iş
 1. Senin 5 adımlık denemenden çıkan hataları düzeltmek (gerçek tarayıcıda ilk kez açılacak, küçük düzen hataları çıkabilir).
-2. TURN kararı: farklı ağlarda bağlanamazsanız bir hesap açmak gerekecek (Cloudflare ya da Metered); hangisi, sen karar ver.
+2. TURN: PeerJS'in ücretsiz TURN'ü yavaş ya da kapalı çıkarsa kendi TURN'ümüz gerekir (hesap ister, karar senin).
 3. Yakınlaştırma/kaydırma (100 parça için).
 4. Ses ve bitiş sahnesi.
 5. 4 kişi.

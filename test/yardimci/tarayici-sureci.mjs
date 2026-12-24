@@ -100,10 +100,24 @@ g.createImageBitmap = async (blob) => {
   return loadImage(b);
 };
 win.createImageBitmap = g.createImageBitmap;
-g.RTCPeerConnection = RTCPeerConnection;
+// YOL_YOK=1: bu taraf hiçbir yol (aday) bulamaz ve karşınınkileri de görmez; sunucu çalışır ama
+// iki taraf arasında bağlantı kurulamaz. Güvenlik duvarı ya da TURN'süz kapalı ağ gibi.
+const kirp = (sdp) => (sdp || '').split(/\r?\n/).filter((l) => !l.startsWith('a=candidate:')).join('\r\n');
+class YolsuzPC extends RTCPeerConnection {
+  dispatchEvent(e) {
+    if (e.type === 'icecandidate' && e.candidate) return true;
+    return super.dispatchEvent(e);
+  }
+  async addIceCandidate() {}
+  async setRemoteDescription(d) {
+    return super.setRemoteDescription({ type: d.type, sdp: kirp(d.sdp) });
+  }
+}
+const PC = process.env.YOL_YOK ? YolsuzPC : RTCPeerConnection;
+g.RTCPeerConnection = PC;
 g.RTCSessionDescription = RTCSessionDescription;
 g.RTCIceCandidate = RTCIceCandidate;
-win.RTCPeerConnection = RTCPeerConnection;
+win.RTCPeerConnection = PC;
 win.matchMedia = () => ({ matches: false, addEventListener() {} });
 g.matchMedia = win.matchMedia;
 
@@ -134,6 +148,9 @@ const { default: peerjs } = await import('peerjs');
 const { AYARLAR } = await import(path.join(kok, 'js/ayarlar.js'));
 AYARLAR.ag.peerSunucu = { host: '127.0.0.1', port: PORT, path: '/p', secure: false };
 AYARLAR.ag.iceSunuculari = [];
+AYARLAR.ag.turnSunuculari = [];
+if (process.env.ICE_POLITIKA) AYARLAR.ag.icePolitikasi = process.env.ICE_POLITIKA;
+if (process.env.ZAMAN_ASIMI) AYARLAR.ag.baglantiZamanAsimi = Number(process.env.ZAMAN_ASIMI);
 const { uygulamaBaslat } = await import(path.join(kok, 'js/arayuz/uygulama.js'));
 const { testGorseli } = await import('./test-gorseli.mjs');
 const { durumOzeti } = await import(path.join(kok, 'js/cekirdek/durum.js'));
@@ -168,6 +185,8 @@ process.on('message', async (m) => {
           link: $('oda-linki').value,
           lobiArkadas: $('lobi-arkadas').textContent,
           bekleme: $('bekleme-yazi').textContent,
+          beklemeHata: $('bekleme-hata').hidden ? null : $('bekleme-hata').textContent,
+          teshis: app ? JSON.parse(app.teshisMetni()) : null,
           ustDurum: $('oyun-durum').textContent,
           kaplama: $('kaplama').hidden ? null : $('kaplama-yazi').textContent,
           baslaKapali: $('basla').disabled,

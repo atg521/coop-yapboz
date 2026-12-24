@@ -128,10 +128,16 @@
         <tr><th>Arkadaşın</th><td id="bp-arkadas">Bekleniyor</td></tr>
         <tr><th>Gecikme</th><td id="bp-gecikme">-</td></tr>
         <tr><th>Bağlantı türü</th><td id="bp-tur">-</td></tr>
+        <tr><th>Son adım</th><td id="bp-adim">-</td></tr>
+        <tr><th>Deneme</th><td id="bp-deneme">-</td></tr>
+        <tr><th>ICE durumu</th><td id="bp-ice">-</td></tr>
+        <tr><th>Bu taraftaki yollar</th><td id="bp-yerel">-</td></tr>
+        <tr><th>Karşı taraftaki yollar</th><td id="bp-uzak">-</td></tr>
       </table>
       <p id="bp-hata" class="hata" hidden></p>
       <p class="kucuk">Gecikme, mesajın gidip gelme süresidir. Doğrudan bağlantıda veriler aranızda gider; aktarmalıda bir aracı sunucudan geçer.</p>
-      <form method="dialog"><button class="ana">Kapat</button></form>
+      <p class="kucuk">Bağlanamazsan bu pencerenin ekran görüntüsünü iki taraftan da gönder.</p>
+      <form method="dialog"><button type="button" id="bp-kopyala" class="ikincil">Bilgileri kopyala</button> <button class="ana">Kapat</button></form>
     </dialog>
 
     <noscript>Bu oyun için JavaScript açık olmalı.</noscript>

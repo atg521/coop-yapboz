@@ -128,6 +128,8 @@ export class Oturum {
         break;
       case 'zorla':
       case 'firladi':
+      case 'saklandi':
+      case 'cikti':
         delete this.birakilan[o.g];
         if (t && t.g === o.g) this.tutma = null;
         break;
@@ -187,7 +189,7 @@ export class Oturum {
     if (this.tutma || d.asama !== 'oyun') return false;
     if (d.sure && d.sure.durdu) return false;
     const g = d.gruplar[gid];
-    if (!g || g.o) return false;
+    if (!g || g.o || g.s) return false;
     // eğreti duran parça tutulmaz: değen el onu fırlatır (host karar verir)
     if (g.zr) {
       this.gonder({ t: 'istek', ist: { tur: 'tut', g: gid, no: ++this.istekNo, ox: hx - g.x, oy: hy - g.y, ts: Math.round(this.zamanDamgasi()), yn: d.yapbozNo } });
@@ -238,7 +240,8 @@ export class Oturum {
   }
 
   // yer: bırakılan yer (ağır grubun geriden gelen çizim yeri); verilmezse el - tutma noktası
-  birak(yer) {
+  // sakla: tek parçayı koluma saklamayı dene (host uygun bulmazsa normal bırakılır)
+  birak(yer, sakla = false) {
     const t = this.tutma;
     if (!t) return null;
     const gr = this.tutmaGorunumu();
@@ -250,8 +253,8 @@ export class Oturum {
     // iki elle tutuluyorsa grup öbür elde kalır: bıraktığım yer gösterilmez
     const ikiEl = g0 && g0.t2 !== null && t.onayli;
     if (!ikiEl) this.birakilan[t.g] = { x, y, a: gr.a, donSayi: t.don || 0 };
-    const ist = { tur: 'birak', g: t.g, x, y, yn: this.durum.yapbozNo };
-    const h = this.birakmaHizi();
+    const ist = { tur: sakla && t.onayli ? 'sakla' : 'birak', g: t.g, x, y, yn: this.durum.yapbozNo };
+    const h = ist.tur === 'birak' ? this.birakmaHizi() : { vx: 0, vy: 0 };
     if (h.vx || h.vy) {
       ist.vx = Math.round(h.vx);
       ist.vy = Math.round(h.vy);

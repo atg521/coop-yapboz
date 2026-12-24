@@ -58,7 +58,7 @@ export class HostOda extends OdaTemel {
       durum: durum ? kopya(durum) : bosDurum(),
       hostId: oyuncuId,
       saat,
-      zamanla: zamanla || ((ms, f) => setTimeout(f, ms)),
+      zamanla,
       pencere: () => this.tutPenceresi(),
       yayinla: (o) => this.yayinla(o),
       ozel: (oid, m) => this.ozel(oid, m),
@@ -136,7 +136,7 @@ export class HostOda extends OdaTemel {
         break;
       case 'el': {
         if (typeof m.x !== 'number' || typeof m.y !== 'number' || typeof m.ts !== 'number') return;
-        this.host.elGuncelle(oid, m.x, m.y, m.ts, m.b);
+        this.host.elGuncelle(oid, m.x, m.y, m.ts, m.b, m.p);
         this.uzakElTampon(oid).ekle(m.ts, m.x, m.y, m.p, this.saat());
         const iletilen = { t: 'el', o: oid, x: m.x, y: m.y, ts: m.ts };
         if (m.p) iletilen.p = m.p;
@@ -196,7 +196,7 @@ export class HostOda extends OdaTemel {
   // Kendi elimi herkese yolla. ek: poz gibi ek bilgi
   elGonder() {
     const el = this.oturum.el;
-    this.host.elGuncelle(this.oyuncuId, el.x, el.y, this.saat(), this.elEk.b);
+    this.host.elGuncelle(this.oyuncuId, el.x, el.y, this.saat(), this.elEk.b, this.elEk.p);
     this.herkese(elMesaji(this.oyuncuId, { ...el, p: this.elEk.p, b: this.elEk.b }, this.saat()));
   }
 

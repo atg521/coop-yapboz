@@ -4,7 +4,7 @@
 
 import { AYARLAR } from '../ayarlar.js';
 import EL from '../../assets/el/el-veri.js';
-import { kolCiz, kolGolgesi, mansetCiz } from './kol.js';
+import { kolCiz, kolGolgesi, mansetCiz, kabariklikCiz } from './kol.js';
 
 // el resminin ışık yönü (resim koordinatında, ışığın geldiği yan): araclar/el-bas.mjs ISIK (z, y)
 const ISIK = (() => {
@@ -31,10 +31,13 @@ export const POZLAR = {
   atan: 0,
   irkilen: 0,
   gosteren: 0.2,
+  // 3. paket
+  supuren: 0,
+  tutusan: 0.85,
 };
 
 // yolun dışındaki tek kareler (araclar/el-bas.mjs OZEL): poz -> kare adı
-const OZEL_KARE = { beslik: 'yayik', atan: 'yayik', gerinen: 'yayik', irkilen: 'yayik', uyuyan: 'gevsek', gosteren: 'gosteren' };
+const OZEL_KARE = { beslik: 'yayik', atan: 'yayik', gerinen: 'yayik', irkilen: 'yayik', uyuyan: 'gevsek', gosteren: 'gosteren', supuren: 'yayik' };
 const TIK = ['tik1', 'tik2', 'tik3', 'tik4'];
 
 // poz -> elin masadan yüksekliği (0..1): gölge uzaklığı ve büyüklük
@@ -54,6 +57,8 @@ const YUKSEK = {
   atan: 0.6,
   irkilen: 0.8,
   gosteren: 0.3,
+  supuren: 0.04,
+  tutusan: 0.3,
 };
 
 const G = AYARLAR.el.gecis;
@@ -135,7 +140,9 @@ export class ElAnimasyon {
 
   // x, y: elin uç noktası (ekran); capa: kolun geldiği kenar noktası; u: el boyu (px, bilekten orta parmak ucuna)
   // yorgun: 0..1, ağır kısmı tek başına taşıyan elin yorgunluğu (titreme ve ter)
-  ciz(ctx, { x, y, capa, u, renk, saydam = 1, yorgun = 0 }) {
+  // sakli: kolda saklı parça varsa {ciz(ctx, x, y, aci, boy)} (parçanın küçük resmi); kolda şişlik ve
+  // manşetin altından çıkan bir köşe çizilir. donme: ek dönüş (radyan; avuçla süpürmede el yan yatar)
+  ciz(ctx, { x, y, capa, u, renk, saydam = 1, yorgun = 0, sakli = null, donme = 0 }) {
     resimleriYukle();
     const n = EL.kareler.length;
     let i = Math.max(0, Math.min(n - 1, Math.round(this.t * (n - 1))));
@@ -183,6 +190,7 @@ export class ElAnimasyon {
     aci += Math.max(-0.14, Math.min(0.14, -yan * 0.00012));
     // uyuyan el masaya yan yatar
     if (this.poz === 'uyuyan') aci += 0.2 * Math.min(1, pozda / 500);
+    aci += donme;
 
     const cos = Math.cos(aci);
     const sin = Math.sin(aci);
@@ -223,6 +231,15 @@ export class ElAnimasyon {
     ctx.globalAlpha = saydam;
     kolCiz(ctx, { W, C, bw: bilekGen, u, renk, isik });
 
+    if (sakli) {
+      // saklı parça: kolda kabarıklık, manşetin altından bir köşesi görünür
+      kabariklikCiz(ctx, { B: [bx, by], d, bw: bilekGen, renk, isik });
+      const n = [-d[1], d[0]];
+      const yan = n[0] * isik[0] + n[1] * isik[1] > 0 ? -1 : 1;
+      const px = bx + d[0] * bilekGen * 0.3 + n[0] * bilekGen * 0.62 * yan;
+      const py = by + d[1] * bilekGen * 0.3 + n[1] * bilekGen * 0.62 * yan;
+      sakli.ciz(ctx, px, py, Math.atan2(d[1], d[0]) + 0.7 * yan, bilekGen * 1.15);
+    }
     if (elHazir) kareCiz(resim, 0, 0);
     else {
       // resim yüklenmeden: sade bir daire

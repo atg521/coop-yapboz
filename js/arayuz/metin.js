@@ -104,6 +104,23 @@ export const M = {
   arkadasDurdurdu: 'Arkadaşın oyunu durdurdu.',
   tamEkran: 'Tam ekran',
   tamEkrandanCik: 'Tam ekrandan çık',
+  // 3. paket
+  parcalariAyir: 'Parçaları ayır',
+  ayirdin: 'Üst üste binen parçalar boş yere açıldı.',
+  ayirYok: 'Üst üste binen parça yok.',
+  arkadasAyirdi: 'Arkadaşın üst üste binen parçaları ayırdı.',
+  supurdun: 'Sağ tuşla sürükleyince avucun gevşek parçaları iter.',
+  arkadasSupurdu: 'Arkadaşın parçaları avucuyla itiyor.',
+  elele: 'El ele tutuştunuz. Ellerinizi ayırınca bırakırsınız.',
+  sakladin: 'Parçayı koluna sakladın. Elini sallarsan düşer.',
+  saklanamaz: 'Şu an parça saklanamaz.',
+  buldun: 'Arkadaşının kolunda saklı parçayı buldun.',
+  bulundu: 'Saklı parçan bulundu, masaya düştü.',
+  kolundanDustu: 'Saklı parça kolundan düştü.',
+  arkadasindanDustu: 'Arkadaşının kolundan bir parça düştü.',
+  sinekGeldi: 'Masaya bir sinek kondu.',
+  sinekVurdun: 'Sineği vurdun.',
+  sinekVurdu: 'Arkadaşın sineği vurdu.',
   sure: (ms) => {
     const t = Math.max(0, Math.floor(ms / 1000));
     const sa = Math.floor(t / 3600);

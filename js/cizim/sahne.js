@@ -107,6 +107,7 @@ export class Sahne {
     const tutulan = [];
     for (const g of this.zSira) {
       const gr = d.gruplar[g];
+      if (gr.s) continue; // kolda saklı: masada yok
       if (gr.o) otur.push(g);
       else if (gr.t !== null) tutulan.push(g);
       else serbest.push(g);
@@ -347,6 +348,8 @@ export class Sahne {
         ctx.restore();
       }
     }
+    // sinek: parçaların üstünde, ellerin altında
+    if (o.sinekCiz) o.sinekCiz(ctx);
     for (const g of sira.tutulan) golge(g, 10, 0.25);
     for (const g of sira.tutulan) parca(g, true);
     ctx.restore();
@@ -385,6 +388,7 @@ export class Sahne {
       for (let j = i + 1; j < sirali.length; j++) {
         const a = sirali[i];
         const b = sirali[j];
+        if (a.elele === b.oid) continue; // el ele: birbirini itmez
         let dx = b.x - a.x;
         let dy = b.y - a.y;
         let L = Math.hypot(dx, dy);
@@ -404,6 +408,24 @@ export class Sahne {
         itmeler.set(a.oid, ia);
         itmeler.set(b.oid, ib);
       }
+    }
+    // el ele tutuşan eller: ikisinin ortasından kendi ileri yönünde biraz öteye uzanır, avuçlar üst üste
+    // gelir (parmaklar öbür elin üstüne kapanır). Kendi elim en son çizildiği için onun parmakları üstte.
+    for (const e of sirali) {
+      if (!e.elele) continue;
+      const b = sirali.find((x) => x.oid === e.elele);
+      const kc = this.capalar.get(e.oid);
+      if (!b || !kc || kc.x === null) continue;
+      const mx = (e.x + b.x) / 2;
+      const my = (e.y + b.y) / 2;
+      let fx = e.x - kc.x;
+      let fy = e.y - kc.y;
+      const L = Math.hypot(fx, fy) || 1;
+      fx /= L;
+      fy /= L;
+      const tx = mx + fx * u * 0.3 - fy * u * 0.05;
+      const ty = my + fy * u * 0.3 + fx * u * 0.05;
+      itmeler.set(e.oid, { x: tx - e.x, y: ty - e.y });
     }
     for (const e of sirali) {
       const anim = this.elAnim(e.oid);
@@ -448,7 +470,7 @@ export class Sahne {
         db.y *= sn;
         if (Math.hypot(db.x, db.y) < 0.3) this.darbeler.delete(e.oid);
       }
-      anim.ciz(ctx, { x: e.x + k.x + p.x + bx2, y: e.y + k.y + p.y + by2, capa, u, renk: e.renk, saydam: e.saydam ?? 1, yorgun: e.yorgun || 0 });
+      anim.ciz(ctx, { x: e.x + k.x + p.x + bx2, y: e.y + k.y + p.y + by2, capa, u, renk: e.renk, saydam: e.saydam ?? 1, yorgun: e.yorgun || 0, sakli: e.sakli || null, donme: e.poz === 'supuren' ? 0.7 : 0 });
     }
   }
 }

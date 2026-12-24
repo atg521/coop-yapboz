@@ -4,7 +4,7 @@
 // örgü manşet iki eğri arasında kısa düz çizgilerle (ribana) çizilir.
 // Işık yönü ve çizgi rengi el resmiyle aynı (araclar/el-bas.mjs: ISIK, CIZGI).
 
-const CIZGI = 'rgb(92,52,40)';
+export const CIZGI = 'rgb(92,52,40)';
 
 function rgb(hex) {
   const n = parseInt(hex.slice(1), 16);
@@ -12,7 +12,7 @@ function rgb(hex) {
 }
 
 // oyuncu rengini mat yap: biraz griye ve biraz koyuya çek
-function mat(hex, k = 1) {
+export function mat(hex, k = 1) {
   const [r, g, b] = rgb(hex);
   const l = 0.3 * r + 0.59 * g + 0.11 * b;
   const m = (c) => Math.max(0, Math.min(255, Math.round((c * 0.72 + l * 0.28) * 0.92 * k)));
@@ -231,4 +231,64 @@ export function mansetCiz(ctx, { B, d, bw, renk, isik }) {
   ctx.lineWidth = Math.max(0.9, bw * 0.035);
   ctx.lineJoin = 'round';
   ctx.stroke();
+}
+
+function lxGolge(isik, aci) {
+  return isik[0] * Math.cos(-aci) - isik[1] * Math.sin(-aci);
+}
+function lyGolge(isik, aci) {
+  return isik[0] * Math.sin(-aci) + isik[1] * Math.cos(-aci);
+}
+
+// Kolda saklı parça: kazağın kolunda bir kabarıklık. B: bilek noktası, d: kolun yönü (bilekten kenara),
+// bw: bilek genişliği. Kabarıklık manşetin biraz gerisinde, kolun ışığa bakmayan yanında.
+export function kabariklikCiz(ctx, { B, d, bw, renk, isik }) {
+  const n = [-d[1], d[0]];
+  const yan = n[0] * isik[0] + n[1] * isik[1] > 0 ? -1 : 1;
+  const cx = B[0] + d[0] * bw * 1.25 + n[0] * bw * 0.22 * yan;
+  const cy = B[1] + d[1] * bw * 1.25 + n[1] * bw * 0.22 * yan;
+  const aci = Math.atan2(d[1], d[0]);
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(aci);
+  // ışık yönü kabarıklığın üstünde
+  const lx = isik[0] * Math.cos(-aci) - isik[1] * Math.sin(-aci);
+  const ly = isik[0] * Math.sin(-aci) + isik[1] * Math.cos(-aci);
+  const rx = bw * 0.56;
+  const ry = bw * 0.36;
+  // altında kısa gölge (kabarıklık kolun üstünden yükselir)
+  ctx.save();
+  ctx.fillStyle = 'rgba(30,18,12,0.28)';
+  ctx.beginPath();
+  ctx.ellipse(-lxGolge(isik, aci) * rx * 0.18, -lyGolge(isik, aci) * ry * 0.25, rx * 1.02, ry * 1.05, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+  const grad = ctx.createRadialGradient(lx * rx * 0.5, ly * ry * 0.5, ry * 0.15, 0, 0, rx);
+  grad.addColorStop(0, mat(renk, 1.12));
+  grad.addColorStop(0.6, mat(renk, 0.95));
+  grad.addColorStop(1, mat(renk, 0.72));
+  ctx.beginPath();
+  // köşeli bir şey içerde: yuvarlatılmış dörtgene yakın şişlik
+  const k = 0.78;
+  ctx.moveTo(-rx, 0);
+  ctx.bezierCurveTo(-rx, -ry * k * 1.6, -rx * k, -ry, 0, -ry);
+  ctx.bezierCurveTo(rx * k, -ry, rx, -ry * k * 1.6, rx, 0);
+  ctx.bezierCurveTo(rx, ry * k * 1.6, rx * k, ry, 0, ry);
+  ctx.bezierCurveTo(-rx * k, ry, -rx, ry * k * 1.6, -rx, 0);
+  ctx.closePath();
+  ctx.fillStyle = grad;
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(70,40,30,0.55)';
+  ctx.lineWidth = Math.max(0.8, bw * 0.03);
+  ctx.stroke();
+  // kumaşın gerildiği iki kısa çizgi
+  ctx.strokeStyle = 'rgba(40,24,16,0.35)';
+  ctx.lineCap = 'round';
+  for (const s of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(s * rx * 0.95, -ry * 0.2);
+    ctx.quadraticCurveTo(s * rx * 1.25, 0, s * rx * 1.05, ry * 0.35);
+    ctx.stroke();
+  }
+  ctx.restore();
 }

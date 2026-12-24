@@ -1,6 +1,6 @@
 # DURUM
 
-Son güncelleme: 2026-12-24 ~16:30 (TR)
+Son güncelleme: 2026-12-24 ~18:30 (TR)
 
 ## Biten
 - Aşama 0: araştırma ve plan.
@@ -18,11 +18,12 @@ Son güncelleme: 2026-12-24 ~16:30 (TR)
 - **Yeni plan, 2. aşama (24 Aralık):** eller çarpışır (hızlı gelen el tutan eli düşürür, yavaş değme düşürmez, koruma var), aynı gruba iki el tutunur, ayrı yöne çekince hızlı çeken alır, büyük grup tek elle geriden ve salınarak gelir, iki elle normal, son parça yalnız iki elle oturur. Ayarlar `AYARLAR.eller`.
 - **3. aşama, 1. paket (24 Aralık):** boştaki el (20 sn'de parmak tıkırdatır, 60 sn'de uyur, dürtünce ya da kıpırdayınca uyanır), beşlik ve dürtme (iki boş el buluşunca; biri parça tutuyorsa çarpma), fırlatma (hızla bırakılan küçük parça masada kayar), masa sarsılması (büyük grup hızla bırakılınca yakındaki gevşek parçalar kayar), birleşme hissi (kısa zıplama ve parlama). Ayrıntı KARARLAR 49-58.
 - **3. aşama, 2. paket (24 Aralık):** zorla oturtma (yanlış yere üç kez bastırınca yamuk oturur, 4 sn sonra fırlar), yorulan el (25+ parçalık kısım tek elle 10 sn'de titrer, 16 sn'de bırakılır, dağılmaz), parmakla gösterme (boş yere basılı tut), süre ve Durdur / Devam et (host tutar), tam ekran (desteklenmiyorsa gizli). Ayrıntı KARARLAR 59-68.
-- Testler: `npm test` (94 test). Görüntü dizileri: `node test/gorsel/paket1-dizi.mjs`, `node test/gorsel/paket2-dizi.mjs`.
+- **3. aşama, 3. paket (24 Aralık):** Parçaları ayır düğmesi (masa düğmelerinde), sağ tuşla avuçla süpürme, parçayı alt kenardan çekip kola saklama, el ele tutuşma, sinek. Ayrıntı KARARLAR 69-76.
+- Testler: `npm test` (102 test). Görüntü dizileri: `node test/gorsel/paket1-dizi.mjs`, `paket2-dizi.mjs`, `paket3-dizi.mjs`.
 
 ## Sıradaki
-- 1. ve 2. paketin gerçek tarayıcıda iki kişiyle denenmesi.
-- 3. aşamanın 3. ve 4. paketleri (PLAN-3; yerel taslak) ayrı onay bekler.
+- 1., 2. ve 3. paketin gerçek tarayıcıda iki kişiyle denenmesi.
+- 3. aşamanın 4. paketi (PLAN-3; yerel taslak) ayrı onay bekler.
 
 ## Bilinen sorunlar ve riskler
 - Bu ortamda tarayıcı yok: DOM akışı happy-dom ile, çizim napi-rs/canvas ile denendi. Gerçek tarayıcıda bağlantı, el boyu ve senkron denendi (iyi).
@@ -31,3 +32,4 @@ Son güncelleme: 2026-12-24 ~16:30 (TR)
 - Host yenilemede görselin IndexedDB'den geri gelmesi denenmedi.
 - 1. paket gerçek tarayıcıda denenmedi: fırlatma eşiğinin (12 el boyu/sn) gerçek farede ve dokunmatikte doğru gelip gelmediği, beşliğin kolay çıkıp çıkmadığı, tıkırdatma ve uyku sürelerinin (20/60 sn) uygunluğu ilk denemede ayarlanmalı. Hepsi `js/ayarlar.js` içinde.
 - 2. paket gerçek tarayıcıda denenmedi: zorla oturtmanın kazara olup olmadığı, yorgunluk sürelerinin (10/16 sn) uygunluğu, basılı tutma süresinin (0,6 sn) dokunmatikte uzun basma menüsüyle çakışıp çakışmadığı, tam ekran düğmesi, dar ekranda üst çubuk (yatay kayar, gerçek genişlik ölçülmedi).
+- 3. paket gerçek tarayıcıda denenmedi: sağ tuşla süpürmenin farede rahat olup olmadığı, alt kenardan saklamanın kazara olup olmadığı (dar pencerede masa alt kenara yakınsa), el elenin kolay bulunup bulunmadığı, sineğin boyu, sıklığı ve vurmanın ne kadar zor olduğu. Dokunmatikte süpürme yok.

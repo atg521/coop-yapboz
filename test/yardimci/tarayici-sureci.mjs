@@ -291,6 +291,15 @@ process.on('message', async (m) => {
           sureMs: app && d && d.sure ? app.oda.oturum.sureMs() : null,
           durdu: !!(d && d.sure && d.sure.durdu),
           egreti: d && d.yapboz ? Object.keys(d.gruplar).filter((k) => d.gruplar[k].zr).map(Number) : [],
+          // 3. paket
+          sakli: d && d.yapboz ? Object.keys(d.gruplar).filter((k) => d.gruplar[k].s).map((k) => [Number(k), d.gruplar[k].s]) : [],
+          elele: d ? d.elele : null,
+          sinek: d ? d.sinek : null,
+          sinekCiziliyor: !!(app && app.oyun.sinek),
+          ayirGorunur: !!$('d-ayir') && !$('d-ayir').hidden,
+          ayirYazi: $('d-ayir') ? $('d-ayir').textContent : null,
+          sakliCizildi: app ? (app.oyun.sonEller || []).filter((e) => e.sakli).map((e) => e.oid) : [],
+          konumlar: d && d.yapboz ? Object.fromEntries(Object.entries(d.gruplar).map(([k, g]) => [k, [g.x, g.y]])) : {},
         };
         break;
       }
@@ -394,6 +403,64 @@ process.on('message', async (m) => {
         c = { gid, tuttu, pid, ekran: ekrana(app.oyun.kam, hx, hy) };
         break;
       }
+      case 'imlecOlay':
+        // tuvale tek bir işaretçi olayı (sağ tuş için button: 2)
+        olay($('tuval'), m.tur, { clientX: m.sx, clientY: m.sy, button: m.button ?? 0, buttons: m.button === 2 ? 2 : 1 });
+        break;
+      case 'tekParcaEkranda': {
+        // ekranda görünen, üstünde başka parça olmayan ilk tek parça
+        const o = app.oyun;
+        const d = app.oda.durum;
+        const gid = Object.keys(d.gruplar).map(Number).find((k) => {
+          const g = d.gruplar[k];
+          if (g.t !== null || g.o || g.s || g.p.length !== 1) return false;
+          const [x, y] = parcaEkranda(app, k, g.p[0]);
+          if (!(x > 40 && x < o.alanGen - 40 && y > 80 && y < o.h - 40 && o.isabet((x - o.kam.ox) / o.kam.k, (y - o.kam.oy) / o.kam.k, true) === k)) return false;
+          // solBos: soldaki bu kadar px boş olsun (sağ tuşla oradan süpürmeye başlanacak)
+          if (m.solBos) {
+            if (x - m.solBos < 10) return false;
+            for (const dx of [m.solBos, m.solBos * 0.8, m.solBos * 0.6]) if (o.isabet((x - dx - o.kam.ox) / o.kam.k, (y - o.kam.oy) / o.kam.k, true) !== null) return false;
+          }
+          return true;
+        });
+        const [sx, sy] = gid === undefined ? [null, null] : parcaEkranda(app, gid, d.gruplar[gid].p[0]);
+        c = { gid, sx, sy, h: o.h };
+        break;
+      }
+      case 'dunyayaBirak': {
+        // tek parçalı grubu ortası dünya (x, y)'ye gelecek şekilde götürüp bırak (oturum üstünden)
+        const d = app.oda.durum;
+        const yb = d.yapboz;
+        const ot = app.oda.oturum;
+        const gr = d.gruplar[m.g];
+        const pid = gr.p[0];
+        const [rx, ry] = dondur(gr.a || 0, (pid % yb.sutun) * yb.pw + yb.pw / 2, Math.floor(pid / yb.sutun) * yb.ph + yb.ph / 2);
+        ot.elHareket(rx + gr.x, ry + gr.y);
+        const tuttu = ot.tut(m.g, rx + gr.x, ry + gr.y, { x: gr.x, y: gr.y });
+        await bekleMs(300);
+        if (ot.tutma) {
+          const t = ot.tutma;
+          ot.elHareket(m.x - rx + t.ox, m.y - ry + t.oy);
+          await bekleMs(200);
+          ot.birak();
+        }
+        c = { tuttu, ekran: ekrana(app.oyun.kam, m.x, m.y) };
+        break;
+      }
+      case 'elDunyada':
+        app.oda.oturum.elHareket(m.x, m.y);
+        olay($('tuval'), 'pointermove', { clientX: m.x * app.oyun.kam.k + app.oyun.kam.ox, clientY: m.y * app.oyun.kam.k + app.oyun.kam.oy });
+        c = { ekran: ekrana(app.oyun.kam, m.x, m.y) };
+        break;
+      case 'yapbozBilgi': {
+        const d = app.oda.durum;
+        const yb = d.yapboz;
+        c = { gen: yb.gen, yuk: yb.yuk, s: yb.s, masa: yb.masa, kam: { ...app.oyun.kam }, tekler: Object.keys(d.gruplar).map(Number).filter((k) => d.gruplar[k].p.length === 1 && !d.gruplar[k].o && d.gruplar[k].t === null && !d.gruplar[k].s) };
+        break;
+      }
+      case 'sinekGetir':
+        if (app.oda.host) app.oda.host.sinekGetir();
+        break;
       case 'basiliTut': {
         // bir noktaya bas ve kıpırdamadan bekle (bırakmaz)
         const t = $('tuval');

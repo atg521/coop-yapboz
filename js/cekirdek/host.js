@@ -8,6 +8,12 @@ const F = AYARLAR.firlatma;
 const S = AYARLAR.sarsinti;
 const Z = AYARLAR.zorla;
 const Y = AYARLAR.yorgunluk;
+const AY = AYARLAR.ayir;
+const SP = AYARLAR.supurme;
+const EE = AYARLAR.elele;
+const SK = AYARLAR.saklama;
+const SN = AYARLAR.sinek;
+const aralikta = (rnd, [a, b]) => a + (b - a) * rnd();
 
 const sonlu = (v) => typeof v === 'number' && Number.isFinite(v);
 
@@ -18,7 +24,14 @@ export class HostMantik {
   constructor({ durum, saat, yayinla, ozel, hostId, zamanla, pencere }) {
     this.durum = durum;
     this.hostId = hostId;
-    this.zamanla = zamanla || ((ms, f) => setTimeout(f, ms));
+    // varsayılan zamanlayıcı Node'da süreci açık tutmasın (sineğin uzun zamanlayıcıları)
+    this.zamanla =
+      zamanla ||
+      ((ms, f) => {
+        const t = setTimeout(f, ms);
+        if (t && typeof t.unref === 'function') t.unref();
+        return t;
+      });
     this.pencere = pencere || (() => 0);
     this.bekleyenTut = new Map(); // grup -> [{ oid, ist, ts, birak }]
     this.tutulduSira = {}; // grup -> tutuldu olayının sırası
@@ -44,7 +57,20 @@ export class HostMantik {
     this.zorlaSayac = 0; // eğreti oturtma zamanlayıcısının hangi eğretiye ait olduğu
     this.tasima = new Map(); // gid -> { oid, bas, uyarildi }  ağır kısmı tek elle taşıma
     this.zorlaNo = new Map(); // gid -> eğreti oturtmanın numarası (zamanlayıcı eskisini fırlatmasın)
+    // 3. aşama, 3. paket
+    this.elPoz = new Map(); // oid -> elin son pozu (sahibi söyler: 'gosteren', 'supuren', 'uyuyan'...)
+    this.ayirZamani = -Infinity;
+    this.supuren = new Map(); // oid -> { bekleyen: Map(g -> {x, y}), son }  avuçla süpürme
+    this.eleleAday = null; // { a, b, bas }  yavaşça üst üste duran iki boş el
+    this.eleleSon = -Infinity; // son ayrılma (hemen yeniden tutuşmasınlar)
+    this.eleleAyrik = new Set(); // "a|b": bu iki el ayrı görüldü (üst üste başlayan eller tutuşmuş sayılmasın)
+    this.sakliNo = 0; // saklı parça denetiminin zamanlayıcısı
+    this.sakliZaman = new Map(); // oid -> saklama anı
+    this.sallama = new Map(); // oid -> { yon, sayi, ts }  saklayanın elini sallaması
+    this.sinek = null; // { x, y, no, hareketBitis, omurBitis, tepki }
+    this.sinekNo = 0;
     this.rnd = Math.random;
+    this.srnd = Math.random; // 3. paket (sinek, saklama): öteki rastgelelerin sırasını bozmasın
   }
 
   olay(o) {
@@ -65,6 +91,7 @@ export class HostMantik {
       this.bastirma.clear();
       this.tasima.clear();
       this.olay({ tip: 'sure', sure: { ...bosSure(), birikmis: (d.sure && d.sure.birikmis) || 0, basla: Math.round(this.saat()), duvar: Date.now() } });
+      this.sinekPlanla(aralikta(this.srnd, SN.ilk));
       return;
     }
     if (o.tip === 'asama' && o.asama === 'bitti' && d.sure && !d.sure.bitti) {
@@ -74,7 +101,16 @@ export class HostMantik {
     if (o.tip === 'yapboz') {
       this.bastirma.clear();
       this.tasima.clear();
+      this.supuren.clear();
+      this.eleleAday = null;
+      this.sallama.clear();
+      this.sinek = null;
+      this.sinekNo++;
     }
+    // el ele tutuşan biri parça tutunca eller ayrılır
+    if ((o.tip === 'tutuldu' || o.tip === 'tutuldu2') && d.elele && d.elele.includes(o.o)) this.eleleBitir('tuttu');
+    // yalnız saklı parçalar kaldıysa (ya da çok az parça) koldakiler masaya döner: oyun kilitlenmez
+    if (o.tip === 'birakildi' && o.oturdu) this.sakliKalanKontrol();
     // ağır kısım: tek elle tutulduğu andan sayılır; ikinci el ya da bırakma sayacı siler
     const agir = (g) => g && g.p.length >= Y.enAzParca;
     switch (o.tip) {
@@ -118,6 +154,8 @@ export class HostMantik {
     }
     this.bekleyenTut.clear();
     this.bastirma.clear();
+    this.supuren.clear();
+    if (this.sinek) this.sinekGit();
     this.olay({ tip: 'sure', o: oid, sure: { ...d.sure, birikmis: Math.round(gecenSure(d.sure, this.saat())), basla: null, durdu: true } });
   }
 
@@ -143,7 +181,14 @@ export class HostMantik {
       s.basla = Math.round(this.saat());
       s.duvar = Date.now();
     }
-    for (const g of Object.values(d.gruplar)) if (g.zr) g.zr = null;
+    for (const g of Object.values(d.gruplar)) {
+      if (g.zr) g.zr = null;
+      // saklı parçanın zamanlayıcısı da kayboldu: parça saklandığı yerde masaya döner
+      if (g.s) g.s = null;
+    }
+    d.elele = null;
+    d.sinek = null;
+    if (d.asama === 'oyun') this.sinekPlanla(aralikta(this.srnd, SN.ilk));
   }
 
   oyuncuGeldi(oid) {
@@ -168,6 +213,9 @@ export class HostMantik {
       if (g.t2 !== null && (g.t === oid || g.t2 === oid)) this.elCek(Number(k), oid, false);
       else if (g.t === oid) this.olay({ tip: 'serbest', g: Number(k), x: yuvarla(g.x), y: yuvarla(g.y) });
     }
+    this.sakliDusur(oid, 'gitti');
+    if (this.durum.elele && this.durum.elele.includes(oid)) this.eleleBitir('gitti');
+    this.supuren.delete(oid);
     this.elGecmis.delete(oid);
     for (const [gid, liste] of this.bekleyenTut) {
       const kalan = liste.filter((t) => t.oid !== oid);
@@ -339,6 +387,10 @@ export class HostMantik {
           this.ozel(oid, { t: 'ret', no: ist.no, g: ist.g });
           break;
         }
+        if (g && g.s) {
+          this.ozel(oid, { t: 'ret', no: ist.no, g: ist.g });
+          break;
+        }
         // eğreti parçaya değen el onu fırlatır (tutamaz)
         if (g && g.zr) {
           this.ozel(oid, { t: 'ret', no: ist.no, g: ist.g });
@@ -422,6 +474,12 @@ export class HostMantik {
         break;
       case 'durdur':
         this.durdur(oid);
+        break;
+      case 'ayir':
+        this.ayir(oid);
+        break;
+      case 'sakla':
+        this.sakla(oid, ist);
         break;
       case 'devam':
         this.devam(oid);
@@ -761,7 +819,7 @@ export class HostMantik {
     const ortalar = new Map();
     for (const [k, g] of Object.entries(d.gruplar)) {
       const gid = Number(k);
-      if (g.o || haric.has(gid)) continue;
+      if (g.o || g.s || haric.has(gid)) continue;
       const [cx, cy] = grupOrtasi(yb, g);
       const [rx, ry] = dondur(g.a || 0, cx, cy);
       ortalar.set(gid, { x: g.x + rx, y: g.y + ry, rx, ry });
@@ -769,7 +827,7 @@ export class HostMantik {
     const kaymalar = [];
     for (const [gid, c] of ortalar) {
       const g = d.gruplar[gid];
-      if (g.t !== null || g.t2 !== null || g.p.length > S.enCokGrup || g.zr) continue;
+      if (g.t !== null || g.t2 !== null || g.p.length > S.enCokGrup || g.zr || g.s) continue;
       let enYakin = null;
       let L = Infinity;
       for (const p of darbe) {
@@ -858,7 +916,7 @@ export class HostMantik {
     if (d.asama !== 'oyun' || !g || g.o || g.r) return;
     if (g.t !== null && g.t !== oid) return;
     if (g.t2 !== null) return; // iki elle tutulan grup dönmez
-    if (g.zr) return;
+    if (g.zr || g.s) return;
     const a = g.a || 0;
     const a2 = (a + 1) % 4;
     if (g.t === oid) {
@@ -877,8 +935,11 @@ export class HostMantik {
   // Elin konumu: tutulan grup bu konuma bağlı (anlık, olay değil)
   // ts: elin o konumda olduğu an (host saatiyle; misafir saat farkını hesaplayıp gönderir)
   // boy: elin o oyuncunun ekranındaki boyu, dünya biriminde (çarpışma mesafesi ve hızı için)
-  elGuncelle(oid, x, y, ts, boy) {
+  elGuncelle(oid, x, y, ts, boy, poz) {
     if (!sonlu(x) || !sonlu(y)) return;
+    const eskiPoz = this.elPoz.get(oid);
+    if (typeof poz === 'string') this.elPoz.set(oid, poz);
+    if (eskiPoz === 'supuren' && poz !== 'supuren') this.supurBitir(oid);
     if (this.sakaHost) this.sakaHost.elGuncelle(oid, x, y);
     const simdi = this.saat();
     const zaman = sonlu(ts) ? Math.min(simdi, Math.max(simdi - 1000, ts)) : simdi;
@@ -911,7 +972,14 @@ export class HostMantik {
         this.cekismeKontrol(gid, zaman);
       }
     }
-    if (once && !sicrama && this.durum.asama === 'oyun') this.carpismaKontrol(oid, once, { ts: zaman, x, y });
+    if (once && !sicrama && this.durum.asama === 'oyun') {
+      this.carpismaKontrol(oid, once, { ts: zaman, x, y });
+      const son = { ts: zaman, x, y };
+      if (gid === null && this.elPoz.get(oid) === 'supuren') this.supurIsle(oid, once, son);
+      this.sallamaKontrol(oid, once, son);
+      this.sinekElKontrol(oid, once, son);
+    }
+    if (this.durum.asama === 'oyun') this.eleleKontrol(oid);
   }
 
   // Ağır kısmı tek elle uzun taşıyan el önce yorulur (uyarı), sonra kısmı olduğu yere bırakır.
@@ -1001,8 +1069,16 @@ export class HostMantik {
         }
       }
       if (enYakin > esik) continue;
+      // saklı parçası olan ele değilince parça kolundan düşer
+      if (ilk > esik) {
+        if (this.sakliSayisi(hedef)) this.sakliDusur(hedef, 'bulundu', oid);
+        else if (this.sakliSayisi(oid)) this.sakliDusur(oid, 'degdi', hedef);
+      }
       const gid = this.tuttugu(hedef);
       const benim = this.tuttugu(oid);
+      const elele = this.durum.elele && this.durum.elele.includes(oid) && this.durum.elele.includes(hedef);
+      const supurme = this.elPoz.get(oid) === 'supuren' || this.elPoz.get(hedef) === 'supuren';
+      if (gid === null && benim === null && (elele || supurme)) continue;
       // iki el de boş: beşlik ya da dürtme (yalnız temas başlarken; zaten değiyorlarsa bir şey olmaz)
       if (gid === null && benim === null) {
         if (ilk > esik && !this.bekleyenTalebi(oid) && !this.bekleyenTalebi(hedef)) {
@@ -1102,6 +1178,526 @@ export class HostMantik {
     }
     this.olay(o);
     this.olay({ tip: 'koruma', o: hedef, bitis: Math.round(simdi + E.carpmaKorumasi) });
+  }
+
+  // --- 3. paket: parçaları ayır ---
+  // Üst üste binen gevşek tek parçalar en yakın boş yere açılır. Birleşmiş kısımlar, tutulanlar,
+  // oturmuşlar, eğreti ve saklı parçalar oynamaz; onların yeri dolu sayılır.
+  ayir(oid) {
+    const d = this.durum;
+    if (d.asama !== 'oyun' || this.durduMu() || !d.yapboz) return;
+    const simdi = this.saat();
+    if (simdi - this.ayirZamani < AY.bekleme) return;
+    this.ayirZamani = simdi;
+    const yb = d.yapboz;
+    const s = yb.s;
+    const dolu = [];
+    const tekler = [];
+    for (const [k, g] of Object.entries(d.gruplar)) {
+      if (g.s) continue;
+      const gid = Number(k);
+      if (g.t === null && g.t2 === null && !g.o && !g.zr && g.p.length === 1) tekler.push(gid);
+      else for (const p of this.parcaOrtalari(g, g.x, g.y)) dolu.push(p);
+    }
+    tekler.sort((a, b) => a - b);
+    const tasinacak = [];
+    for (const gid of tekler) {
+      const g = d.gruplar[gid];
+      const [p] = this.parcaOrtalari(g, g.x, g.y);
+      if (dolu.some((q) => Math.hypot(p.x - q.x, p.y - q.y) < AY.ust * s)) tasinacak.push({ gid, p });
+      else dolu.push(p);
+    }
+    // boş yer adayları: masada, tahtanın biraz dışında, ızgara üstünde
+    const m = yb.masa;
+    const adim = AY.aralik * s;
+    const pay = 0.6 * s;
+    const adaylar = [];
+    for (let y = m.y + pay; y <= m.y + m.h - pay; y += adim) {
+      for (let x = m.x + pay; x <= m.x + m.w - pay; x += adim) {
+        if (x > -0.6 * s && x < yb.gen + 0.6 * s && y > -0.6 * s && y < yb.yuk + 0.6 * s) continue;
+        adaylar.push({ x, y });
+      }
+    }
+    const kaymalar = [];
+    for (const t of tasinacak) {
+      let enIyi = null;
+      let L = Infinity;
+      for (const a of adaylar) {
+        if (a.alindi) continue;
+        if (dolu.some((q) => Math.hypot(a.x - q.x, a.y - q.y) < AY.bos * s)) continue;
+        const l = Math.hypot(a.x - t.p.x, a.y - t.p.y);
+        if (l < L) {
+          L = l;
+          enIyi = a;
+        }
+      }
+      if (!enIyi) {
+        dolu.push(t.p);
+        continue;
+      }
+      enIyi.alindi = true;
+      dolu.push(enIyi);
+      const g = d.gruplar[t.gid];
+      kaymalar.push({ g: t.gid, x: yuvarla(g.x + enIyi.x - t.p.x), y: yuvarla(g.y + enIyi.y - t.p.y) });
+    }
+    this.olay({ tip: 'ayrildi', o: oid, kaymalar, sure: AY.sure });
+  }
+
+  // --- 3. paket: avuçla süpürme ---
+  // Süpüren elin (sahibi pozunu 'supuren' der) avucu önündeki gevşek küçük parçaları iter. Sonuçlar
+  // biriktirilip kısa aralıkla tek olayla gider.
+  supurIsle(oid, once, son) {
+    const d = this.durum;
+    if (this.durduMu() || !d.yapboz) return;
+    const yb = d.yapboz;
+    const s = yb.s;
+    let mx = son.x - once.x;
+    let my = son.y - once.y;
+    const L = Math.hypot(mx, my);
+    if (L < 1e-6) return;
+    mx /= L;
+    my /= L;
+    const R = SP.yaricap * this.elBoyuAl(oid);
+    let k = this.supuren.get(oid);
+    if (!k) {
+      k = { bekleyen: new Map(), son: this.saat() };
+      this.supuren.set(oid, k);
+    }
+    const m = yb.masa;
+    const pay = 0.3 * s;
+    // avuç önündeki parçalar hareket yönünde avucun kenarına itilir; yandaki konumları değişmez.
+    // Önüne gelen başka gevşek parçayı da sırayla iter (üst üste yığılmasınlar).
+    const nx = -my;
+    const ny = mx;
+    const adaylar = [];
+    for (const [kk, g] of Object.entries(d.gruplar)) {
+      const gid = Number(kk);
+      if (g.t !== null || g.t2 !== null || g.o || g.zr || g.s || g.p.length > SP.enCokParca) continue;
+      const [cx, cy] = grupOrtasi(yb, g);
+      const [rx, ry] = dondur(g.a || 0, cx, cy);
+      const b = k.bekleyen.get(gid) || { x: g.x, y: g.y };
+      const px = b.x + rx - son.x;
+      const py = b.y + ry - son.y;
+      adaylar.push({ gid, rx, ry, f: px * mx + py * my, l: px * nx + py * ny, itildi: false });
+    }
+    const ara = SP.aralikParca * s;
+    for (const a of adaylar) {
+      if (Math.abs(a.l) >= R || a.f < -0.2 * R) continue;
+      const sinir = Math.sqrt(R * R - a.l * a.l);
+      if (a.f < sinir) {
+        a.f = sinir;
+        a.itildi = true;
+      }
+    }
+    // zincir: itilen parçanın önündeki parça da itilir
+    for (let tur = 0; tur < 6; tur++) {
+      let degisti = false;
+      const itilen = adaylar.filter((a) => a.itildi).sort((a, b) => a.f - b.f);
+      for (const p of itilen) {
+        for (const q of adaylar) {
+          if (q === p || Math.abs(q.l - p.l) >= ara || q.f < p.f - 0.2 * ara || q.f >= p.f + ara) continue;
+          if (q.itildi && q.f >= p.f) {
+            q.f = Math.max(q.f, p.f + ara);
+            continue;
+          }
+          if (q.f >= p.f) {
+            q.f = p.f + ara;
+            q.itildi = true;
+            degisti = true;
+          }
+        }
+      }
+      if (!degisti) break;
+    }
+    for (const a of adaylar) {
+      if (!a.itildi) continue;
+      const qx = Math.min(Math.max(son.x + mx * a.f + nx * a.l, m.x + pay), m.x + m.w - pay);
+      const qy = Math.min(Math.max(son.y + my * a.f + ny * a.l, m.y + pay), m.y + m.h - pay);
+      k.bekleyen.set(a.gid, { x: qx - a.rx, y: qy - a.ry });
+    }
+    if (k.bekleyen.size && this.saat() - k.son >= SP.aralik) this.supurGonder(oid);
+  }
+
+  supurGonder(oid) {
+    const k = this.supuren.get(oid);
+    if (!k) return;
+    k.son = this.saat();
+    if (!k.bekleyen.size) return;
+    const kaymalar = [];
+    for (const [g, p] of k.bekleyen) {
+      const gr = this.durum.gruplar[g];
+      if (!gr || gr.t !== null || gr.o || gr.s) continue;
+      kaymalar.push({ g, x: yuvarla(p.x), y: yuvarla(p.y) });
+    }
+    k.bekleyen.clear();
+    if (kaymalar.length) this.olay({ tip: 'supurdu', o: oid, kaymalar, sure: SP.sure });
+  }
+
+  supurBitir(oid) {
+    this.supurGonder(oid);
+    this.supuren.delete(oid);
+  }
+
+  // --- 3. paket: el ele ---
+  eleleKontrol(oid) {
+    const d = this.durum;
+    const simdi = this.saat();
+    if (d.elele) {
+      const [a, b] = d.elele;
+      if (!d.oyuncular[a]?.bagli || !d.oyuncular[b]?.bagli) return this.eleleBitir('gitti');
+      if (this.tuttugu(a) !== null || this.tuttugu(b) !== null) return this.eleleBitir('tuttu');
+      const ea = this.elSon(a);
+      const eb = this.elSon(b);
+      if (!ea || !eb) return;
+      const boy = (this.elBoyuAl(a) + this.elBoyuAl(b)) / 2;
+      if (Math.hypot(ea.x - eb.x, ea.y - eb.y) > EE.kopma * boy) this.eleleBitir('ayrildi');
+      return;
+    }
+    if (simdi - this.eleleSon < EE.bekleme) return;
+    const uygun = (o) => {
+      const p = this.elPoz.get(o);
+      return d.oyuncular[o]?.bagli && this.tuttugu(o) === null && !this.bekleyenTalebi(o) && p !== 'supuren' && p !== 'gosteren';
+    };
+    if (!uygun(oid)) {
+      if (this.eleleAday && (this.eleleAday.a === oid || this.eleleAday.b === oid)) this.eleleAday = null;
+      return;
+    }
+    const ea = this.elSon(oid);
+    for (const [h, p] of Object.entries(d.oyuncular)) {
+      if (h === oid || !p.bagli || !uygun(h)) continue;
+      const eb = this.elSon(h);
+      if (!ea || !eb) continue;
+      const boy = (this.elBoyuAl(oid) + this.elBoyuAl(h)) / 2;
+      const L = Math.hypot(ea.x - eb.x, ea.y - eb.y);
+      const cift = oid < h ? `${oid}|${h}` : `${h}|${oid}`;
+      if (L > EE.kopma * boy) this.eleleAyrik.add(cift);
+      // eller birbirine doğru gelmiş olmalı (başta aynı yerde duran eller tutuşmaz)
+      if (!this.eleleAyrik.has(cift)) continue;
+      const yakin = L <= EE.mesafe * boy;
+      const yavas = this.elHizi(oid).v / boy <= EE.hiz && this.elHizi(h).v / boy <= EE.hiz;
+      const ayni = this.eleleAday && ((this.eleleAday.a === oid && this.eleleAday.b === h) || (this.eleleAday.a === h && this.eleleAday.b === oid));
+      if (!yakin || !yavas) {
+        if (ayni) this.eleleAday = null;
+        continue;
+      }
+      if (!ayni) {
+        this.eleleAday = { a: oid, b: h, bas: simdi };
+        continue;
+      }
+      if (simdi - this.eleleAday.bas >= EE.sure) {
+        this.eleleAday = null;
+        this.eleleAyrik.delete(cift);
+        this.olay({ tip: 'elele', o: [oid, h].sort(), x: yuvarla((ea.x + eb.x) / 2), y: yuvarla((ea.y + eb.y) / 2) });
+      }
+      return;
+    }
+  }
+
+  eleleBitir(neden) {
+    const d = this.durum;
+    if (!d.elele) return;
+    this.eleleSon = this.saat();
+    this.olay({ tip: 'eleleBitti', o: [...d.elele], neden });
+  }
+
+  // --- 3. paket: parça saklama ---
+  sakliSayisi(oid) {
+    let n = 0;
+    for (const g of Object.values(this.durum.gruplar)) if (g.s === oid) n++;
+    return n;
+  }
+
+  // oturmamış, saklı olmayan parça sayısı
+  kalanParca() {
+    let n = 0;
+    for (const g of Object.values(this.durum.gruplar)) if (!g.o && !g.s) n += g.p.length;
+    return n;
+  }
+
+  sakla(oid, ist) {
+    const d = this.durum;
+    const g = d.gruplar[ist.g];
+    if (!g || g.t !== oid) return;
+    const uygun =
+      d.asama === 'oyun' &&
+      !this.durduMu() &&
+      g.t2 === null &&
+      g.p.length === 1 &&
+      !g.o &&
+      !g.r &&
+      !g.zr &&
+      this.sakliSayisi(oid) < SK.enCok &&
+      this.kalanParca() - 1 > SK.kalanEnAz;
+    if (!uygun) {
+      // saklanamıyorsa normal bırakma
+      if (sonlu(ist.x) && sonlu(ist.y)) this.birakIsle(oid, ist.g, ist.x, ist.y);
+      return;
+    }
+    if (this.sakaHost) this.sakaHost.grupBirakildi(ist.g);
+    this.sallama.delete(oid);
+    this.sakliZaman.set(oid, this.saat());
+    this.olay({ tip: 'saklandi', g: ist.g, o: oid, x: yuvarla(g.x), y: yuvarla(g.y) });
+    this.sakliPlanla();
+  }
+
+  // saklı parçaların süresini, saklayanın bağlantısını ve boşta kalmasını ara ara denetle
+  sakliPlanla() {
+    const no = ++this.sakliNo;
+    this.zamanla(SK.kontrol, () => {
+      if (no !== this.sakliNo) return;
+      this.sakliDenetle();
+    });
+  }
+
+  sakliDenetle() {
+    const d = this.durum;
+    const simdi = this.saat();
+    let kalan = false;
+    const sahipler = new Set();
+    for (const g of Object.values(d.gruplar)) if (g.s) sahipler.add(g.s);
+    for (const oid of sahipler) {
+      const e = this.elSon(oid);
+      const bas = this.sakliBas(oid);
+      if (!d.oyuncular[oid]?.bagli) this.sakliDusur(oid, 'gitti');
+      else if (bas !== null && simdi - bas >= SK.enUzun) this.sakliDusur(oid, 'sure');
+      else if (!e || this.elPoz.get(oid) === 'uyuyan') this.sakliDusur(oid, 'bosta');
+      else kalan = true;
+    }
+    if (kalan) this.sakliPlanla();
+  }
+
+  sakliBas(oid) {
+    return this.sakliZaman.has(oid) ? this.sakliZaman.get(oid) : null;
+  }
+
+  sakliKalanKontrol() {
+    if (this.kalanParca() > SK.kalanEnAz) return;
+    const sahipler = new Set();
+    for (const g of Object.values(this.durum.gruplar)) if (g.s) sahipler.add(g.s);
+    for (const oid of sahipler) this.sakliDusur(oid, 'son');
+  }
+
+  // saklayanın kolundaki parça(lar) elinin yanına, masaya düşer
+  sakliDusur(oid, neden, bulan) {
+    const d = this.durum;
+    if (!d.yapboz) return;
+    const yb = d.yapboz;
+    const m = yb.masa;
+    const e = this.elSon(oid);
+    for (const [k, g] of Object.entries(d.gruplar)) {
+      if (g.s !== oid) continue;
+      const gid = Number(k);
+      const [cx, cy] = grupOrtasi(yb, g);
+      const [rx, ry] = dondur(g.a || 0, cx, cy);
+      const pay = 0.7 * yb.s;
+      let px = e ? e.x : g.x + rx;
+      let py = e ? e.y : g.y + ry;
+      px = Math.min(Math.max(px, m.x + pay), m.x + m.w - pay);
+      py = Math.min(Math.max(py, m.y + pay), m.y + m.h - pay);
+      const a = this.srnd() * Math.PI * 2;
+      // oturmuş parçaların üstüne düşmesin, biraz yana
+      g.s = null;
+      const son = this.kaymaSonu(g, px - rx, py - ry, Math.cos(a), Math.sin(a), 0.5 * yb.s);
+      g.s = oid;
+      const o = { tip: 'cikti', g: gid, o: oid, x: son.x, y: son.y, neden };
+      if (bulan) o.bulan = bulan;
+      this.olay(o);
+    }
+    this.sakliZaman.delete(oid);
+  }
+
+  // saklayan elini hızla sallarsa (birkaç kez yön değiştirerek) parça kolundan düşer
+  sallamaKontrol(oid, once, son) {
+    if (!this.sakliSayisi(oid)) return;
+    const dt = (son.ts - once.ts) / 1000;
+    if (dt <= 0.004) return;
+    const vx = (son.x - once.x) / dt;
+    const vy = (son.y - once.y) / dt;
+    const boy = this.elBoyuAl(oid);
+    const W = SK.sallama;
+    let k = this.sallama.get(oid);
+    if (!k) {
+      k = { yon: 0, donusler: [] };
+      this.sallama.set(oid, k);
+    }
+    const v = Math.hypot(vx, vy) / boy;
+    if (v < W.hiz) return;
+    // baskın eksendeki yön
+    const yon = Math.abs(vx) >= Math.abs(vy) ? Math.sign(vx) * 1 : Math.sign(vy) * 2;
+    if (k.yon && yon === -k.yon) k.donusler.push(son.ts);
+    k.yon = yon;
+    k.donusler = k.donusler.filter((t) => son.ts - t <= W.sure);
+    if (k.donusler.length >= W.donus) {
+      this.sallama.delete(oid);
+      this.sakliDusur(oid, 'salladi');
+    }
+  }
+
+  // --- 3. paket: sinek ---
+  sinekPlanla(ms) {
+    const no = ++this.sinekNo;
+    this.zamanla(ms, () => {
+      if (no !== this.sinekNo) return;
+      this.sinekGetir();
+    });
+  }
+
+  // sineğin gelebileceği an mı: oyun sürüyor, iki kişi bağlı, yapbozun sonu değil
+  sinekUygun() {
+    const d = this.durum;
+    return d.asama === 'oyun' && !this.durduMu() && this.bagliSayisi() >= 2 && Object.values(d.gruplar).filter((g) => !g.o).length >= 4;
+  }
+
+  // masada rastgele bir yer (bazen bir parçanın ortası)
+  sinekYeri(yakin, enAz, enCok) {
+    const d = this.durum;
+    const yb = d.yapboz;
+    const m = yb.masa;
+    const pay = 0.5 * yb.s;
+    for (let i = 0; i < 20; i++) {
+      let x;
+      let y;
+      if (!yakin || this.srnd() < 0.35) {
+        const gs = Object.values(d.gruplar).filter((g) => !g.s && g.t === null);
+        if (gs.length && this.srnd() < 0.6) {
+          const g = gs[Math.floor(this.srnd() * gs.length)];
+          const ps = this.parcaOrtalari(g, g.x, g.y);
+          const p = ps[Math.floor(this.srnd() * ps.length)];
+          x = p.x + (this.srnd() - 0.5) * 0.3 * yb.s;
+          y = p.y + (this.srnd() - 0.5) * 0.3 * yb.s;
+        } else {
+          x = m.x + pay + this.srnd() * (m.w - 2 * pay);
+          y = m.y + pay + this.srnd() * (m.h - 2 * pay);
+        }
+      } else {
+        const a = this.srnd() * Math.PI * 2;
+        const l = (enAz + (enCok - enAz) * this.srnd()) * yb.s;
+        x = yakin.x + Math.cos(a) * l;
+        y = yakin.y + Math.sin(a) * l;
+      }
+      if (x < m.x + pay || y < m.y + pay || x > m.x + m.w - pay || y > m.y + m.h - pay) continue;
+      if (yakin && enAz && Math.hypot(x - yakin.x, y - yakin.y) < enAz * yb.s * 0.8) continue;
+      return { x: yuvarla(x), y: yuvarla(y) };
+    }
+    return { x: yuvarla(m.x + m.w / 2), y: yuvarla(m.y + m.h / 2) };
+  }
+
+  sinekGetir() {
+    const d = this.durum;
+    if (this.sinek) return;
+    if (!this.sinekUygun()) {
+      this.sinekPlanla(60000);
+      return;
+    }
+    const yb = d.yapboz;
+    const m = yb.masa;
+    // masanın bir kenarının dışından gelir
+    const a = this.srnd() * Math.PI * 2;
+    const R = Math.hypot(m.w, m.h) * 0.6;
+    const x0 = yuvarla(m.x + m.w / 2 + Math.cos(a) * R);
+    const y0 = yuvarla(m.y + m.h / 2 + Math.sin(a) * R);
+    const p = this.sinekYeri(null);
+    const simdi = this.saat();
+    this.sinek = { x: p.x, y: p.y, no: this.sinekNo, omurBitis: simdi + aralikta(this.srnd, SN.omur), hareketBitis: 0, tepki: null, adim: 0 };
+    this.sinekHareket('gel', x0, y0, p.x, p.y, 900);
+  }
+
+  // bir hareket (uçuş ya da yürüyüş), ardından dinlenme; sonra sonraki adım
+  sinekHareket(h, x0, y0, x, y, sure, dur, ovus) {
+    const sn = this.sinek;
+    if (!sn) return;
+    if (dur === undefined) dur = 700 + this.srnd() * 1900;
+    if (ovus === undefined) ovus = this.srnd() < 0.55;
+    sn.x = x;
+    sn.y = y;
+    sn.tepki = null;
+    const simdi = this.saat();
+    sn.hareketBitis = simdi + sure;
+    const adim = ++sn.adim;
+    this.olay({ tip: 'sinek', h, x0: yuvarla(x0), y0: yuvarla(y0), x, y, sure: Math.round(sure), dur: Math.round(dur), ovus });
+    this.zamanla(sure + dur, () => {
+      if (this.sinek !== sn || sn.adim !== adim) return;
+      this.sinekAdim();
+    });
+  }
+
+  sinekAdim() {
+    const sn = this.sinek;
+    if (!sn) return;
+    if (this.saat() >= sn.omurBitis || !this.sinekUygun()) {
+      this.sinekGit();
+      return;
+    }
+    if (this.srnd() < 0.45) {
+      // kısa yürüyüş
+      const p = this.sinekYeri(sn, 0.2, 0.6);
+      this.sinekHareket('yuru', sn.x, sn.y, p.x, p.y, 350 + this.srnd() * 450);
+    } else {
+      const p = this.sinekYeri(sn, 1.5, 4);
+      this.sinekHareket('uc', sn.x, sn.y, p.x, p.y, 260 + this.srnd() * 340);
+    }
+  }
+
+  sinekGit() {
+    const sn = this.sinek;
+    if (!sn) return;
+    const m = this.durum.yapboz.masa;
+    const a = this.srnd() * Math.PI * 2;
+    const R = Math.hypot(m.w, m.h) * 0.6;
+    this.sinek = null;
+    this.olay({ tip: 'sinek', h: 'git', x0: sn.x, y0: sn.y, x: yuvarla(m.x + m.w / 2 + Math.cos(a) * R), y: yuvarla(m.y + m.h / 2 + Math.sin(a) * R), sure: 900, dur: 0, ovus: false });
+    this.sinekPlanla(aralikta(this.srnd, SN.sonra));
+  }
+
+  // el sineğe yaklaşınca sinek kısa bir tepki süresinden sonra kaçar. O arada çok hızlı gelen el
+  // sineğe değerse sinek vurulur (sersemler, sonra uçup gider).
+  sinekElKontrol(oid, once, son) {
+    const sn = this.sinek;
+    if (!sn || sn.vuruldu) return;
+    const simdi = this.saat();
+    if (simdi < sn.hareketBitis) return; // uçarken ya da yürürken
+    const boy = this.elBoyuAl(oid);
+    const dt = (son.ts - once.ts) / 1000;
+    const v = dt > 0.004 ? Math.hypot(son.x - once.x, son.y - once.y) / dt / boy : 0;
+    // hareket parçasının sineğe en yakın yeri
+    const ax = son.x - once.x;
+    const ay = son.y - once.y;
+    const L2 = ax * ax + ay * ay;
+    const t = L2 > 0 ? Math.max(0, Math.min(1, ((sn.x - once.x) * ax + (sn.y - once.y) * ay) / L2)) : 1;
+    const l = Math.hypot(once.x + ax * t - sn.x, once.y + ay * t - sn.y);
+    if (v >= SN.vurma && l <= SN.vurmaMesafesi * boy) {
+      sn.vuruldu = true;
+      sn.adim++;
+      this.olay({ tip: 'sinek', h: 'vuruldu', o: oid, x0: sn.x, y0: sn.y, x: sn.x, y: sn.y, sure: 0, dur: 1400, ovus: false });
+      this.zamanla(1400, () => {
+        if (this.sinek === sn) this.sinekGit();
+      });
+      return;
+    }
+    if (sn.tepki || Math.hypot(son.x - sn.x, son.y - sn.y) > SN.kacma * boy || v < 0.4) return;
+    sn.tepki = { oid, x: son.x, y: son.y };
+    const adim = sn.adim;
+    this.zamanla(SN.tepki, () => {
+      if (this.sinek !== sn || sn.adim !== adim || sn.vuruldu) return;
+      // elden uzağa kaçar
+      const e = this.elSon(oid) || sn.tepki;
+      const yb = this.durum.yapboz;
+      let a = Math.atan2(sn.y - e.y, sn.x - e.x) + (this.srnd() - 0.5) * 1.2;
+      const m = yb.masa;
+      const pay = 0.5 * yb.s;
+      let x;
+      let y;
+      for (let i = 0; i < 8; i++) {
+        const l = (2.5 + this.srnd() * 1.5) * yb.s;
+        x = sn.x + Math.cos(a) * l;
+        y = sn.y + Math.sin(a) * l;
+        if (x > m.x + pay && y > m.y + pay && x < m.x + m.w - pay && y < m.y + m.h - pay) break;
+        a += Math.PI / 4;
+      }
+      x = Math.min(Math.max(x, m.x + pay), m.x + m.w - pay);
+      y = Math.min(Math.max(y, m.y + pay), m.y + m.h - pay);
+      this.sinekHareket('kac', sn.x, sn.y, yuvarla(x), yuvarla(y), 300 + this.srnd() * 120, 500 + this.srnd() * 1200);
+    });
   }
 
   yeniYapboz({ tohum, sutun, satir, gen, yuk, gorselHash, adet, donuk }) {

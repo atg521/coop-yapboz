@@ -162,6 +162,32 @@ export const AYARLAR = {
   // Yorulan el: ağır kısmı tek elle uzun taşıyan el titrer, sonra kısmı bırakır (yerinde, dağılmadan).
   // Yalnız iki kişi bağlıyken; ikinci el tutunca hemen geçer.
   yorgunluk: { enAzParca: 25, uyari: 10000, dusurme: 16000 },
+  // 3. aşama, 3. paket
+  // Parçaları ayır: üst üste binen gevşek tek parçalar en yakın boş yere (masada, tahtanın dışında) açılır.
+  // ust: iki parça ortası bu kadar yakınsa (parça boyu) üst üste sayılır. bos: boş yer için en az uzaklık.
+  ayir: { ust: 0.7, bos: 1.0, aralik: 1.12, sure: 520, bekleme: 1500 },
+  // Avuçla süpürme: farenin sağ tuşuyla boş yere basıp sürükle. Avuç (el boyuna oranla yarıçap) önündeki
+  // gevşek küçük parçaları (enCokParca) iter; önüne gelen parçayı da aralikParca (parça boyu) arayla iter.
+  // Oturmuş, tutulan ve büyük kısımlar oynamaz.
+  supurme: { yaricap: 0.62, enCokParca: 3, aralik: 90, sure: 140, aralikParca: 0.62 },
+  // El ele: iki boş el yavaşça üst üste gelip bir süre kalınca tutuşur. Ayrılınca bırakır.
+  elele: { mesafe: 0.42, hiz: 0.9, sure: 900, kopma: 1.25, bekleme: 2500 },
+  // Parça saklama: tutulan tek parçayı ekranın alt kenarından dışarı çekip bırakınca koluna girer.
+  // Öteki el saklayanın eline değince ya da saklayan elini sallayınca düşer. enUzun sonra, saklayan
+  // bağlantıdan çıkınca, eli uyuyunca (uzun süre kıpırdamayınca) ya da yalnız saklı parçalar kalınca kendiliğinden düşer.
+  saklama: { enCok: 1, enUzun: 120000, kontrol: 2000, sallama: { hiz: 5, donus: 3, sure: 900 }, kalanEnAz: 6 },
+  // Sinek: seyrek gelir, kısa uçuşlar ve yürüyüşler yapar, durunca bacaklarını ovuşturur.
+  // El yaklaşınca tepki süresi (tepki) sonra kaçar; o arada çok hızlı gelen el (vurma, el boyu/sn) değerse vurulur.
+  sinek: {
+    ilk: [240000, 420000],
+    sonra: [480000, 840000],
+    omur: [30000, 42000],
+    kacma: 1.35,
+    tepki: 150,
+    vurma: 6.5,
+    vurmaMesafesi: 0.38,
+    boy: 0.42, // parça boyuna oranla (gerçekte biraz daha küçük; ekranda görülsün diye)
+  },
   saka: {
     // Tuşlu şakalar (kapma, vurma, fiske, gıdıklama, beşlik, ters çevirme) şimdilik kapalı:
     // Şakalar menü ayarı değil, oyunun içinden doğan mekanikler olacak (sonraki aşamalar).

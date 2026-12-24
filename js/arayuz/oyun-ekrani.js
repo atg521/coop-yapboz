@@ -8,6 +8,7 @@ import { dondur } from '../cekirdek/durum.js';
 import { agirlik } from '../cekirdek/agirlik.js';
 import { parcaResimleri, parcaYollari } from '../cizim/parca-resim.js';
 import { tuvalOlustur } from './tarayici.js';
+import { SinekGorunumu } from '../cizim/sinek.js';
 
 const $ = (id) => document.getElementById(id);
 const UST = 48; // üst çubuk yüksekliği
@@ -47,6 +48,8 @@ export class OyunEkrani {
     this.uyuyordu = false;
     this.gosteriyor = false; // boş yere basılı tutup bir yeri gösteriyorum
     this.yorgunlar = new Map(); // oid -> {g, bas, kalan}  ağır kısmı tek başına taşıyan yorgun el
+    this.supuruyor = false; // sağ tuşla boş yeri sürükleyip avuçla parça itiyorum
+    this.sinek = null; // SinekGorunumu
     this.denetim = document.createElement('canvas').getContext('2d'); // isPointInPath için
     this.girdiKur();
     oda.dinle((o) => this.olay(o));
@@ -154,6 +157,7 @@ export class OyunEkrani {
         if (this.basis) clearTimeout(this.basis.zamanlayici);
         this.basis = null;
         this.gosteriyor = false;
+        this.supuruyor = false;
         this.cimdikBasla();
         return;
       }
@@ -161,7 +165,17 @@ export class OyunEkrani {
       if (e.button === 2) {
         if (AYARLAR.saka.tuslarAcik && !ot.tutma) return this.saka('vur');
         const g = ot.tutma ? ot.tutma.g : this.isabet(wx, wy, false);
-        if (g !== null) this.dondur(g);
+        const gr = g !== null ? this.oda.durum.gruplar[g] : null;
+        // gevşek parçanın üstünde: döndür. Boş yerde (ya da oturmuş parçada): avuçla süpürmeye başla
+        if (gr && (ot.tutma || !gr.o)) {
+          this.dondur(g);
+          return;
+        }
+        if (!ot.tutma && this.oda.durum.asama === 'oyun') {
+          if (this.basis) clearTimeout(this.basis.zamanlayici);
+          this.basis = { id: e.pointerId, sx0: sx, sy0: sy, wx0: wx, wy0: wy, g: null, tur: 'supur' };
+          this.supuruyor = true;
+        }
         return;
       }
       this.bas(e.pointerId, sx, sy, wx, wy);
@@ -211,6 +225,10 @@ export class OyunEkrani {
           this.gosteriyor = false;
           return;
         }
+        if (b.tur === 'supur') {
+          this.supuruyor = false;
+          return;
+        }
         if (b.tur === 'parca' && !b.tutuldu) {
           // kaymadan bırakıldı: tık, döndür
           if (e.type === 'pointerup') this.dondur(b.g);
@@ -220,7 +238,11 @@ export class OyunEkrani {
       // bırakılan yer: grubun ekrandaki yeri (ağır grup elden geride kalmış olabilir)
       const ot = this.oda.oturum;
       const k = ot.tutma && this.sahne.konumlar ? this.sahne.konumlar.get(ot.tutma.g) : null;
-      const s = ot.birak(k && !k.ikiEl ? { x: k.x, y: k.y } : undefined);
+      // tek parça ekranın alt kenarından dışarı çekilip bırakıldı: koluna saklamayı dene
+      const [, ey] = konum(e);
+      const tg = ot.tutma ? this.oda.durum.gruplar[ot.tutma.g] : null;
+      const sakla = !!(tg && tg.p.length === 1 && tg.t2 === null && ey >= this.h - 6);
+      const s = ot.birak(k && !k.ikiEl ? { x: k.x, y: k.y } : undefined, sakla);
       if (s) this.sahne.uste(s.g);
     };
     t.addEventListener('pointerup', birak);
@@ -270,6 +292,9 @@ export class OyunEkrani {
     if ($('d-yakin')) $('d-yakin').onclick = () => this.yakinlastir(1.25);
     if ($('d-uzak')) $('d-uzak').onclick = () => this.yakinlastir(0.8);
     if ($('d-tumu')) $('d-tumu').onclick = () => this.gorusSifirla();
+    if ($('d-ayir')) $('d-ayir').onclick = () => {
+      if (this.oda.durum.asama === 'oyun') this.oda.oturum.istekGonder({ tur: 'ayir' });
+    };
     if ($('alt-ipucu')) $('alt-ipucu').textContent = dokunmatik ? M.ipucuDokunmatik : M.ipucuFare;
   }
 
@@ -482,7 +507,10 @@ export class OyunEkrani {
     const simdi = performance.now();
     if (o.tip === 'tutuldu2' || o.tip === 'serbest' || o.tip === 'carpma' || o.tip === 'elCekti' || o.tip === 'kaydir') this.yorgunlukBitir([o.g]);
     else if (o.tip === 'birakildi') this.yorgunlukBitir(o.birlesen);
-    else if (o.tip === 'yapboz') this.yorgunlar.clear();
+    else if (o.tip === 'yapboz') {
+      this.yorgunlar.clear();
+      this.sinek = null;
+    }
     const ust = (oid, poz, sure) => this.pozUst.set(oid, { poz, bitis: simdi + sure });
     switch (o.tip) {
       case 'vurusBasla':
@@ -620,6 +648,55 @@ export class OyunEkrani {
         break;
       case 'sure':
         if (o.sure && o.sure.durdu && o.o && o.o !== this.ben) this.ipucu(M.arkadasDurdurdu, 2000);
+        if (o.sure && o.sure.durdu) this.supuruyor = false;
+        break;
+      case 'ayrildi':
+        for (const k of o.kaymalar) {
+          this.sahne.uste(k.g);
+          this.sahne.kaydir(k.g, o.sure, simdi);
+          this.sahne.zipla(k.g, o.sure * 0.6, simdi);
+        }
+        if (o.o === this.ben) this.ipucu(o.kaymalar.length ? M.ayirdin : M.ayirYok, 1800);
+        else if (o.kaymalar.length) this.ipucu(M.arkadasAyirdi, 1800);
+        break;
+      case 'supurdu':
+        for (const k of o.kaymalar) this.sahne.yavas(k.g, o.sure, simdi);
+        if (o.o === this.ben) this.birKez('supurdun', M.supurdun, 2600);
+        else this.birKez('arkadasSupurdu', M.arkadasSupurdu, 2600);
+        break;
+      case 'elele':
+        if (o.o.includes(this.ben)) this.birKez('elele', M.elele, 3000);
+        break;
+      case 'eleleBitti': {
+        // bırakınca eller birbirinden biraz ayrılır
+        const ell = this.sonEller || [];
+        const a = ell.find((e) => e.oid === o.o[0]);
+        const b = ell.find((e) => e.oid === o.o[1]);
+        if (a && b) {
+          const dx = b.x - a.x;
+          const dy = b.y - a.y;
+          const L = Math.hypot(dx, dy) || 1;
+          const it = (this.elBoyu || 64) * 0.18;
+          this.sahne.darbe(o.o[0], (-dx / L) * it, (-dy / L) * it);
+          this.sahne.darbe(o.o[1], (dx / L) * it, (dy / L) * it);
+        }
+        break;
+      }
+      case 'saklandi':
+        if (o.o === this.ben) this.ipucu(M.sakladin, 2600);
+        break;
+      case 'cikti':
+        this.sahne.uste(o.g);
+        this.sahne.zipla(o.g, 360, simdi);
+        if (o.neden === 'bulundu' && o.bulan === this.ben) this.ipucu(M.buldun, 2400);
+        else if (o.o === this.ben) this.ipucu(o.neden === 'bulundu' ? M.bulundu : M.kolundanDustu, 2400);
+        else this.ipucu(M.arkadasindanDustu, 2000);
+        break;
+      case 'sinek':
+        if (!this.sinek || o.h === 'gel') this.sinek = new SinekGorunumu();
+        this.sinek.olay(o, simdi);
+        if (o.h === 'gel') this.birKez('sinek', M.sinekGeldi, 2400);
+        if (o.h === 'vuruldu') this.ipucu(o.o === this.ben ? M.sinekVurdun : M.sinekVurdu, 1800);
         break;
       case 'sarsinti':
         this.sahne.sars(1, o.sure + 140, simdi);
@@ -737,11 +814,13 @@ export class OyunEkrani {
     const ust = this.pozUst.get(this.ben);
     if (ust && ust.bitis > simdi) return ust.poz;
     for (const c of this.cekismeler.values()) if (c.kapan === this.ben || c.sahip === this.ben) return 'cekisen';
+    if (this.oda.durum.elele && this.oda.durum.elele.includes(this.ben) && !ot.tutma) return 'tutusan';
     if (ot.tutma) {
       this.sonHareket = simdi; // parça tutan el boşta sayılmaz
       const a = this.sahne.elAnim(this.ben);
       return Math.hypot(a.hiz.x, a.hiz.y) > 900 ? 'ceken' : 'tutan';
     }
+    if (this.supuruyor) return 'supuren';
     if (this.gosteriyor) return 'gosteren';
     const bosta = this.bostaPozu(simdi);
     if (bosta) return bosta;
@@ -786,7 +865,27 @@ export class OyunEkrani {
       const y = this.yorgunlar.get(oid);
       return y ? 0.3 + 0.7 * Math.min(1, (simdi - y.bas) / y.kalan) : 0;
     };
-    eller.push({ oid: this.ben, x: bx, y: by, poz: benimPoz, renk: benimRenk, ben: true, goreceliYer: 0, tutulan: tutulan.get(this.ben), yorgun: yorgunluk(this.ben) });
+    // el ele tutuşan eş, kolda saklı parça
+    const eles = (oid) => (d.elele && d.elele.includes(oid) ? d.elele.find((x) => x !== oid) : undefined);
+    const sakliCiz = (oid) => {
+      const gid = Object.keys(d.gruplar).find((k) => d.gruplar[k].s === oid);
+      if (gid === undefined) return null;
+      const pid = d.gruplar[gid].p[0];
+      const r = this.resimler[pid];
+      return {
+        ciz: (c, x, y, aci, boy) => {
+          const w = r.on.width;
+          const h = r.on.height;
+          const k = boy / Math.max(w, h);
+          c.save();
+          c.translate(x, y);
+          c.rotate(aci);
+          c.drawImage(r.on, (-w * k) / 2, (-h * k) / 2, w * k, h * k);
+          c.restore();
+        },
+      };
+    };
+    eller.push({ oid: this.ben, x: bx, y: by, poz: benimPoz, renk: benimRenk, ben: true, goreceliYer: 0, tutulan: tutulan.get(this.ben), yorgun: yorgunluk(this.ben), elele: eles(this.ben), sakli: sakliCiz(this.ben) });
     let sira = 1;
     const uzakKonum = new Map();
     for (const [oid, p] of Object.entries(d.oyuncular)) {
@@ -800,7 +899,8 @@ export class OyunEkrani {
       if (poz === 'uyuyan') this.birKez('uyudu', M.uyudu, 3000);
       for (const c of this.cekismeler.values()) if (c.kapan === oid || c.sahip === oid) poz = 'cekisen';
       if (poz === 'gosteren') this.birKez('gosteriyor', M.gosteriyor, 2600);
-      eller.push({ oid, x, y, poz, renk: p.renk, ben: false, goreceliYer: sira++, tutulan: tutulan.get(oid), yorgun: yorgunluk(oid) });
+      if (eles(oid) && !tutulan.has(oid)) poz = 'tutusan';
+      eller.push({ oid, x, y, poz, renk: p.renk, ben: false, goreceliYer: sira++, tutulan: tutulan.get(oid), yorgun: yorgunluk(oid), elele: eles(oid), sakli: sakliCiz(oid) });
     }
     this.sonEller = eller;
     this.sahne.ciz(ctx, {
@@ -818,6 +918,14 @@ export class OyunEkrani {
       grupIcinde: (gid, sx, sy) => this.grupIcinde(gid, sx, sy),
       gorsel: this.gorsel && this.gorsel.kaynak,
       yollar: this.yollar,
+      sinekCiz: (c) => {
+        if (!this.sinek) return;
+        if (this.sinek.bitti(simdi)) {
+          this.sinek = null;
+          return;
+        }
+        this.sinek.ciz(c, kam, Math.max(16, AYARLAR.sinek.boy * d.yapboz.s * kam.k), simdi);
+      },
     });
     this.efektler(ctx, simdi);
     this.ipucuGuncelle(simdi);

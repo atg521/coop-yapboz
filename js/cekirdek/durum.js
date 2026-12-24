@@ -19,6 +19,8 @@ export function bosDurum() {
     sakaSeviye: AYARLAR.saka.varsayilan,
     koruma: {}, // oyuncuId -> bitiş zamanı (host saati)
     sure: bosSure(),
+    elele: null, // [a, b]  el ele tutuşan iki oyuncu (görüntü)
+    sinek: null, // { x, y }  masadaki sinek (görüntü)
     sira: 0,
   };
 }
@@ -161,10 +163,53 @@ export function olayUygula(d, o) {
       d.yapbozNo = o.yapbozNo;
       d.asama = o.asama;
       d.sure = bosSure();
+      d.elele = null;
+      d.sinek = null;
       break;
     }
     case 'sure':
       d.sure = { ...o.sure };
+      break;
+    case 'ayrildi':
+    case 'supurdu':
+      // parçaları ayır / avuçla süpür: gevşek küçük gruplar yeni yerlerine
+      for (const k of o.kaymalar) {
+        const g = d.gruplar[k.g];
+        if (!g || g.t !== null || g.o || g.s) continue;
+        g.x = k.x;
+        g.y = k.y;
+      }
+      break;
+    case 'saklandi': {
+      // parça saklayanın koluna girdi: masada görünmez, kimse tutamaz
+      const g = d.gruplar[o.g];
+      if (!g) break;
+      g.t = null;
+      g.t2 = null;
+      g.s = o.o;
+      if (o.x !== undefined) {
+        g.x = o.x;
+        g.y = o.y;
+      }
+      break;
+    }
+    case 'cikti': {
+      // saklı parça koldan masaya düştü
+      const g = d.gruplar[o.g];
+      if (!g) break;
+      g.s = null;
+      g.x = o.x;
+      g.y = o.y;
+      break;
+    }
+    case 'elele':
+      d.elele = [...o.o];
+      break;
+    case 'eleleBitti':
+      d.elele = null;
+      break;
+    case 'sinek':
+      d.sinek = o.h === 'git' ? null : { x: o.x, y: o.y };
       break;
     case 'zorla': {
       // parça tahtada uymadığı yere eğreti girdi: o yerde durur, oturmuş sayılmaz, birleşmez
@@ -355,7 +400,7 @@ export function birakmaSonucu(d, gid, x, y) {
         const kg = d.parcaGrup[k];
         if (kg === gid) continue;
         const n = d.gruplar[kg];
-        if (n.t !== null || n.r || n.zr) continue;
+        if (n.t !== null || n.r || n.zr || n.s) continue;
         // aynı açıda ve aynı ötelemedeyse birbirine oturur
         if ((n.a || 0) !== (g.a || 0)) continue;
         if (Math.abs(n.x - x) < esik && Math.abs(n.y - y) < esik) adaylar.add(kg);
@@ -414,7 +459,7 @@ export function durumOzeti(d) {
   for (const k of anahtarlar) {
     const g = d.gruplar[k];
     const konum = g.t === null ? `${g.x},${g.y}` : 'tutuluyor';
-    parcalar.push(`${k}:${konum}:${g.p.join('.')}:${g.t}:${g.t2 || null}:${g.o ? 1 : 0}:${g.r ? 1 : 0}:${g.a || 0}:${g.zr ? g.zr.h : '-'}`);
+    parcalar.push(`${k}:${konum}:${g.p.join('.')}:${g.t}:${g.t2 || null}:${g.o ? 1 : 0}:${g.r ? 1 : 0}:${g.a || 0}:${g.zr ? g.zr.h : '-'}:${g.s || '-'}`);
   }
   const oyuncular = Object.keys(d.oyuncular)
     .sort()

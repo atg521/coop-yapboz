@@ -37,6 +37,17 @@ export class Sahne {
     this.birlesmeler = new Map(); // gid -> {bas, sure, guc}  birleşme ve oturma
     this.sarsma = null; // {bas, sure, guc}  masanın sarsılması
     this.darbeler = new Map(); // oid -> {x, y} ekran px, sönen itme (beşlik, dürtme)
+    // 2. paket
+    this.titremeler = new Map(); // gid -> {bas, sure}  "olmuyor" titremesi (bastırma)
+    this.donusler = new Map(); // gid -> {bas, sure, yon}  fırlayan eğreti parça döner
+  }
+
+  titret(gid, sure, simdi) {
+    this.titremeler.set(gid, { bas: simdi, sure });
+  }
+
+  dondurerekAt(gid, sure, yon, simdi) {
+    this.donusler.set(gid, { bas: simdi, sure, yon });
   }
 
   // fırlatılan grup: şimdi çizildiği yerden hedefine, yavaşlayarak
@@ -196,11 +207,35 @@ export class Sahne {
           g.y = hedef.y;
         }
       }
+      if (hedef.tutan === null) {
+        // eğreti parça yamuk durur; bastırılan parça titrer; fırlayan parça döner
+        const gr = d.gruplar[gid];
+        let e = 0;
+        if (gr.zr) e += 0.15 + 0.02 * Math.sin(simdi / 140);
+        const tt = this.titremeler.get(gid);
+        if (tt) {
+          const t = (simdi - tt.bas) / tt.sure;
+          if (t >= 1) this.titremeler.delete(gid);
+          else e += 0.09 * Math.sin(t * Math.PI * 8) * (1 - t);
+        }
+        const dn = this.donusler.get(gid);
+        if (dn) {
+          const t = (simdi - dn.bas) / dn.sure;
+          if (t >= 1) this.donusler.delete(gid);
+          else e += dn.yon * Math.PI * 2 * (1 - (1 - t) * (1 - t));
+        }
+        if (e) {
+          const [cx, cy] = grupOrtasi(yb, gr);
+          const [rcx, rcy] = dondur(a, cx, cy);
+          merkez = { x: rcx + g.x, y: rcy + g.y };
+          egimA = e;
+        }
+      }
       this.gorunur.set(gid, g);
       konumlar.set(gid, { x: g.x, y: g.y, a, tutan: hedef.tutan, ikiEl: !!hedef.ikiEl, egim: egimA, merkez });
     }
     for (const gid of [...this.gorunur.keys()]) if (!konumlar.has(gid)) this.gorunur.delete(gid);
-    for (const m of [this.kaymalar, this.ziplar, this.birlesmeler]) for (const gid of [...m.keys()]) if (!konumlar.has(gid) || d.gruplar[gid].t !== null) m.delete(gid);
+    for (const m of [this.kaymalar, this.ziplar, this.birlesmeler, this.titremeler, this.donusler]) for (const gid of [...m.keys()]) if (!konumlar.has(gid) || d.gruplar[gid].t !== null) m.delete(gid);
 
     const herParca = (gid, f) => {
       const gr = d.gruplar[gid];
@@ -276,7 +311,9 @@ export class Sahne {
     };
     const kalkan = new Map();
     for (const g of [...sira.otur, ...sira.serbest]) {
-      const l = kalkis(g);
+      let l = kalkis(g);
+      // eğreti parça bir kenarı kalkık durur
+      if (d.gruplar[g].zr) l = Math.max(l, 0.4);
       if (l > 0) kalkan.set(g, l);
     }
     for (const g of sira.otur) if (!kalkan.has(g)) parca(g, false);
@@ -411,7 +448,7 @@ export class Sahne {
         db.y *= sn;
         if (Math.hypot(db.x, db.y) < 0.3) this.darbeler.delete(e.oid);
       }
-      anim.ciz(ctx, { x: e.x + k.x + p.x + bx2, y: e.y + k.y + p.y + by2, capa, u, renk: e.renk, saydam: e.saydam ?? 1 });
+      anim.ciz(ctx, { x: e.x + k.x + p.x + bx2, y: e.y + k.y + p.y + by2, capa, u, renk: e.renk, saydam: e.saydam ?? 1, yorgun: e.yorgun || 0 });
     }
   }
 }

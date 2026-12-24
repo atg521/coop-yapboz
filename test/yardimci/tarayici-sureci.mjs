@@ -282,6 +282,15 @@ process.on('message', async (m) => {
           birlesmeSayisi: app && app.oyun.sahne ? app.oyun.sahne.birlesmeSayisi || 0 : 0,
           kaymaSayisi: app && app.oyun.sahne ? app.oyun.sahne.kaymaSayisi || 0 : 0,
           gosterilen: app && app.oyun.gosterilen ? [...app.oyun.gosterilen] : [],
+          // 2. paket
+          sureYazi: $('sure') ? $('sure').textContent : null,
+          durdurYazi: $('d-durdur') ? $('d-durdur').textContent : null,
+          durdurKapali: $('d-durdur') ? $('d-durdur').disabled : null,
+          tamEkranGorunur: $('d-tamekran') ? !$('d-tamekran').hidden : null,
+          devamGorunur: $('kaplama-devam') ? !$('kaplama-devam').hidden && !$('kaplama').hidden : false,
+          sureMs: app && d && d.sure ? app.oda.oturum.sureMs() : null,
+          durdu: !!(d && d.sure && d.sure.durdu),
+          egreti: d && d.yapboz ? Object.keys(d.gruplar).filter((k) => d.gruplar[k].zr).map(Number) : [],
         };
         break;
       }
@@ -341,7 +350,7 @@ process.on('message', async (m) => {
         for (let r = 0; r < yb.satir && ids.length < m.n; r++) for (let cc = 0; cc < Math.min(yb.sutun, m.sutun || 5); cc++) if (ids.length < m.n) ids.push(r * yb.sutun + cc);
         const gs = [...new Set(ids.map((p) => d.parcaGrup[p]))].sort((a, b) => a - b);
         for (const k of gs) if (d.gruplar[k].a) h.olay({ tip: 'dondu', g: k, o: app.oda.oturum.oyuncuId, a: 0, x: d.gruplar[k].x, y: d.gruplar[k].y });
-        h.olay({ tip: 'birakildi', g: gs[0], hedef: gs[0], hx: m.x ?? yb.masa.x + yb.s * 0.6, hy: m.y ?? yb.masa.y + yb.s * 0.6, birlesen: gs, oturdu: false });
+        h.olay({ tip: 'birakildi', g: gs[0], hedef: gs[0], hx: m.x ?? yb.masa.x + yb.s * (0.6 + (m.sag || 0)), hy: m.y ?? yb.masa.y + yb.s * (0.6 + (m.asagi || 0)), birlesen: gs, oturdu: false });
         c = { g: gs[0] };
         break;
       }
@@ -359,6 +368,38 @@ process.on('message', async (m) => {
           ekran = ekrana(o.kam, x + k.x, y + k.y);
         }
         c = { k: k ? { x: k.x, y: k.y } : null, ekran, kayma: o.sahne.kaymalar.has(m.g), son: gr ? { x: gr.x, y: gr.y } : null };
+        break;
+      }
+      case 'hucreyeBirak': {
+        // tek parçalı grubu (verilmezse ilk düz duran tek parça) tahtadaki h hücresinin ortasına götürüp bırak
+        const d = app.oda.durum;
+        const yb = d.yapboz;
+        const ot = app.oda.oturum;
+        const gid = m.g ?? Object.keys(d.gruplar).map(Number).find((k) => d.gruplar[k].t === null && !d.gruplar[k].o && d.gruplar[k].p.length === 1 && !d.gruplar[k].a && !d.gruplar[k].zr);
+        const gr = d.gruplar[gid];
+        const k = ot.grupKonumu(gid, (oid) => app.oda.uzakEl(oid)) || gr;
+        const pid = gr.p[0];
+        const [rx, ry] = dondur(k.a || 0, (pid % yb.sutun) * yb.pw + yb.pw / 2, Math.floor(pid / yb.sutun) * yb.ph + yb.ph / 2);
+        ot.elHareket(rx + k.x, ry + k.y);
+        const tuttu = ot.tut(gid, rx + k.x, ry + k.y, { x: k.x, y: k.y });
+        await bekleMs(m.bekle ?? 350);
+        const hx = (m.h % yb.sutun) * yb.pw + yb.pw / 2;
+        const hy = Math.floor(m.h / yb.sutun) * yb.ph + yb.ph / 2;
+        if (ot.tutma) {
+          const t = ot.tutma;
+          ot.elHareket(hx - rx + t.ox, hy - ry + t.oy);
+          await bekleMs(250);
+          ot.birak();
+        }
+        c = { gid, tuttu, pid, ekran: ekrana(app.oyun.kam, hx, hy) };
+        break;
+      }
+      case 'basiliTut': {
+        // bir noktaya bas ve kıpırdamadan bekle (bırakmaz)
+        const t = $('tuval');
+        olay(t, 'pointermove', { clientX: m.sx, clientY: m.sy });
+        olay(t, 'pointerdown', { clientX: m.sx, clientY: m.sy });
+        await bekleMs(m.ms);
         break;
       }
       case 'bostaYap':
@@ -594,8 +635,9 @@ process.on('message', async (m) => {
         x.fillStyle = '#555';
         x.font = '14px sans-serif';
         x.fillText($('parca-sayac').textContent, 200, 24);
+        x.fillText($('sure').textContent, 200 + x.measureText($('parca-sayac').textContent).width + 14, 24);
         let bx = W - 10;
-        for (const id of ['d-yeni', 'd-baglanti', 'd-tuslar', 'd-resim'].filter((i) => !(i === 'd-yeni' && app.rol !== 'host'))) {
+        for (const id of ['d-yeni', 'd-tamekran', 'd-baglanti', 'd-tuslar', 'd-resim', 'd-durdur'].filter((i) => !(i === 'd-yeni' && app.rol !== 'host') && !$(i).hidden)) {
           const yazi = $(id).textContent;
           const gen = x.measureText(yazi).width + 22;
           bx -= gen;

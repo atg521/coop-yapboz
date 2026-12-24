@@ -1,11 +1,13 @@
 // Host: tek karar verici. İstekleri sırayla işler, numaralı olay üretir.
 
-import { olayUygula, birakmaSonucu, hepsiOturdu, yapbozKur, kopya, RENKLER, yuvarla, dondur, grupOrtasi } from './durum.js';
+import { olayUygula, birakmaSonucu, hepsiOturdu, yapbozKur, kopya, RENKLER, yuvarla, dondur, grupOrtasi, bosSure, gecenSure } from './durum.js';
 import { AYARLAR } from '../ayarlar.js';
 
 const E = AYARLAR.eller;
 const F = AYARLAR.firlatma;
 const S = AYARLAR.sarsinti;
+const Z = AYARLAR.zorla;
+const Y = AYARLAR.yorgunluk;
 
 const sonlu = (v) => typeof v === 'number' && Number.isFinite(v);
 
@@ -37,6 +39,11 @@ export class HostMantik {
     this.durtmeZamani = new Map(); // "a|b" -> son dürtme
     this.sarsintiZamani = -Infinity;
     this.ikiElBaslangic = new Map(); // gid -> ikinci elin tutunduğu an (host saati)
+    // 3. aşama, 2. paket
+    this.bastirma = new Map(); // oid -> { g, a, x, y, ts, n }  aynı yere arka arkaya bırakma
+    this.zorlaSayac = 0; // eğreti oturtma zamanlayıcısının hangi eğretiye ait olduğu
+    this.tasima = new Map(); // gid -> { oid, bas, uyarildi }  ağır kısmı tek elle taşıma
+    this.zorlaNo = new Map(); // gid -> eğreti oturtmanın numarası (zamanlayıcı eskisini fırlatmasın)
     this.rnd = Math.random;
   }
 
@@ -46,7 +53,97 @@ export class HostMantik {
     if (o.tip === 'tutuldu2') this.ikiElBaslangic.set(o.g, this.saat());
     if (o.tip === 'tutuldu' || o.tip === 'tutuldu2' || o.tip === 'elCekti' || (o.tip === 'cekismeSonu' && !o.iptal)) this.tutulduSira[o.g] = o.sira;
     this.yayinla(o);
+    // sonra: bu olaya bağlı yeni olaylar (süre) yayından sonra gelsin, sıra bozulmasın
+    this.olaySonrasi(o);
     return o;
+  }
+
+  // olaydan sonra host'un kendi defterleri: süreyi başlat/durdur, ağır kısım taşıma süresi
+  olaySonrasi(o) {
+    const d = this.durum;
+    if ((o.tip === 'yapboz' && o.asama === 'oyun') || (o.tip === 'asama' && o.asama === 'oyun' && d.sure && d.sure.basla === null && !d.sure.durdu && !d.sure.bitti)) {
+      this.bastirma.clear();
+      this.tasima.clear();
+      this.olay({ tip: 'sure', sure: { ...bosSure(), birikmis: (d.sure && d.sure.birikmis) || 0, basla: Math.round(this.saat()), duvar: Date.now() } });
+      return;
+    }
+    if (o.tip === 'asama' && o.asama === 'bitti' && d.sure && !d.sure.bitti) {
+      this.olay({ tip: 'sure', sure: { ...d.sure, birikmis: Math.round(gecenSure(d.sure, this.saat())), basla: null, bitti: true } });
+      return;
+    }
+    if (o.tip === 'yapboz') {
+      this.bastirma.clear();
+      this.tasima.clear();
+    }
+    // ağır kısım: tek elle tutulduğu andan sayılır; ikinci el ya da bırakma sayacı siler
+    const agir = (g) => g && g.p.length >= Y.enAzParca;
+    switch (o.tip) {
+      case 'tutuldu':
+        if (agir(d.gruplar[o.g])) this.tasima.set(o.g, { oid: o.o, bas: this.saat(), uyarildi: false });
+        break;
+      case 'elCekti':
+      case 'cekismeSonu':
+        if (agir(d.gruplar[o.g]) && d.gruplar[o.g].t !== null && d.gruplar[o.g].t2 === null) this.tasima.set(o.g, { oid: d.gruplar[o.g].t, bas: this.saat(), uyarildi: false });
+        break;
+      case 'carpma':
+        if (o.kalan && agir(d.gruplar[o.g])) this.tasima.set(o.g, { oid: o.kalan, bas: this.saat(), uyarildi: false });
+        else this.tasima.delete(o.g);
+        break;
+      case 'tutuldu2':
+      case 'serbest':
+      case 'dusurdu':
+      case 'kaydir':
+        this.tasima.delete(o.g);
+        break;
+      case 'birakildi':
+        for (const b of o.birlesen) this.tasima.delete(b);
+        break;
+      default:
+        break;
+    }
+  }
+
+  // --- süre ve durdurma ---
+  durdur(oid) {
+    const d = this.durum;
+    if (d.asama !== 'oyun' || !d.sure || d.sure.durdu || d.sure.bitti) return;
+    // tutulan parçalar olduğu yere bırakılır, eğreti parçalar fırlar: dururken hiçbir parça oynamaz
+    for (const [k, g] of Object.entries(d.gruplar)) {
+      const gid = Number(k);
+      if (g.t !== null) this.olay({ tip: 'serbest', g: gid, x: yuvarla(g.x), y: yuvarla(g.y) });
+    }
+    for (const k of Object.keys(d.gruplar)) if (d.gruplar[k].zr) this.zorlaFirlat(Number(k), 'durdu');
+    for (const [gid, liste] of this.bekleyenTut) {
+      for (const t of liste) this.ozel(t.oid, { t: 'ret', no: t.ist.no, g: gid });
+    }
+    this.bekleyenTut.clear();
+    this.bastirma.clear();
+    this.olay({ tip: 'sure', o: oid, sure: { ...d.sure, birikmis: Math.round(gecenSure(d.sure, this.saat())), basla: null, durdu: true } });
+  }
+
+  devam(oid) {
+    const d = this.durum;
+    if (d.asama !== 'oyun' || !d.sure || !d.sure.durdu) return;
+    this.olay({ tip: 'sure', o: oid, sure: { ...d.sure, basla: Math.round(this.saat()), duvar: Date.now(), durdu: false } });
+  }
+
+  durduMu() {
+    return !!(this.durum.sure && this.durum.sure.durdu);
+  }
+
+  // Host sayfası yenilenince: süre çalışıyorsa kapalı kaldığı süre de sayılır, yeni saatle sürer.
+  // Eğreti parçaların zamanlayıcısı kaybolduğu için eğretilik kalkar.
+  yenilemeSonrasi() {
+    const d = this.durum;
+    if (!d.sure) d.sure = bosSure();
+    const s = d.sure;
+    if (s.basla !== null) {
+      const ara = typeof s.duvar === 'number' ? Math.max(0, Math.min(6 * 3600e3, Date.now() - s.duvar)) : 0;
+      s.birikmis = Math.round(s.birikmis + ara);
+      s.basla = Math.round(this.saat());
+      s.duvar = Date.now();
+    }
+    for (const g of Object.values(d.gruplar)) if (g.zr) g.zr = null;
   }
 
   oyuncuGeldi(oid) {
@@ -238,6 +335,16 @@ export class HostMantik {
     switch (ist.tur) {
       case 'tut': {
         const g = d.gruplar[ist.g];
+        if (this.durduMu()) {
+          this.ozel(oid, { t: 'ret', no: ist.no, g: ist.g });
+          break;
+        }
+        // eğreti parçaya değen el onu fırlatır (tutamaz)
+        if (g && g.zr) {
+          this.ozel(oid, { t: 'ret', no: ist.no, g: ist.g });
+          this.zorlaFirlat(ist.g, 'degdi', oid);
+          break;
+        }
         // başkasının tuttuğu gruba ikinci el olarak tutun
         if (g && g.t !== null && g.t !== oid) {
           if (this.ikinciElUygun(oid, ist.g, ist)) this.olay({ tip: 'tutuldu2', g: ist.g, o: oid, no: ist.no, ox: yuvarla(ist.ox), oy: yuvarla(ist.oy) });
@@ -311,7 +418,13 @@ export class HostMantik {
         break;
       }
       case 'dondur':
-        this.dondurIsle(oid, ist.g);
+        if (!this.durduMu()) this.dondurIsle(oid, ist.g);
+        break;
+      case 'durdur':
+        this.durdur(oid);
+        break;
+      case 'devam':
+        this.devam(oid);
         break;
       default:
         if (this.sakaHost && AYARLAR.saka.tuslarAcik) this.sakaHost.istek(oid, ist);
@@ -413,6 +526,8 @@ export class HostMantik {
         y = son.y;
       }
     }
+    // bırakılan parça eğreti duran bir parçaya değiyorsa o fırlar
+    this.egretiDegdi(gid, this.parcaOrtalari(g0, x, y), oid);
     const s = birakmaSonucu(d, gid, yuvarla(x), yuvarla(y));
     if (firlat) s.firlat = firlat;
     // son parça: iki kişi bağlıyken tek elle oturmaz, biraz geri itilir
@@ -443,6 +558,83 @@ export class HostMantik {
       return;
     }
     if (sarsar) this.sarsintiUygula(oid, darbe, new Set(s.birlesen.concat([s.hedef])));
+    if (!firlat) this.bastirmaKontrol(oid, gid, s);
+  }
+
+  // --- zorla oturtma ---
+  // Tek parça, tahtada uymadığı bir hücreye arka arkaya bırakılıyor mu (aynı yer, aynı açı, kısa aralık)?
+  // Üçüncüde parça o hücreye eğreti girer. İkincide "olmuyor" diye titrer.
+  bastirmaKontrol(oid, gid, s) {
+    const d = this.durum;
+    const yb = d.yapboz;
+    const g = d.gruplar[gid];
+    const sil = () => this.bastirma.delete(oid);
+    if (!g || g.p.length !== 1 || s.oturdu || s.birlesen.length > 1 || g.o || g.r || this.bagliSayisi() < 1) return sil();
+    const [p] = this.parcaOrtalari(g, g.x, g.y);
+    if (p.x < 0 || p.y < 0 || p.x >= yb.gen || p.y >= yb.yuk) return sil();
+    const h = Math.floor(p.y / yb.ph) * yb.sutun + Math.floor(p.x / yb.pw);
+    const hg = d.gruplar[d.parcaGrup[h]];
+    // hücre doluysa (oturmuş parça) ya da başka bir eğreti parça varsa olmaz
+    if ((hg && hg.o) || Object.values(d.gruplar).some((x) => x.zr && x.zr.h === h)) return sil();
+    // kendi hücresi ve düz duruyorsa zaten oturmuş olurdu; burada ya başka hücre ya da yanlış açı
+    const simdi = this.saat();
+    const once = this.bastirma.get(oid);
+    const ayni = once && once.g === gid && once.a === (g.a || 0) && once.h === h && Math.hypot(once.x - p.x, once.y - p.y) <= Z.yakinlik * yb.s && simdi - once.ts <= Z.aralik;
+    const n = ayni ? once.n + 1 : 1;
+    this.bastirma.set(oid, { g: gid, a: g.a || 0, h, x: p.x, y: p.y, ts: simdi, n });
+    if (n < Z.bastirma) {
+      if (n >= 2) this.olay({ tip: 'bastirma', g: gid, o: oid, n });
+      return;
+    }
+    sil();
+    // hücrenin ortasına, hafif yamuk (yamukluk yalnız çizimde)
+    const pid = g.p[0];
+    const [rx, ry] = dondur(g.a || 0, (pid % yb.sutun) * yb.pw + yb.pw / 2, Math.floor(pid / yb.sutun) * yb.ph + yb.ph / 2);
+    const hx = (h % yb.sutun) * yb.pw + yb.pw / 2;
+    const hy = Math.floor(h / yb.sutun) * yb.ph + yb.ph / 2;
+    const no = ++this.zorlaSayac;
+    this.olay({ tip: 'zorla', g: gid, o: oid, h, x: yuvarla(hx - rx), y: yuvarla(hy - ry), no, sure: Z.sure });
+    this.zamanla(Z.sure, () => {
+      const gg = this.durum.gruplar[gid];
+      if (gg && gg.zr && this.zorlaNo.get(gid) === no) this.zorlaFirlat(gid, 'sure');
+    });
+    this.zorlaNo.set(gid, no);
+  }
+
+  // eğreti parçanın yakınına bırakılan parça onu fırlatır
+  egretiDegdi(gid, ortalar, oid) {
+    const d = this.durum;
+    const s = d.yapboz.s;
+    for (const [k, g] of Object.entries(d.gruplar)) {
+      const h = Number(k);
+      if (h === gid || !g.zr) continue;
+      const [q] = this.parcaOrtalari(g, g.x, g.y);
+      if (ortalar.some((p) => Math.hypot(p.x - q.x, p.y - q.y) < Z.degme * s)) this.zorlaFirlat(h, 'degdi', oid);
+    }
+  }
+
+  // Eğreti parça fırlar: tahtadan dışarı doğru (biraz rastgele) birkaç parça boyu kayar. Masada kalır,
+  // oturmuş parçaların üstünde durmaz.
+  zorlaFirlat(gid, neden, oid) {
+    const d = this.durum;
+    const g = d.gruplar[gid];
+    if (!g || !g.zr) return;
+    const yb = d.yapboz;
+    this.zorlaNo.delete(gid);
+    const [p] = this.parcaOrtalari(g, g.x, g.y);
+    let a = Math.atan2(p.y - yb.yuk / 2, p.x - yb.gen / 2) + (this.rnd() - 0.5) * 1.2;
+    if (!Number.isFinite(a)) a = this.rnd() * Math.PI * 2;
+    const yol = (Z.firlamaYol[0] + (Z.firlamaYol[1] - Z.firlamaYol[0]) * this.rnd()) * yb.s;
+    // eğretiliği geçici kaldır (yol hesabı için; olay uygulanınca zaten kalkar)
+    const zr = g.zr;
+    g.zr = null;
+    let son = this.kaymaSonu(g, g.x, g.y, Math.cos(a), Math.sin(a), yol);
+    // masa kenarında hiç gidemediyse öbür yöne
+    if (Math.hypot(son.x - g.x, son.y - g.y) < 0.3 * yb.s) son = this.kaymaSonu(g, g.x, g.y, -Math.cos(a), -Math.sin(a), yol);
+    g.zr = zr;
+    const o = { tip: 'firladi', g: gid, x: son.x, y: son.y, x0: yuvarla(g.x), y0: yuvarla(g.y), sure: Z.firlamaSure, neden, don: this.rnd() < 0.5 ? -1 : 1 };
+    if (oid) o.o = oid;
+    this.olay(o);
   }
 
   // grubun parçalarının dünya ortaları, grup (x, y)'deyken
@@ -577,7 +769,7 @@ export class HostMantik {
     const kaymalar = [];
     for (const [gid, c] of ortalar) {
       const g = d.gruplar[gid];
-      if (g.t !== null || g.t2 !== null || g.p.length > S.enCokGrup) continue;
+      if (g.t !== null || g.t2 !== null || g.p.length > S.enCokGrup || g.zr) continue;
       let enYakin = null;
       let L = Infinity;
       for (const p of darbe) {
@@ -666,6 +858,7 @@ export class HostMantik {
     if (d.asama !== 'oyun' || !g || g.o || g.r) return;
     if (g.t !== null && g.t !== oid) return;
     if (g.t2 !== null) return; // iki elle tutulan grup dönmez
+    if (g.zr) return;
     const a = g.a || 0;
     const a2 = (a + 1) % 4;
     if (g.t === oid) {
@@ -708,6 +901,7 @@ export class HostMantik {
       if (g.t2 === null) {
         g.x = x - g.ox;
         g.y = y - g.oy;
+        this.yorgunlukKontrol(gid, oid);
       } else {
         const k = this.ikiElKonumu(g);
         if (k) {
@@ -718,6 +912,26 @@ export class HostMantik {
       }
     }
     if (once && !sicrama && this.durum.asama === 'oyun') this.carpismaKontrol(oid, once, { ts: zaman, x, y });
+  }
+
+  // Ağır kısmı tek elle uzun taşıyan el önce yorulur (uyarı), sonra kısmı olduğu yere bırakır.
+  // Yalnız iki kişi bağlıyken (tek başına oynayan için eziyet olmasın).
+  yorgunlukKontrol(gid, oid) {
+    const k = this.tasima.get(gid);
+    if (!k || k.oid !== oid) return;
+    if (this.bagliSayisi() < 2) {
+      k.bas = this.saat();
+      return;
+    }
+    const gecen = this.saat() - k.bas;
+    if (!k.uyarildi && gecen >= Y.uyari) {
+      k.uyarildi = true;
+      this.olay({ tip: 'yoruldu', g: gid, o: oid, kalan: Y.dusurme - Y.uyari });
+    } else if (gecen >= Y.dusurme) {
+      const g = this.durum.gruplar[gid];
+      if (this.sakaHost) this.sakaHost.grupBirakildi(gid);
+      this.olay({ tip: 'dusurdu', g: gid, o: oid, x: yuvarla(g.x), y: yuvarla(g.y) });
+    }
   }
 
   // İki el aynı grubu ayrı yönlere çekiyor mu? Zaman hizalı: iki elin aynı andaki yeri karşılaştırılır.

@@ -18,8 +18,21 @@ export function bosDurum() {
     oyuncular: {}, // oyuncuId -> { renk, yer (0..3), bagli }
     sakaSeviye: AYARLAR.saka.varsayilan,
     koruma: {}, // oyuncuId -> bitiş zamanı (host saati)
+    sure: bosSure(),
     sira: 0,
   };
+}
+
+// Süre: birikmiş (ms) + çalışıyorsa host saatiyle başlama anından beri geçen. duvar: başlama anının
+// Date.now() değeri (host sayfası yenilenince süreyi kaldığı yerden sürdürmek için).
+export function bosSure() {
+  return { birikmis: 0, basla: null, duvar: null, durdu: false, bitti: false };
+}
+
+// süre (ms), şimdi: host saatiyle şimdi
+export function gecenSure(s, simdi) {
+  if (!s) return 0;
+  return s.basla === null ? s.birikmis : s.birikmis + Math.max(0, simdi - s.basla);
 }
 
 // a çeyrek tur (saat yönünde, ekranda y aşağı) döndürülmüş vektör. Tam sayı işlemi: her motorda aynı.
@@ -147,6 +160,39 @@ export function olayUygula(d, o) {
       d.parcaGrup = [...o.parcaGrup];
       d.yapbozNo = o.yapbozNo;
       d.asama = o.asama;
+      d.sure = bosSure();
+      break;
+    }
+    case 'sure':
+      d.sure = { ...o.sure };
+      break;
+    case 'zorla': {
+      // parça tahtada uymadığı yere eğreti girdi: o yerde durur, oturmuş sayılmaz, birleşmez
+      const g = d.gruplar[o.g];
+      if (!g) break;
+      g.t = null;
+      g.t2 = null;
+      g.x = o.x;
+      g.y = o.y;
+      g.zr = { h: o.h };
+      break;
+    }
+    case 'firladi': {
+      const g = d.gruplar[o.g];
+      if (!g) break;
+      g.x = o.x;
+      g.y = o.y;
+      g.zr = null;
+      break;
+    }
+    case 'dusurdu': {
+      // yorulan el kısmı bıraktı: olduğu yerde, dağılmadan
+      const g = d.gruplar[o.g];
+      if (!g) break;
+      g.t = null;
+      g.t2 = null;
+      g.x = o.x;
+      g.y = o.y;
       break;
     }
     case 'asama':
@@ -309,7 +355,7 @@ export function birakmaSonucu(d, gid, x, y) {
         const kg = d.parcaGrup[k];
         if (kg === gid) continue;
         const n = d.gruplar[kg];
-        if (n.t !== null || n.r) continue;
+        if (n.t !== null || n.r || n.zr) continue;
         // aynı açıda ve aynı ötelemedeyse birbirine oturur
         if ((n.a || 0) !== (g.a || 0)) continue;
         if (Math.abs(n.x - x) < esik && Math.abs(n.y - y) < esik) adaylar.add(kg);
@@ -368,13 +414,14 @@ export function durumOzeti(d) {
   for (const k of anahtarlar) {
     const g = d.gruplar[k];
     const konum = g.t === null ? `${g.x},${g.y}` : 'tutuluyor';
-    parcalar.push(`${k}:${konum}:${g.p.join('.')}:${g.t}:${g.t2 || null}:${g.o ? 1 : 0}:${g.r ? 1 : 0}:${g.a || 0}`);
+    parcalar.push(`${k}:${konum}:${g.p.join('.')}:${g.t}:${g.t2 || null}:${g.o ? 1 : 0}:${g.r ? 1 : 0}:${g.a || 0}:${g.zr ? g.zr.h : '-'}`);
   }
   const oyuncular = Object.keys(d.oyuncular)
     .sort()
     .map((k) => `${k}=${d.oyuncular[k].yer}`)
     .join(',');
-  const metin = `${d.asama}|${d.yapbozNo}|${d.sakaSeviye}|${d.yapboz ? d.yapboz.tohum : '-'}|${oyuncular}|${parcalar.join(';')}`;
+  const sr = d.sure || bosSure();
+  const metin = `${d.asama}|${sr.durdu ? 1 : 0}${sr.bitti ? 1 : 0}${sr.basla === null ? 0 : 1}|${d.yapbozNo}|${d.sakaSeviye}|${d.yapboz ? d.yapboz.tohum : '-'}|${oyuncular}|${parcalar.join(';')}`;
   let h = 0x811c9dc5;
   for (let i = 0; i < metin.length; i++) {
     h ^= metin.charCodeAt(i);

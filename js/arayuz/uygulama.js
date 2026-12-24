@@ -297,6 +297,7 @@ class Oda {
     let goster = false;
     dugme.hidden = true;
     cubuk.hidden = true;
+    $('kaplama-devam').hidden = true;
     if (d.yapboz && d.asama === 'aktarim') {
       goster = true;
       const oran = Math.round((this.aktarimOrani || 0) * 100);
@@ -306,9 +307,14 @@ class Oda {
       } else yazi.textContent = this.oyun.gorselHazirMi() ? M.arkadasGorselBekliyor : M.gorselGeliyor(oran);
       cubuk.hidden = false;
       cubuk.firstElementChild.style.width = `${oran}%`;
+    } else if (d.asama === 'oyun' && d.sure && d.sure.durdu) {
+      goster = true;
+      yazi.textContent = M.durdu;
+      $('kaplama-devam').hidden = false;
     } else if (d.asama === 'bitti') {
       goster = true;
-      yazi.textContent = this.rol === 'host' ? M.bitti : `${M.bitti} ${M.bittiMisafir}`;
+      const sure = d.sure && d.sure.bitti ? ` ${M.bittiSure(M.sure(d.sure.birikmis))}` : '';
+      yazi.textContent = this.rol === 'host' ? `${M.bitti}${sure}` : `${M.bitti}${sure} ${M.bittiMisafir}`;
       if (this.rol === 'host') {
         dugme.hidden = false;
         dugme.onclick = () => {
@@ -427,6 +433,31 @@ class Oda {
       $('tuslar').hidden = !$('tuslar').hidden;
     };
     $('d-baglanti').onclick = () => this.panelAc();
+    // durdur / devam et: ikisi de basabilir (biri yanlışlıkla durdurursa öbürü sürdürür)
+    $('d-durdur').onclick = () => {
+      const s = this.oda.durum.sure;
+      this.oda.oturum.istekGonder({ tur: s && s.durdu ? 'devam' : 'durdur' });
+    };
+    $('kaplama-devam').onclick = () => this.oda.oturum.istekGonder({ tur: 'devam' });
+    // tam ekran: desteklemeyen tarayıcıda (iPhone Safari gibi) düğme görünmez
+    const kok = document.documentElement;
+    const destek = !!((document.fullscreenEnabled && kok.requestFullscreen) || (document.webkitFullscreenEnabled && kok.webkitRequestFullscreen));
+    $('d-tamekran').hidden = !destek;
+    const tamMi = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+    const etiket = () => ($('d-tamekran').textContent = tamMi() ? M.tamEkrandanCik : M.tamEkran);
+    $('d-tamekran').onclick = () => {
+      try {
+        if (tamMi()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+        else {
+          const r = (kok.requestFullscreen || kok.webkitRequestFullscreen).call(kok);
+          if (r && r.catch) r.catch(() => {});
+        }
+      } catch (e) {
+        /* tarayıcı izin vermezse bir şey olmaz */
+      }
+    };
+    document.addEventListener('fullscreenchange', etiket);
+    document.addEventListener('webkitfullscreenchange', etiket);
     $('bekleme-baglanti').onclick = () => this.panelAc();
   }
 

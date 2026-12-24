@@ -74,6 +74,15 @@ const OZEL = {
     pinky: [0, -0.38, -0.36, -0.22],
     yay: { thumb: -0.1, index: 0.02, middle: 0, ring: -0.02, pinky: -0.05 },
   },
+  // gosteren: işaret parmağı dümdüz uzanmış, öbürleri avuca kıvrık (bir yeri göstermek için)
+  gosteren: {
+    thumb: [-0.35, -0.45, -0.35],
+    index: [0, 0.06, 0.02, 0.01],
+    middle: [0, -1.1, -1.25, -0.6],
+    ring: [0, -1.15, -1.25, -0.6],
+    pinky: [0, -1.15, -1.2, -0.55],
+    yay: { thumb: -0.45, index: 0, middle: 0.02, ring: 0.04, pinky: 0.06 },
+  },
   tik1: tik('pinky'),
   tik2: tik('ring'),
   tik3: tik('middle'),

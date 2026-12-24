@@ -45,6 +45,8 @@ export class OyunEkrani {
     this.sonHareket = performance.now();
     this.sonHareketYer = null;
     this.uyuyordu = false;
+    this.gosteriyor = false; // boş yere basılı tutup bir yeri gösteriyorum
+    this.yorgunlar = new Map(); // oid -> {g, bas, kalan}  ağır kısmı tek başına taşıyan yorgun el
     this.denetim = document.createElement('canvas').getContext('2d'); // isPointInPath için
     this.girdiKur();
     oda.dinle((o) => this.olay(o));
@@ -151,6 +153,7 @@ export class OyunEkrani {
         }
         if (this.basis) clearTimeout(this.basis.zamanlayici);
         this.basis = null;
+        this.gosteriyor = false;
         this.cimdikBasla();
         return;
       }
@@ -176,6 +179,11 @@ export class OyunEkrani {
       }
       const b = this.basis;
       if (b && b.id === e.pointerId && b.tur === 'masa') {
+        // kaydıysa bir yeri göstermek değil, masayı kaydırmak
+        if (Math.hypot(sx - b.sx0, sy - b.sy0) > 4) {
+          b.kaydi = true;
+          clearTimeout(b.zamanlayici);
+        }
         // masayı kaydır: basılan dünya noktası imlecin altında kalsın
         const [wx, wy] = dunyaya(this.kam, sx, sy);
         this.gorus.cx += b.wx0 - wx;
@@ -199,6 +207,10 @@ export class OyunEkrani {
       if (b && b.id === e.pointerId) {
         this.basis = null;
         clearTimeout(b.zamanlayici);
+        if (b.tur === 'goster') {
+          this.gosteriyor = false;
+          return;
+        }
         if (b.tur === 'parca' && !b.tutuldu) {
           // kaymadan bırakıldı: tık, döndür
           if (e.type === 'pointerup') this.dondur(b.g);
@@ -303,8 +315,16 @@ export class OyunEkrani {
         }
       }
     }
-    // boş yer ya da yerine oturmuş parça: masayı kaydır
-    this.basis = { id, sx0: sx, sy0: sy, wx0: wx, wy0: wy, g: null, tur: 'masa' };
+    // boş yer ya da yerine oturmuş parça: sürükleyince masayı kaydırır; kıpırdamadan basılı tutunca
+    // el bir yeri gösterir (işaret parmağı, iki ekranda halka)
+    const b = { id, sx0: sx, sy0: sy, wx0: wx, wy0: wy, g: null, tur: 'masa' };
+    b.zamanlayici = setTimeout(() => {
+      if (this.basis !== b || b.kaydi || this.cimdik || this.oda.oturum.tutma) return;
+      b.tur = 'goster';
+      this.gosteriyor = true;
+      this.birKez('gosterdin', M.gosterdin, 2600);
+    }, AYARLAR.el.gostermeSuresi);
+    this.basis = b;
   }
 
   // basılan parçayı tut (basılan noktadan; el şimdi başka yerde olabilir)
@@ -460,6 +480,9 @@ export class OyunEkrani {
   // --- olaylar (şakaların görüntüsü) ---
   olay(o) {
     const simdi = performance.now();
+    if (o.tip === 'tutuldu2' || o.tip === 'serbest' || o.tip === 'carpma' || o.tip === 'elCekti' || o.tip === 'kaydir') this.yorgunlukBitir([o.g]);
+    else if (o.tip === 'birakildi') this.yorgunlukBitir(o.birlesen);
+    else if (o.tip === 'yapboz') this.yorgunlar.clear();
     const ust = (oid, poz, sure) => this.pozUst.set(oid, { poz, bitis: simdi + sure });
     switch (o.tip) {
       case 'vurusBasla':
@@ -563,6 +586,41 @@ export class OyunEkrani {
         } else if (o.o === this.ben) this.birKez('durttun', M.durttun);
         break;
       }
+      case 'bastirma':
+        // uymayan yere arka arkaya bırakılan parça "olmuyor" diye titrer
+        this.sahne.titret(o.g, 380, simdi);
+        if (o.o === this.ben && o.n === AYARLAR.zorla.bastirma - 1) this.birKez('bastiriyorsun', M.bastiriyorsun, 2800);
+        break;
+      case 'zorla':
+        this.sahne.zipla(o.g, 260, simdi);
+        this.sahne.titret(o.g, 260, simdi);
+        this.sahne.uste(o.g);
+        if (o.o === this.ben) this.birKez('zorladin', M.zorladin, 2800);
+        else this.birKez('zorladi', M.zorladi, 2800);
+        break;
+      case 'firladi':
+        // eğreti parça fırlar: zıplayıp dönerek uzağa kayar
+        this.sahne.uste(o.g);
+        this.sahne.kaydir(o.g, o.sure, simdi);
+        this.sahne.zipla(o.g, o.sure * 0.8, simdi);
+        this.sahne.dondurerekAt(o.g, o.sure, o.don || 1, simdi);
+        this.birKez('firladi', M.firladi);
+        break;
+      case 'yoruldu':
+        this.yorgunlar.set(o.o, { g: o.g, bas: simdi, kalan: o.kalan || 6000 });
+        if (o.o === this.ben) this.birKez('yoruldun', M.yoruldun, 3200);
+        else this.birKez('arkadasYoruldu', M.arkadasYoruldu, 3200);
+        break;
+      case 'dusurdu':
+        this.yorgunlar.delete(o.o);
+        this.sahne.zipla(o.g, 300, simdi);
+        this.sahne.elAnim(o.o).sarsinti = 0.6;
+        if (o.o === this.ben) this.birKez('dusurdun', M.dusurdun, 2800);
+        else this.birKez('dusurdu', M.dusurdu, 2800);
+        break;
+      case 'sure':
+        if (o.sure && o.sure.durdu && o.o && o.o !== this.ben) this.ipucu(M.arkadasDurdurdu, 2000);
+        break;
       case 'sarsinti':
         this.sahne.sars(1, o.sure + 140, simdi);
         for (const k of o.kaymalar) {
@@ -582,6 +640,11 @@ export class OyunEkrani {
       default:
         break;
     }
+  }
+
+  // yorgunluk biten eller (grup bırakıldı, ikinci el tutundu, çarpıldı)
+  yorgunlukBitir(gruplar) {
+    for (const [oid, y] of this.yorgunlar) if (gruplar.includes(y.g)) this.yorgunlar.delete(oid);
   }
 
   // bırakılan grup: fırlatıldıysa kayar, birleştiyse ya da oturduysa kısa zıplar ve kenarı parlar
@@ -679,6 +742,7 @@ export class OyunEkrani {
       const a = this.sahne.elAnim(this.ben);
       return Math.hypot(a.hiz.x, a.hiz.y) > 900 ? 'ceken' : 'tutan';
     }
+    if (this.gosteriyor) return 'gosteren';
     const bosta = this.bostaPozu(simdi);
     if (bosta) return bosta;
     const g = this.isabet(ot.el.x, ot.el.y, false);
@@ -718,7 +782,11 @@ export class OyunEkrani {
     const ot = this.oda.oturum;
     const [bx, by] = ekrana(kam, ot.el.x, ot.el.y);
     const benimRenk = (d.oyuncular[this.ben] && d.oyuncular[this.ben].renk) || '#e8743b';
-    eller.push({ oid: this.ben, x: bx, y: by, poz: benimPoz, renk: benimRenk, ben: true, goreceliYer: 0, tutulan: tutulan.get(this.ben) });
+    const yorgunluk = (oid) => {
+      const y = this.yorgunlar.get(oid);
+      return y ? 0.3 + 0.7 * Math.min(1, (simdi - y.bas) / y.kalan) : 0;
+    };
+    eller.push({ oid: this.ben, x: bx, y: by, poz: benimPoz, renk: benimRenk, ben: true, goreceliYer: 0, tutulan: tutulan.get(this.ben), yorgun: yorgunluk(this.ben) });
     let sira = 1;
     const uzakKonum = new Map();
     for (const [oid, p] of Object.entries(d.oyuncular)) {
@@ -731,7 +799,8 @@ export class OyunEkrani {
       let poz = ust && ust.bitis > simdi ? ust.poz : k.ek || 'acik';
       if (poz === 'uyuyan') this.birKez('uyudu', M.uyudu, 3000);
       for (const c of this.cekismeler.values()) if (c.kapan === oid || c.sahip === oid) poz = 'cekisen';
-      eller.push({ oid, x, y, poz, renk: p.renk, ben: false, goreceliYer: sira++, tutulan: tutulan.get(oid) });
+      if (poz === 'gosteren') this.birKez('gosteriyor', M.gosteriyor, 2600);
+      eller.push({ oid, x, y, poz, renk: p.renk, ben: false, goreceliYer: sira++, tutulan: tutulan.get(oid), yorgun: yorgunluk(oid) });
     }
     this.sonEller = eller;
     this.sahne.ciz(ctx, {
@@ -763,9 +832,41 @@ export class OyunEkrani {
     for (const g of Object.values(d.gruplar)) if (g.o) n += g.p.length;
     const metin = M.yerinde(n, d.yapboz.adet);
     if (el.textContent !== metin) el.textContent = metin;
+    // süre ve durdur düğmesi
+    const se = $('sure');
+    if (se) {
+      const t = d.sure && (d.sure.basla !== null || d.sure.birikmis) ? M.sure(this.oda.oturum.sureMs()) : '';
+      if (se.textContent !== t) se.textContent = t;
+    }
+    const dd = $('d-durdur');
+    if (dd) {
+      const yazi = d.sure && d.sure.durdu ? M.devamEt : M.durdur;
+      if (dd.textContent !== yazi) dd.textContent = yazi;
+      const kapali = d.asama !== 'oyun';
+      if (dd.disabled !== kapali) dd.disabled = kapali;
+    }
   }
 
   efektler(ctx, simdi) {
+    // bir yeri gösteren el: parmak ucunda oyuncu renginde halka ve yayılan dalga
+    for (const e of this.sonEller || []) {
+      if (e.poz !== 'gosteren') continue;
+      const u = this.elBoyu || 64;
+      const f = (simdi % 900) / 900;
+      ctx.save();
+      ctx.strokeStyle = e.renk;
+      ctx.lineWidth = Math.max(2, u * 0.05);
+      ctx.globalAlpha = 0.9;
+      ctx.beginPath();
+      ctx.arc(e.x, e.y, u * 0.2, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = 0.8 * (1 - f);
+      ctx.lineWidth = Math.max(1.5, u * 0.035);
+      ctx.beginPath();
+      ctx.arc(e.x, e.y, u * (0.22 + 0.55 * f), 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
     // beşlik parıltısı
     this.parilti = this.parilti.filter((p) => simdi - p.bas < 600);
     for (const p of this.parilti) {

@@ -80,10 +80,13 @@
       <div class="ust-cubuk">
         <span id="oyun-durum" class="durum"><span class="nokta"></span><span class="yazi">Bağlanıyor…</span></span>
         <span id="parca-sayac" class="sayac"></span>
+        <span id="sure" class="sayac sure" title="Geçen süre"></span>
         <span class="bosluk"></span>
+        <button id="d-durdur" title="Oyunu ikiniz için de durdur">Durdur</button>
         <button id="d-resim" title="Resmi büyüt ya da küçült">Resmi büyüt</button>
         <button id="d-tuslar">Tuşlar</button>
         <button id="d-baglanti">Bağlantı</button>
+        <button id="d-tamekran" hidden>Tam ekran</button>
         <button id="d-yeni" class="sadece-host">Yeni görsel</button>
       </div>
       <img id="resim-onizleme" alt="Yapbozun resmi" />
@@ -93,6 +96,7 @@
         <p><b>Tekerlek</b>: yakınlaştır, uzaklaştır</p>
         <p><b>Boş yeri sürükle</b>: masayı kaydır</p>
         <p><b>0</b>: masanın tamamını göster</p>
+        <p><b>Boş yere basılı tut</b>: arkadaşına bir yeri göster</p>
         <p>Dokunmatikte: <b>iki parmak</b> ile yakınlaştır ve kaydır, tutarken <b>ikinci parmakla dokun</b>: döndür</p>
       </div>
       <div id="dokunmatik" class="dokunmatik" hidden>
@@ -113,6 +117,7 @@
           <p id="kaplama-yazi"></p>
           <div id="kaplama-cubuk" class="cubuk" hidden><div></div></div>
           <button id="kaplama-dugme" class="ana" hidden>Yeni görsel</button>
+          <button id="kaplama-devam" class="ana" hidden>Devam et</button>
         </div>
       </div>
       <div id="ipucu" class="ipucu" hidden></div>

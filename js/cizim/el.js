@@ -30,10 +30,11 @@ export const POZLAR = {
   gerinen: 0,
   atan: 0,
   irkilen: 0,
+  gosteren: 0.2,
 };
 
 // yolun dışındaki tek kareler (araclar/el-bas.mjs OZEL): poz -> kare adı
-const OZEL_KARE = { beslik: 'yayik', atan: 'yayik', gerinen: 'yayik', irkilen: 'yayik', uyuyan: 'gevsek' };
+const OZEL_KARE = { beslik: 'yayik', atan: 'yayik', gerinen: 'yayik', irkilen: 'yayik', uyuyan: 'gevsek', gosteren: 'gosteren' };
 const TIK = ['tik1', 'tik2', 'tik3', 'tik4'];
 
 // poz -> elin masadan yüksekliği (0..1): gölge uzaklığı ve büyüklük
@@ -52,6 +53,7 @@ const YUKSEK = {
   gerinen: 0.7,
   atan: 0.6,
   irkilen: 0.8,
+  gosteren: 0.3,
 };
 
 const G = AYARLAR.el.gecis;
@@ -132,7 +134,8 @@ export class ElAnimasyon {
   }
 
   // x, y: elin uç noktası (ekran); capa: kolun geldiği kenar noktası; u: el boyu (px, bilekten orta parmak ucuna)
-  ciz(ctx, { x, y, capa, u, renk, saydam = 1 }) {
+  // yorgun: 0..1, ağır kısmı tek başına taşıyan elin yorgunluğu (titreme ve ter)
+  ciz(ctx, { x, y, capa, u, renk, saydam = 1, yorgun = 0 }) {
     resimleriYukle();
     const n = EL.kareler.length;
     let i = Math.max(0, Math.min(n - 1, Math.round(this.t * (n - 1))));
@@ -165,6 +168,12 @@ export class ElAnimasyon {
       hy += Math.cos(this.zaman * 0.117) * gen * 0.6;
     }
     if (this.poz === 'cekisen') hx += Math.sin(this.zaman * 0.05) * 0.05 * u;
+    if (yorgun > 0) {
+      // yorgun el hızlı, giderek büyüyen titreme
+      const gen = (0.025 + 0.06 * yorgun) * u;
+      hx += Math.sin(this.zaman * 0.083) * gen;
+      hy += Math.cos(this.zaman * 0.071) * gen * 0.8;
+    }
 
     // el, bilekten uca doğru kola bakar: kolun yönü çapadan uca
     let aci = Math.atan2(hy - capa.y, hx - capa.x) - EKSEN;
@@ -245,6 +254,27 @@ export class ElAnimasyon {
         ctx.beginPath();
         ctx.moveTo(ax + ileriX * 0.03 * u, ay + ileriY * 0.03 * u);
         ctx.lineTo(ax + ileriX * 0.12 * u + yanX * s * 0.04 * u, ay + ileriY * 0.12 * u + yanY * s * 0.04 * u);
+        ctx.stroke();
+      }
+    }
+    // yorgunluk: elin sırtından süzülen ter damlası
+    if (yorgun > 0) {
+      const mx = (hx * 0.4 + bx * 0.6);
+      const my = (hy * 0.4 + by * 0.6);
+      for (let j = 0; j < 2; j++) {
+        const f = (((this.zaman / 900 + j * 0.5) % 1) + 1) % 1;
+        const r = u * (0.1 + 0.05 * yorgun);
+        const dx = mx + (j ? -1 : 1) * u * 0.42;
+        const dy = my - u * 0.2 + f * u * 0.35;
+        ctx.globalAlpha = saydam * Math.min(1, (1 - f) * 1.5);
+        ctx.beginPath();
+        ctx.moveTo(dx, dy - r * 1.9);
+        ctx.bezierCurveTo(dx + r * 0.9, dy - r * 0.6, dx + r, dy + r * 0.2, dx, dy + r);
+        ctx.bezierCurveTo(dx - r, dy + r * 0.2, dx - r * 0.9, dy - r * 0.6, dx, dy - r * 1.9);
+        ctx.fillStyle = '#9fd6f5';
+        ctx.fill();
+        ctx.strokeStyle = '#3b7fa8';
+        ctx.lineWidth = Math.max(1, u * 0.02);
         ctx.stroke();
       }
     }

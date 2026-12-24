@@ -87,6 +87,32 @@ export const M = {
   sarstin: 'Büyük kısmı hızlı bırakınca masa sarsılır.',
   sarsildi: 'Masa sarsıldı, yakındaki parçalar kaydı.',
   uyudu: 'Arkadaşının eli uyudu. Dürtersen uyanır.',
+  bastiriyorsun: 'Parça buraya uymuyor. Bir kez daha bastırırsan zorla girer.',
+  zorladin: 'Parçayı zorla bastırdın, eğreti girdi. Birazdan fırlar.',
+  zorladi: 'Arkadaşın bir parçayı zorla bastırdı, eğreti duruyor.',
+  firladi: 'Eğreti parça yerinden fırladı.',
+  yoruldun: 'Elin yoruldu. Arkadaşın da tutmazsa kısım düşecek.',
+  arkadasYoruldu: 'Arkadaşının eli yoruldu. Kısmı sen de tut.',
+  dusurdun: 'Elin yoruldu, kısmı bıraktın.',
+  dusurdu: 'Arkadaşının eli yoruldu, kısmı bıraktı.',
+  gosterdin: 'Basılı tutunca arkadaşına bir yeri gösterirsin.',
+  gosteriyor: 'Arkadaşın bir yeri gösteriyor.',
+  durdur: 'Durdur',
+  devamEt: 'Devam et',
+  durdu: 'Oyun durdu.',
+  durdurdun: 'Oyunu durdurdun.',
+  arkadasDurdurdu: 'Arkadaşın oyunu durdurdu.',
+  tamEkran: 'Tam ekran',
+  tamEkrandanCik: 'Tam ekrandan çık',
+  sure: (ms) => {
+    const t = Math.max(0, Math.floor(ms / 1000));
+    const sa = Math.floor(t / 3600);
+    const dk = Math.floor((t % 3600) / 60);
+    const sn = t % 60;
+    const iki = (n) => String(n).padStart(2, '0');
+    return sa ? `${sa}:${iki(dk)}:${iki(sn)}` : `${dk}:${iki(sn)}`;
+  },
+  bittiSure: (s) => `Süre: ${s}`,
   resmiBuyut: 'Resmi büyüt',
   resmiKucult: 'Resmi küçült',
   yerinde: (n, t) => `Yerinde: ${n} / ${t}`,

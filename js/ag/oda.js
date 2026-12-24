@@ -73,6 +73,7 @@ export class HostOda extends OdaTemel {
       if (g.t === oyuncuId) g.t = null;
     }
     this.host.durum.koruma = {};
+    this.host.yenilemeSonrasi();
     this.oturum = new Oturum({
       oyuncuId,
       gonder: (m) => this.yerelMesaj(m),

@@ -1,7 +1,7 @@
 // Oyuncunun kendi tarafı (host da bir oyuncudur).
 // Host'tan gelen olayları uygular, kendi tutmasını iyimser gösterir.
 
-import { bosDurum, olayUygula, kopya, dondur } from './durum.js';
+import { bosDurum, olayUygula, kopya, dondur, gecenSure } from './durum.js';
 import { AYARLAR } from '../ayarlar.js';
 
 export class Oturum {
@@ -122,8 +122,18 @@ export class Oturum {
         break;
       case 'serbest':
       case 'kaydir':
+      case 'dusurdu':
         delete this.birakilan[o.g];
         if (t && t.g === o.g && t.onayli) this.tutma = null;
+        break;
+      case 'zorla':
+      case 'firladi':
+        delete this.birakilan[o.g];
+        if (t && t.g === o.g) this.tutma = null;
+        break;
+      case 'sure':
+        // durunca elimdeki (henüz onaylanmamış) tutma da biter
+        if (o.sure && o.sure.durdu && t && !t.onayli) this.tutma = null;
         break;
       case 'yapboz':
         this.tutma = null;
@@ -175,8 +185,14 @@ export class Oturum {
   tut(gid, hx, hy, konum) {
     const d = this.durum;
     if (this.tutma || d.asama !== 'oyun') return false;
+    if (d.sure && d.sure.durdu) return false;
     const g = d.gruplar[gid];
     if (!g || g.o) return false;
+    // eğreti duran parça tutulmaz: değen el onu fırlatır (host karar verir)
+    if (g.zr) {
+      this.gonder({ t: 'istek', ist: { tur: 'tut', g: gid, no: ++this.istekNo, ox: hx - g.x, oy: hy - g.y, ts: Math.round(this.zamanDamgasi()), yn: d.yapbozNo } });
+      return false;
+    }
     // başkası tutuyorsa ikinci el olarak tutunulur (yer yoksa olmaz)
     if (g.t !== null && (g.t === this.oyuncuId || g.t2 !== null || g.r)) return false;
     // döndürme isteği yoldaysa (bir saniyeden kısa süredir) bekle: konumu değişecek
@@ -242,6 +258,11 @@ export class Oturum {
     }
     this.gonder({ t: 'istek', ist });
     return { g: t.g, x, y };
+  }
+
+  // geçen süre (ms), host saatiyle
+  sureMs() {
+    return gecenSure(this.durum.sure, this.zamanDamgasi());
   }
 
   istekGonder(ist) {

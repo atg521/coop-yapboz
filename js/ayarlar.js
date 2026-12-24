@@ -77,6 +77,8 @@ export const AYARLAR = {
     // 3. aşama, 1. paket: kıpırdamayan el önce parmaklarını tıkırdatır, sonra masaya yatıp uyur.
     // Poz elin sahibinde hesaplanır ve el mesajıyla gider (iki ekranda aynı).
     bosta: { tikirdatma: 20000, uyku: 60000, gerinme: 380, tikDongu: 1600 },
+    // 3. aşama, 2. paket: boş yere (ya da oturmuş parçaya) bu kadar basılı tutunca el bir yeri gösterir
+    gostermeSuresi: 600,
   },
   // 2. aşama: eller çarpışır, büyük kısımlar ağır, son parça iki elle.
   // Hızlar "el boyu / saniye" (ekrandaki el boyuna göre, yakınlaştırmadan bağımsız).
@@ -146,6 +148,20 @@ export const AYARLAR = {
   },
   // Birleşme ve yerine oturma: kısa zıplama ve kenarda parlama (yalnız görüntü).
   birlesme: { sure: 480, buyukSure: 760, buyukParca: 10 },
+  // 3. aşama, 2. paket. Zorla oturtma: tek parça, tahtada uymadığı bir yere arka arkaya üç kez
+  // bırakılırsa (aynı yer, aynı açı, aralar kısa) oraya eğreti girer, biraz sonra fırlar.
+  zorla: {
+    bastirma: 3,
+    aralik: 2500, // iki bastırma arası en çok
+    yakinlik: 0.3, // iki bastırmanın yeri en çok bu kadar ayrı (parça boyu)
+    sure: 4000, // eğreti kalma süresi
+    firlamaYol: [1.4, 2.4], // parça boyu
+    firlamaSure: 760,
+    degme: 0.6, // başka bir parça eğreti parçaya bu kadar yaklaşınca fırlar (parça boyu)
+  },
+  // Yorulan el: ağır kısmı tek elle uzun taşıyan el titrer, sonra kısmı bırakır (yerinde, dağılmadan).
+  // Yalnız iki kişi bağlıyken; ikinci el tutunca hemen geçer.
+  yorgunluk: { enAzParca: 25, uyari: 10000, dusurme: 16000 },
   saka: {
     // Tuşlu şakalar (kapma, vurma, fiske, gıdıklama, beşlik, ters çevirme) şimdilik kapalı:
     // Şakalar menü ayarı değil, oyunun içinden doğan mekanikler olacak (sonraki aşamalar).

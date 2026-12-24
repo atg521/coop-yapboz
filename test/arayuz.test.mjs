@@ -215,7 +215,7 @@ test('arayüz: oda kur, link, katıl, görsel seç, başla, parça taşı', { ti
     return { tamam: mm.asama === 'bitti' && mm.kaplama && mm.kaplama.startsWith('Bitti.'), k: mm.kaplama, a: [hh.asama, mm.asama, hh.oturan, mm.oturan, hh.tutma, hh.hatalar] };
   }, 15000, 'bitti görünmedi');
   h = await host.komut('bilgi');
-  assert.equal(h.kaplama, 'Bitti.');
+  assert.match(h.kaplama, /^Bitti\. Süre: \d+:\d\d$/);
   const once = h.yapbozNo;
   await host.komut('tikla', { el: 'kaplama-dugme' });
   h = await host.komut('bilgi');

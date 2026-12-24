@@ -31,6 +31,39 @@ export class Sahne {
     this.itme = new Map(); // oyuncuId -> {x, y} ellerin birbirinden itilmesi
     this.sonZaman = null;
     this.yavasBitis = new Map(); // gid -> {bitis, tau}  şakalarda yavaş kayma
+    // 3. aşama, 1. paket (yalnız görüntü; olaylar iki ekranda aynı olduğu için iki ekranda aynı)
+    this.kaymalar = new Map(); // gid -> {bas, sure, x0, y0}  fırlatılan grup yavaşlayarak kayar
+    this.ziplar = new Map(); // gid -> {bas, sure}  sarsılmada zıplayan grup
+    this.birlesmeler = new Map(); // gid -> {bas, sure, guc}  birleşme ve oturma
+    this.sarsma = null; // {bas, sure, guc}  masanın sarsılması
+    this.darbeler = new Map(); // oid -> {x, y} ekran px, sönen itme (beşlik, dürtme)
+  }
+
+  // fırlatılan grup: şimdi çizildiği yerden hedefine, yavaşlayarak
+  kaydir(gid, sure, simdi) {
+    this.kaymaSayisi = (this.kaymaSayisi || 0) + 1;
+    const g = this.gorunur.get(gid);
+    this.kaymalar.set(gid, { bas: simdi, sure, x0: g ? g.x : null, y0: g ? g.y : null });
+  }
+
+  zipla(gid, sure, simdi) {
+    this.ziplar.set(gid, { bas: simdi, sure });
+  }
+
+  birlesti(gid, sure, guc, simdi) {
+    this.birlesmeSayisi = (this.birlesmeSayisi || 0) + 1;
+    this.birlesmeler.set(gid, { bas: simdi, sure, guc });
+  }
+
+  sars(guc, sure, simdi) {
+    this.sarsma = { bas: simdi, sure, guc };
+  }
+
+  darbe(oid, dx, dy) {
+    const d = this.darbeler.get(oid) || { x: 0, y: 0 };
+    d.x += dx;
+    d.y += dy;
+    this.darbeler.set(oid, d);
   }
 
   // grup bir süre yavaşça hedefine kaysın (fiske, ele vurma)
@@ -78,8 +111,17 @@ export class Sahne {
     this.sonZaman = simdi;
     const yb = d.yapboz;
     ctx.save();
+    // masa sarsılması: kısa, sönen titreşim (her şey birlikte)
+    if (this.sarsma) {
+      const k = (simdi - this.sarsma.bas) / this.sarsma.sure;
+      if (k >= 1) this.sarsma = null;
+      else {
+        const gen = 7 * this.sarsma.guc * (1 - k) * (1 - k);
+        ctx.translate(Math.sin(k * 38) * gen, Math.cos(k * 31) * gen * 0.7);
+      }
+    }
     ctx.fillStyle = MASA;
-    ctx.fillRect(0, 0, w, h);
+    ctx.fillRect(-20, -20, w + 40, h + 40);
     if (!yb || !kesim) {
       ctx.restore();
       this.elleriCiz(ctx, o, dt);
@@ -134,6 +176,18 @@ export class Sahne {
       } else if (!g || g.a !== a || g.tutulu) {
         // bırakılan grup çizildiği yerden (ağırsa geride kalmış olabilir) yerine kayar
         g = g && g.a === a ? { x: g.x, y: g.y, a } : { x: hedef.x, y: hedef.y, a };
+      } else if (this.kaymalar.has(gid)) {
+        // fırlatma: sabit sürtünmeyle yavaşlar (hız doğrusal azalır)
+        const ky = this.kaymalar.get(gid);
+        if (ky.x0 === null) {
+          ky.x0 = g.x;
+          ky.y0 = g.y;
+        }
+        const t = Math.min(1, (simdi - ky.bas) / ky.sure);
+        const e = 1 - (1 - t) * (1 - t);
+        g.x = ky.x0 + (hedef.x - ky.x0) * e;
+        g.y = ky.y0 + (hedef.y - ky.y0) * e;
+        if (t >= 1) this.kaymalar.delete(gid);
       } else {
         g.x += (hedef.x - g.x) * yk;
         g.y += (hedef.y - g.y) * yk;
@@ -146,6 +200,7 @@ export class Sahne {
       konumlar.set(gid, { x: g.x, y: g.y, a, tutan: hedef.tutan, ikiEl: !!hedef.ikiEl, egim: egimA, merkez });
     }
     for (const gid of [...this.gorunur.keys()]) if (!konumlar.has(gid)) this.gorunur.delete(gid);
+    for (const m of [this.kaymalar, this.ziplar, this.birlesmeler]) for (const gid of [...m.keys()]) if (!konumlar.has(gid) || d.gruplar[gid].t !== null) m.delete(gid);
 
     const herParca = (gid, f) => {
       const gr = d.gruplar[gid];
@@ -194,16 +249,67 @@ export class Sahne {
       herParca(gid, (r, gr, sx, sy, sw, sh, pay, a) => resim(r.golge, sx + uzak, sy + uzak * 1.25, sw, sh, pay, a));
       ctx.globalAlpha = 1;
     };
-    const parca = (gid, kalkik) => {
+    const parca = (gid, kalkik, b = 1, dy = 0) => {
       herParca(gid, (r, gr, sx, sy, sw, sh, pay, a) => {
         const kaynak = gr.r ? r.arka : r.on;
         if (kalkik) resim(kaynak, sx, sy, sw, sh, pay, a, 1.03, -2);
-        else resim(kaynak, sx, sy, sw, sh, pay, a);
+        else resim(kaynak, sx, sy, sw, sh, pay, a, b, dy);
       });
     };
-    for (const g of sira.otur) parca(g, false);
-    for (const g of sira.serbest) golge(g, 2, 0.35);
-    for (const g of sira.serbest) parca(g, false);
+    // zıplama ve birleşme: kısa kalkış (0..1)
+    const kalkis = (gid) => {
+      let l = 0;
+      const z = this.ziplar.get(gid);
+      if (z) {
+        const t = (simdi - z.bas) / z.sure;
+        if (t >= 1) this.ziplar.delete(gid);
+        else l = Math.max(l, Math.sin(t * Math.PI));
+      }
+      const bm = this.birlesmeler.get(gid);
+      if (bm) {
+        const t = (simdi - bm.bas) / bm.sure;
+        if (t >= 1) this.birlesmeler.delete(gid);
+        // önce kısa bir kalkış (sürenin ilk üçte biri), sonra yerine oturur
+        else if (t < 0.34) l = Math.max(l, Math.sin((t / 0.34) * Math.PI) * (0.55 + 0.45 * bm.guc));
+      }
+      return l;
+    };
+    const kalkan = new Map();
+    for (const g of [...sira.otur, ...sira.serbest]) {
+      const l = kalkis(g);
+      if (l > 0) kalkan.set(g, l);
+    }
+    for (const g of sira.otur) if (!kalkan.has(g)) parca(g, false);
+    for (const g of sira.serbest) if (!kalkan.has(g)) golge(g, 2, 0.35);
+    for (const g of sira.serbest) if (!kalkan.has(g)) parca(g, false);
+    // kalkanlar ötekilerin üstünde çizilir
+    for (const [g, l] of kalkan) {
+      const yuk = Math.max(3, yb.s * kam.k * 0.1) * l;
+      golge(g, 2 + yuk * 0.9, 0.3);
+      parca(g, false, 1 + 0.035 * l, -yuk);
+    }
+    // birleşen grubun kenarları bir an parlar
+    if (o.yollar) {
+      for (const [gid, bm] of this.birlesmeler) {
+        const gr = d.gruplar[gid];
+        const kp = konumlar.get(gid);
+        if (!gr || !kp) continue;
+        const t = (simdi - bm.bas) / bm.sure;
+        if (t >= 1) continue;
+        ctx.save();
+        ctx.translate(kp.x * kam.k + kam.ox, kp.y * kam.k + kam.oy);
+        ctx.scale(kam.k, kam.k);
+        ctx.rotate(((kp.a || 0) * Math.PI) / 2);
+        ctx.globalAlpha = Math.max(0, 1 - t) * (0.55 + 0.35 * bm.guc);
+        ctx.strokeStyle = '#fff6d8';
+        ctx.shadowColor = 'rgba(255, 236, 160, 0.95)';
+        ctx.shadowBlur = 6 + 8 * bm.guc;
+        ctx.lineJoin = 'round';
+        ctx.lineWidth = (2 + 2.5 * bm.guc) / kam.k;
+        for (const pid of gr.p) ctx.stroke(o.yollar[pid]);
+        ctx.restore();
+      }
+    }
     for (const g of sira.tutulan) golge(g, 10, 0.25);
     for (const g of sira.tutulan) parca(g, true);
     ctx.restore();
@@ -293,7 +399,19 @@ export class Sahne {
       const ki = 1 - Math.exp(-dt / 35);
       p.x += (it.x - p.x) * ki;
       p.y += (it.y - p.y) * ki;
-      anim.ciz(ctx, { x: e.x + k.x + p.x, y: e.y + k.y + p.y, capa, u, renk: e.renk, saydam: e.saydam ?? 1 });
+      // beşlik ve dürtmede el kısa bir sıçrar, sonra yerine döner
+      const db = this.darbeler.get(e.oid);
+      let bx2 = 0;
+      let by2 = 0;
+      if (db) {
+        bx2 = db.x;
+        by2 = db.y;
+        const sn = Math.exp(-dt / 110);
+        db.x *= sn;
+        db.y *= sn;
+        if (Math.hypot(db.x, db.y) < 0.3) this.darbeler.delete(e.oid);
+      }
+      anim.ciz(ctx, { x: e.x + k.x + p.x + bx2, y: e.y + k.y + p.y + by2, capa, u, renk: e.renk, saydam: e.saydam ?? 1 });
     }
   }
 }

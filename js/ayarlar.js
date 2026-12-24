@@ -74,6 +74,9 @@ export const AYARLAR = {
       vurmaToparlanma: 260,
       sarsilma: 450,
     },
+    // 3. aşama, 1. paket: kıpırdamayan el önce parmaklarını tıkırdatır, sonra masaya yatıp uyur.
+    // Poz elin sahibinde hesaplanır ve el mesajıyla gider (iki ekranda aynı).
+    bosta: { tikirdatma: 20000, uyku: 60000, gerinme: 380, tikDongu: 1600 },
   },
   // 2. aşama: eller çarpışır, büyük kısımlar ağır, son parça iki elle.
   // Hızlar "el boyu / saniye" (ekrandaki el boyuna göre, yakınlaştırmadan bağımsız).
@@ -107,7 +110,42 @@ export const AYARLAR = {
     // son parça: iki kişi bağlıyken yalnız iki el birlikte tutunca oturur
     sonParcaIkiEl: true,
     sonParcaItme: 0.5, // tek elle oturtulmaya çalışılan son parça bu kadar geri itilir (parça boyu)
+    // 3. aşama, 1. paket: iki boş el buluşunca. Biri parça tutuyorsa yukarıdaki çarpma geçerli.
+    beslikHizi: 7, // yaklaşma hızı (el boyu/sn); bunun üstü beşlik
+    beslikBeklemesi: 1500,
+    durtmeHizi: 1.2, // değen elin en az hızı (el boyu/sn); beşlikten yavaşsa dürtme
+    durtmeBeklemesi: 900,
   },
+  // Hızla bırakılan küçük grup masada kayar (host karar verir, iki ekran aynı yolu çizer).
+  // Hız, bırakan tarafın son 100 ms'lik imleç hareketinden ölçülür (el boyu/sn).
+  firlatma: {
+    esik: 12, // bunun altında bırakılan parça olduğu yere düşer (yaklaşık 770 px/sn)
+    enCokParca: 4,
+    taban: 6, // yol = (hız - taban) * katsayi el boyu
+    katsayi: 0.17,
+    enAzYol: 0.8, // parça boyu
+    enCokYol: 6,
+    enCokHiz: 80,
+    kenarPayi: 0.2, // grup masa kenarına bu kadar (parça boyu) yaklaşır, dışarı çıkmaz
+    sureTaban: 220,
+    sureParcaBasi: 110, // ms / parça boyu
+    enCokSure: 900,
+  },
+  // Büyük grup hızla bırakılınca masa sarsılır, yakındaki gevşek küçük parçalar biraz zıplar.
+  sarsinti: {
+    enAzParca: 20,
+    hiz: 5, // el boyu/sn
+    yaricap: 4, // parça boyu, bırakılan grubun parçalarından
+    kayma: 0.35, // en çok kayma (parça boyu)
+    enCokGrup: 3, // bu kadar parçadan büyük gevşek gruplar oynamaz
+    altEsik: 0.9, // bırakılan grubun bir parçasına bundan yakın olan (altında kalan) parça kenara itilir
+    disEsik: 0.95, // itilen parça, grubun parçalarından en az bu kadar uzağa çıkar
+    enCokItme: 4, // parça boyu
+    bekleme: 8000,
+    sure: 380,
+  },
+  // Birleşme ve yerine oturma: kısa zıplama ve kenarda parlama (yalnız görüntü).
+  birlesme: { sure: 480, buyukSure: 760, buyukParca: 10 },
   saka: {
     // Tuşlu şakalar (kapma, vurma, fiske, gıdıklama, beşlik, ters çevirme) şimdilik kapalı:
     // Şakalar menü ayarı değil, oyunun içinden doğan mekanikler olacak (sonraki aşamalar).

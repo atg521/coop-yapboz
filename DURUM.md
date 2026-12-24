@@ -1,6 +1,6 @@
 # DURUM
 
-Son güncelleme: 2026-12-24 ~11:30 (TR)
+Son güncelleme: 2026-12-24 ~14:50 (TR)
 
 ## Biten
 - Aşama 0: araştırma ve plan.
@@ -16,14 +16,16 @@ Son güncelleme: 2026-12-24 ~11:30 (TR)
   - Lobideki şaka ayarı kalktı. Eski tuşlu şakalar (kapma, vurma, fiske, gıdıklama, beşlik, ters çevirme) kapalı, kodları duruyor.
   - Çoğaltılan sekme kendini host sanmıyor.
 - **Yeni plan, 2. aşama (24 Aralık):** eller çarpışır (hızlı gelen el tutan eli düşürür, yavaş değme düşürmez, koruma var), aynı gruba iki el tutunur, ayrı yöne çekince hızlı çeken alır, büyük grup tek elle geriden ve salınarak gelir, iki elle normal, son parça yalnız iki elle oturur. Ayarlar `AYARLAR.eller`.
-- Testler: `npm test`.
+- **3. aşama, 1. paket (24 Aralık):** boştaki el (20 sn'de parmak tıkırdatır, 60 sn'de uyur, dürtünce ya da kıpırdayınca uyanır), beşlik ve dürtme (iki boş el buluşunca; biri parça tutuyorsa çarpma), fırlatma (hızla bırakılan küçük parça masada kayar), masa sarsılması (büyük grup hızla bırakılınca yakındaki gevşek parçalar kayar), birleşme hissi (kısa zıplama ve parlama). Ayrıntı KARARLAR 49-58.
+- Testler: `npm test` (85 test). Görüntü dizileri: `node test/gorsel/paket1-dizi.mjs`.
 
 ## Sıradaki
-- 2. aşamanın gerçek tarayıcıda iki kişiyle denenmesi.
-- 3. aşama (kedi, parça saklama, çay bardağı, rüzgâr, zorla oturtma) ayrı onay bekler.
+- 1. paketin gerçek tarayıcıda iki kişiyle denenmesi.
+- 3. aşamanın 2., 3., 4. paketleri (PLAN-3; yerel taslak) ayrı onay bekler.
 
 ## Bilinen sorunlar ve riskler
 - Bu ortamda tarayıcı yok: DOM akışı happy-dom ile, çizim napi-rs/canvas ile denendi. Gerçek tarayıcıda bağlantı, el boyu ve senkron denendi (iyi).
 - Dokunmatik (iki parmak, ikinci parmakla döndürme) gerçek cihazda denenmedi.
 - Parça sayısı görselin en-boy oranına göre yakın bir ızgara olur (4:3'te 60 → 63).
 - Host yenilemede görselin IndexedDB'den geri gelmesi denenmedi.
+- 1. paket gerçek tarayıcıda denenmedi: fırlatma eşiğinin (12 el boyu/sn) gerçek farede ve dokunmatikte doğru gelip gelmediği, beşliğin kolay çıkıp çıkmadığı, tıkırdatma ve uyku sürelerinin (20/60 sn) uygunluğu ilk denemede ayarlanmalı. Hepsi `js/ayarlar.js` içinde.

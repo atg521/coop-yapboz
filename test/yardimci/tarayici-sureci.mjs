@@ -203,7 +203,7 @@ const olaylar = [];
 const dinleBekle = setInterval(() => {
   if (win.__yapboz) {
     clearInterval(dinleBekle);
-    win.__yapboz.oda.dinle((o) => olaylar.push(o.tip === 'ozel' ? `ozel:${o.mesaj && o.mesaj.t}` : o.tip));
+    win.__yapboz.oda.dinle((o) => olaylar.push(o.tip === 'ozel' ? `ozel:${o.mesaj && o.mesaj.t}` : o.firlat ? `${o.tip}:firlat` : o.tip));
   }
 }, 20);
 
@@ -276,6 +276,12 @@ process.on('message', async (m) => {
           eller: app && app.oyun.kam ? (app.oyun.sonEller || []).map((e) => ({ oid: e.oid, ben: e.ben, x: (e.x - app.oyun.kam.ox) / app.oyun.kam.k, y: (e.y - app.oyun.kam.oy) / app.oyun.kam.k })) : [],
           ben: app ? app.oda.oturum.oyuncuId : null,
           rol: app ? app.rol || null : null,
+          // 3. aşama, 1. paket
+          benimPoz: app ? app.oda.elEk.p || null : null,
+          karsiPoz: app && d ? Object.keys(d.oyuncular).filter((k) => k !== app.oda.oturum.oyuncuId).map((k) => (app.oda.uzakEl(k) || {}).ek || null)[0] ?? null : null,
+          birlesmeSayisi: app && app.oyun.sahne ? app.oyun.sahne.birlesmeSayisi || 0 : 0,
+          kaymaSayisi: app && app.oyun.sahne ? app.oyun.sahne.kaymaSayisi || 0 : 0,
+          gosterilen: app && app.oyun.gosterilen ? [...app.oyun.gosterilen] : [],
         };
         break;
       }
@@ -301,7 +307,7 @@ process.on('message', async (m) => {
           const [x, y] = parcaEkranda(app, k, d.gruplar[k].p[0]);
           return x > 10 && x < o.alanGen - 10 && y > 60 && y < o.h - 10 && o.isabet((x - o.kam.ox) / o.kam.k, (y - o.kam.oy) / o.kam.k, true) === k;
         };
-        const gid = m.g ?? Object.keys(d.gruplar).map(Number).find((k) => d.gruplar[k].t === null && !d.gruplar[k].o && ekranda(k));
+        const gid = m.g ?? Object.keys(d.gruplar).map(Number).find((k) => d.gruplar[k].t === null && !d.gruplar[k].o && (!m.duz || !d.gruplar[k].a) && ekranda(k));
         if (gid === undefined) {
           const ilk = Object.keys(d.gruplar).map(Number).slice(0, 5).map((k) => {
             const [x, y] = parcaEkranda(app, k, d.gruplar[k].p[0]);
@@ -324,6 +330,73 @@ process.on('message', async (m) => {
         const tutuyor = !!app.oda.oturum.tutma;
         if (!m.birakma) olay(t, 'pointerup', { clientX: hedef[0], clientY: hedef[1] });
         c = { gid, tutuyor, sx, sy };
+        break;
+      }
+      case 'buyukGrup': {
+        // test kısayolu (yalnız host): ilk n parçayı bir grup yapıp masada (x, y) ötelemesine koy
+        const h = app.oda.host;
+        const d = h.durum;
+        const yb = d.yapboz;
+        const ids = [];
+        for (let r = 0; r < yb.satir && ids.length < m.n; r++) for (let cc = 0; cc < Math.min(yb.sutun, m.sutun || 5); cc++) if (ids.length < m.n) ids.push(r * yb.sutun + cc);
+        const gs = [...new Set(ids.map((p) => d.parcaGrup[p]))].sort((a, b) => a - b);
+        for (const k of gs) if (d.gruplar[k].a) h.olay({ tip: 'dondu', g: k, o: app.oda.oturum.oyuncuId, a: 0, x: d.gruplar[k].x, y: d.gruplar[k].y });
+        h.olay({ tip: 'birakildi', g: gs[0], hedef: gs[0], hx: m.x ?? yb.masa.x + yb.s * 0.6, hy: m.y ?? yb.masa.y + yb.s * 0.6, birlesen: gs, oturdu: false });
+        c = { g: gs[0] };
+        break;
+      }
+      case 'cizimYeri': {
+        // grubun şu an çizildiği yer (dünya) ve ilk parçasının ekrandaki ortası
+        const o = app.oyun;
+        const d = app.oda.durum;
+        const gr = d.gruplar[m.g];
+        const k = o.sahne.gorunur.get(m.g);
+        let ekran = null;
+        if (gr && k) {
+          const yb = d.yapboz;
+          const pid = gr.p[0];
+          const [x, y] = dondur(k.a || 0, (pid % yb.sutun) * yb.pw + yb.pw / 2, Math.floor(pid / yb.sutun) * yb.ph + yb.ph / 2);
+          ekran = ekrana(o.kam, x + k.x, y + k.y);
+        }
+        c = { k: k ? { x: k.x, y: k.y } : null, ekran, kayma: o.sahne.kaymalar.has(m.g), son: gr ? { x: gr.x, y: gr.y } : null };
+        break;
+      }
+      case 'bostaYap':
+        // el bu kadar ms'dir kıpırdamıyormuş gibi
+        app.oyun.sonHareket = win.performance.now() - m.ms;
+        break;
+      case 'parcaFirlat': {
+        // tek parçalı, ekranda görünen bir gruba bas, kısa tut, sonra hızla sürükleyip hareket ederken bırak
+        const o = app.oyun;
+        const d = app.oda.durum;
+        const ekranda = (k) => {
+          const [x, y] = parcaEkranda(app, k, d.gruplar[k].p[0]);
+          return x > 60 && x < o.alanGen - 360 && y > 260 && y < o.h - 60 && o.isabet((x - o.kam.ox) / o.kam.k, (y - o.kam.oy) / o.kam.k, true) === k;
+        };
+        const gid = m.g ?? Object.keys(d.gruplar).map(Number).find((k) => d.gruplar[k].t === null && !d.gruplar[k].o && d.gruplar[k].p.length === 1 && ekranda(k));
+        if (gid === undefined) throw new Error('fırlatılacak parça yok');
+        const [sx, sy] = parcaEkranda(app, gid, d.gruplar[gid].p[0]);
+        const t = $('tuval');
+        olay(t, 'pointermove', { clientX: sx, clientY: sy });
+        await bekleMs(40);
+        olay(t, 'pointerdown', { clientX: sx, clientY: sy });
+        olay(t, 'pointermove', { clientX: sx + 6, clientY: sy });
+        await bekleMs(m.bekle ?? 400);
+        const adim = Math.max(2, Math.round(m.sure / 8));
+        let x = sx + 6;
+        let y = sy;
+        for (let i = 1; i <= adim; i++) {
+          x = sx + 6 + (m.dx * i) / adim;
+          y = sy + (m.dy * i) / adim;
+          olay(t, 'pointermove', { clientX: x, clientY: y });
+          await bekleMs(m.sure / adim);
+        }
+        if (m.dur) await bekleMs(m.dur);
+        const el = { ...app.oda.oturum.el };
+        const k = app.oda.oturum.grupKonumu(gid);
+        olay(t, 'pointerup', { clientX: x, clientY: y });
+        const b = app.oda.oturum.birakilan[gid];
+        c = { gid, el, sx, sy, ex: x, ey: y, konum: k && { x: k.x, y: k.y }, birakilan: b && { x: b.x, y: b.y } };
         break;
       }
       case 'hepsiniYerlestir': {

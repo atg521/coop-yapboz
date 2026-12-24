@@ -243,6 +243,16 @@ export function olayUygula(d, o) {
       g.r = o.ters;
       break;
     }
+    case 'sarsinti': {
+      // masa sarsıldı: gevşek küçük gruplar biraz kayar (tutulan ya da oturmuş olan oynamaz)
+      for (const k of o.kaymalar) {
+        const g = d.gruplar[k.g];
+        if (!g || g.t !== null || g.o) continue;
+        g.x = k.x;
+        g.y = k.y;
+      }
+      break;
+    }
     case 'kaydir': {
       // şakalar: grup bir yere kayar (tutulmuyorsa)
       const g = d.gruplar[o.g];

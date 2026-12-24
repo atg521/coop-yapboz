@@ -7,8 +7,12 @@ import { AYARLAR } from '../ayarlar.js';
 export class Oturum {
   // gonder(mesaj): istekleri host'a yollar (host'ta doğrudan HostMantik'e gider)
   // zamanDamgasi(): host saatine göre şimdi (tutma yarışını adil karara bağlamak için)
-  constructor({ oyuncuId, gonder, olayDinle, zamanDamgasi }) {
+  // yerelSaat(): bırakma hızını ölçmek için (ms)
+  constructor({ oyuncuId, gonder, olayDinle, zamanDamgasi, yerelSaat }) {
     this.oyuncuId = oyuncuId;
+    this.yerelSaat = yerelSaat || (() => (globalThis.performance ? performance.now() : Date.now()));
+    this.elIzi = []; // son imleç örnekleri [{ t, x, y }] (bırakma hızı için)
+    this.elBoyu = null; // elin ekrandaki boyu, dünya biriminde (ekran söyler)
     this.zamanDamgasi = zamanDamgasi || (() => 0);
     this.gonder = gonder;
     this.olayDinle = olayDinle || (() => {});
@@ -230,7 +234,13 @@ export class Oturum {
     // iki elle tutuluyorsa grup öbür elde kalır: bıraktığım yer gösterilmez
     const ikiEl = g0 && g0.t2 !== null && t.onayli;
     if (!ikiEl) this.birakilan[t.g] = { x, y, a: gr.a, donSayi: t.don || 0 };
-    this.gonder({ t: 'istek', ist: { tur: 'birak', g: t.g, x, y, yn: this.durum.yapbozNo } });
+    const ist = { tur: 'birak', g: t.g, x, y, yn: this.durum.yapbozNo };
+    const h = this.birakmaHizi();
+    if (h.vx || h.vy) {
+      ist.vx = Math.round(h.vx);
+      ist.vy = Math.round(h.vy);
+    }
+    this.gonder({ t: 'istek', ist });
     return { g: t.g, x, y };
   }
 
@@ -244,6 +254,49 @@ export class Oturum {
   elHareket(x, y) {
     this.el.x = x;
     this.el.y = y;
+    const t = this.yerelSaat();
+    const iz = this.elIzi;
+    iz.push({ t, x, y });
+    while (iz.length > 2 && iz[0].t < t - 250) iz.shift();
+  }
+
+  // Bırakma anındaki el hızı (dünya/sn), son imleç örneklerinden. Bırakmadan önce durduysa, örnek
+  // azsa ya da son hareket bir sıçramaysa (ışınlanma, dokunmatikte yeni dokunuş) sıfır.
+  birakmaHizi() {
+    const simdi = this.yerelSaat();
+    let iz = this.elIzi.filter((p) => p.t >= simdi - 150);
+    // sıçrama: ondan öncesine bakılmaz
+    const yb = this.durum.yapboz;
+    const sicrama = 3 * (this.elBoyu || (yb ? yb.s * 0.9 : 100));
+    for (let i = iz.length - 1; i > 0; i--) {
+      if (Math.hypot(iz[i].x - iz[i - 1].x, iz[i].y - iz[i - 1].y) > sicrama) {
+        iz = iz.slice(i);
+        break;
+      }
+    }
+    if (iz.length < 2) return { vx: 0, vy: 0 };
+    const son = iz[iz.length - 1];
+    // el bırakmadan önce durduysa (son örnek eski) sıfır
+    if (simdi - son.t > 60) return { vx: 0, vy: 0 };
+    // ölçüm: son 100 ms (örnek seyrekse en çok 150 ms), en az 25 ms'lik hareket
+    let ilk = iz[0];
+    for (const p of iz) {
+      if (son.t - p.t <= 100) {
+        ilk = p;
+        break;
+      }
+    }
+    if (ilk === son) ilk = iz[iz.length - 2];
+    const dt = (son.t - ilk.t) / 1000;
+    if (dt < 0.025) return { vx: 0, vy: 0 };
+    // yavaşladıysa (son 40 ms, ölçülen hızın %15'inden yavaş) sıfır
+    const yakin = iz.filter((p) => p.t >= son.t - 40);
+    if (yakin.length >= 2) {
+      const a = yakin[0];
+      const dt2 = (son.t - a.t) / 1000;
+      if (dt2 > 0.01 && Math.hypot(son.x - a.x, son.y - a.y) / dt2 < (0.15 * Math.hypot(son.x - ilk.x, son.y - ilk.y)) / dt) return { vx: 0, vy: 0 };
+    }
+    return { vx: (son.x - ilk.x) / dt, vy: (son.y - ilk.y) / dt };
   }
 
   // Çizim için grubun öteleme değeri. uzakEl(oyuncuId) -> {x,y} | null

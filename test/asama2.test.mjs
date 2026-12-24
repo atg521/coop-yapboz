@@ -34,6 +34,7 @@ function tutOrtadan(oda, gid) {
 
 // eli (a -> b) hızla (dünya/sn) götür, 8 ms adımlarla
 function eliGotur(o, oda, a, b, hiz) {
+  a = { x: a.x, y: a.y }; // a, oturumun el nesnesi olabilir (hareketle değişir)
   const L = Math.hypot(b.x - a.x, b.y - a.y);
   const sure = (L / hiz) * 1000;
   const adim = Math.max(1, Math.ceil(sure / 8));

@@ -24,10 +24,35 @@ export const POZLAR = {
   vuran: 0,
   sarsilan: 0,
   beslik: 0,
+  // 3. aşama, 1. paket
+  tikirdatan: 0,
+  uyuyan: 0.2,
+  gerinen: 0,
+  atan: 0,
+  irkilen: 0,
 };
 
+// yolun dışındaki tek kareler (araclar/el-bas.mjs OZEL): poz -> kare adı
+const OZEL_KARE = { beslik: 'yayik', atan: 'yayik', gerinen: 'yayik', irkilen: 'yayik', uyuyan: 'gevsek' };
+const TIK = ['tik1', 'tik2', 'tik3', 'tik4'];
+
 // poz -> elin masadan yüksekliği (0..1): gölge uzaklığı ve büyüklük
-const YUKSEK = { acik: 0.35, uzanan: 0.2, tutan: 0.55, ceken: 0.65, cekisen: 0.55, kalkik: 1, vuran: 0, sarsilan: 0.4, beslik: 0.9 };
+const YUKSEK = {
+  acik: 0.35,
+  uzanan: 0.2,
+  tutan: 0.55,
+  ceken: 0.65,
+  cekisen: 0.55,
+  kalkik: 1,
+  vuran: 0,
+  sarsilan: 0.4,
+  beslik: 1,
+  tikirdatan: 0.12,
+  uyuyan: 0,
+  gerinen: 0.7,
+  atan: 0.6,
+  irkilen: 0.8,
+};
 
 const G = AYARLAR.el.gecis;
 function gecisSuresi(eski, yeni) {
@@ -79,6 +104,7 @@ export class ElAnimasyon {
     this.tasma = 0;
     this.cekisme = 0;
     this.konum = null; // çizilen uç noktası (yumuşatılmış)
+    this.pozZamani = this.zaman; // şimdiki poza geçildiği an (kendi saatiyle)
   }
 
   // dt: ms; x, y: elin uç noktası (ekran px); poz: hedef poz adı
@@ -89,6 +115,7 @@ export class ElAnimasyon {
       this.tau = gecisSuresi(this.poz, poz) / 3;
       if (poz === 'sarsilan') this.sarsinti = 1;
       this.poz = poz;
+      this.pozZamani = this.zaman;
     }
     const k = 1 - Math.exp(-dt / Math.max(this.tau, 1));
     this.t += ((POZLAR[poz] ?? 0) - this.t) * k;
@@ -108,9 +135,28 @@ export class ElAnimasyon {
   ciz(ctx, { x, y, capa, u, renk, saydam = 1 }) {
     resimleriYukle();
     const n = EL.kareler.length;
-    const i = Math.max(0, Math.min(n - 1, Math.round(this.t * (n - 1))));
-    const kare = EL.kareler[i];
-    const olc = (u / BOY0) * (1 + 0.06 * this.z);
+    let i = Math.max(0, Math.min(n - 1, Math.round(this.t * (n - 1))));
+    let kare = EL.kareler[i];
+    // tek kareli pozlar: poza geçişten kısa süre sonra o kare (bilek her karede aynı yerde)
+    const pozda = this.zaman - this.pozZamani;
+    const ozel = EL.ozel || {};
+    let tik = -1;
+    if (this.poz === 'tikirdatan' && ozel.tik1 !== undefined) {
+      // serçe -> işaret sırayla masaya iner, sonra kısa ara
+      const d = (pozda % AYARLAR.el.bosta.tikDongu) / 130;
+      if (d < TIK.length) {
+        tik = Math.floor(d);
+        i = ozel[TIK[tik]];
+        kare = K0;
+      }
+    } else if (OZEL_KARE[this.poz] && ozel[OZEL_KARE[this.poz]] !== undefined && pozda > 45) {
+      i = ozel[OZEL_KARE[this.poz]];
+      kare = K0;
+    }
+    let olc = (u / BOY0) * (1 + 0.06 * this.z);
+    // uyuyan el yavaşça nefes alır
+    if (this.poz === 'uyuyan') olc *= 1 + 0.025 * Math.sin((this.zaman / 3200) * Math.PI * 2);
+    if (this.poz === 'beslik' || this.poz === 'gerinen') olc *= 1 + 0.08 * Math.max(0, 1 - pozda / 300);
     let hx = x;
     let hy = y;
     if (this.sarsinti > 0) {
@@ -126,6 +172,8 @@ export class ElAnimasyon {
     const ileri = Math.atan2(hy - capa.y, hx - capa.x);
     const yan = -this.hiz.x * Math.sin(ileri) + this.hiz.y * Math.cos(ileri);
     aci += Math.max(-0.14, Math.min(0.14, -yan * 0.00012));
+    // uyuyan el masaya yan yatar
+    if (this.poz === 'uyuyan') aci += 0.2 * Math.min(1, pozda / 500);
 
     const cos = Math.cos(aci);
     const sin = Math.sin(aci);
@@ -177,6 +225,50 @@ export class ElAnimasyon {
 
     // örgü manşet: bileğin kesik ucunu örter
     mansetCiz(ctx, { B: [bx, by], d, bw: bilekGen, renk, isik });
+
+    // tıkırdatma: inen parmağın önünde kısa iki çizgi
+    if (tik >= 0) {
+      const uc = ekran(K0.orta);
+      const yanX = -ileriY;
+      const yanY = ileriX;
+      const kay = (tik - 1.5) * 0.17 * u; // serçe (bir yan) -> işaret (öbür yan)
+      const ux2 = uc[0] + yanX * kay + ileriX * 0.06 * u;
+      const uy2 = uc[1] + yanY * kay + ileriY * 0.06 * u;
+      const k = 1 - ((pozda % AYARLAR.el.bosta.tikDongu) % 130) / 130;
+      ctx.globalAlpha = saydam * 0.75 * k;
+      ctx.strokeStyle = '#5c3428';
+      ctx.lineWidth = Math.max(1.2, u * 0.03);
+      ctx.lineCap = 'round';
+      for (const s of [-1, 1]) {
+        const ax = ux2 + yanX * s * 0.07 * u;
+        const ay = uy2 + yanY * s * 0.07 * u;
+        ctx.beginPath();
+        ctx.moveTo(ax + ileriX * 0.03 * u, ay + ileriY * 0.03 * u);
+        ctx.lineTo(ax + ileriX * 0.12 * u + yanX * s * 0.04 * u, ay + ileriY * 0.12 * u + yanY * s * 0.04 * u);
+        ctx.stroke();
+      }
+    }
+    // uyku: elin yanından yükselen "z" harfleri (ekranda hep yukarı doğru, açık kenarlı)
+    if (this.poz === 'uyuyan' && pozda > 400) {
+      const mx = (hx + bx) / 2;
+      const my = (hy + by) / 2;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineJoin = 'round';
+      for (let j = 0; j < 3; j++) {
+        const f = (((this.zaman / 2600 + j / 3) % 1) + 1) % 1;
+        const boy = Math.round(u * (0.32 + 0.22 * f));
+        ctx.globalAlpha = saydam * 0.95 * Math.min(1, Math.sin(f * Math.PI) * 1.6);
+        ctx.font = `bold ${boy}px sans-serif`;
+        const zx = mx + u * (0.45 + 0.35 * f) + Math.sin(f * 6) * u * 0.05;
+        const zy = my - u * (0.25 + 0.75 * f);
+        ctx.strokeStyle = 'rgba(255,250,240,0.9)';
+        ctx.lineWidth = Math.max(2, boy * 0.16);
+        ctx.strokeText('z', zx, zy);
+        ctx.fillStyle = '#3a2a22';
+        ctx.fillText('z', zx, zy);
+      }
+    }
     ctx.restore();
   }
 }

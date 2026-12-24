@@ -41,6 +41,45 @@ const POZLAR = {
 // açık (t=0) -> uzanan (t=0.4) -> tutan (t=1) yolu üzerinde kareler
 const KARELER = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1];
 
+// Yolun dışındaki tek kareler (3. aşama, 1. paket). Atlasın sonuna eklenir; adıyla çizilir.
+// yayik: parmaklar dümdüz ve açık (beşlik, fırlatma, gerinme). gevsek: uyuyan elin yarı kıvrık hâli.
+// tik1-tik4: masada parmak tıkırdatma; sırayla serçe, yüzük, orta, işaret parmağı avuca iner.
+const TIK_TABAN = {
+  thumb: [-0.05, -0.12, -0.12],
+  index: [0, -0.16, -0.16, -0.1],
+  middle: [0, -0.18, -0.18, -0.12],
+  ring: [0, -0.22, -0.2, -0.14],
+  pinky: [0, -0.26, -0.22, -0.16],
+  yay: { thumb: 0, index: 0.03, middle: 0, ring: -0.04, pinky: -0.08 },
+};
+function tik(parmak) {
+  const p = JSON.parse(JSON.stringify(TIK_TABAN));
+  p[parmak] = [0, -0.75, -0.55, -0.3];
+  return p;
+}
+const OZEL = {
+  yayik: {
+    thumb: [0.2, 0.08, 0.05],
+    index: [0, 0.1, 0.04, 0.02],
+    middle: [0, 0.1, 0.04, 0.02],
+    ring: [0, 0.08, 0.04, 0.02],
+    pinky: [0, 0.06, 0.04, 0.02],
+    yay: { thumb: 0.32, index: 0.16, middle: 0, ring: -0.14, pinky: -0.3 },
+  },
+  gevsek: {
+    thumb: [-0.1, -0.2, -0.16],
+    index: [0, -0.26, -0.3, -0.16],
+    middle: [0, -0.3, -0.34, -0.18],
+    ring: [0, -0.34, -0.36, -0.2],
+    pinky: [0, -0.38, -0.36, -0.22],
+    yay: { thumb: -0.1, index: 0.02, middle: 0, ring: -0.02, pinky: -0.05 },
+  },
+  tik1: tik('pinky'),
+  tik2: tik('ring'),
+  tik3: tik('middle'),
+  tik4: tik('index'),
+};
+
 function karisim(a, b, k) {
   const o = { yay: {} };
   for (const p of ['thumb', 'index', 'middle', 'ring', 'pinky']) {
@@ -180,8 +219,8 @@ function kareBas(poz, alan) {
 // tüm karelerin sınırları: önce kaba sınır bul
 function sinir() {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  for (const t of KARELER) {
-    const { eklemMat } = pozla(model, yoldakiPoz(t));
+  for (const poz of [...KARELER.map(yoldakiPoz), ...Object.values(OZEL)]) {
+    const { eklemMat } = pozla(model, poz);
     const { P } = deriUygula(model, eklemMat);
     for (let i = 0; i < P.length; i += 3) {
       const [u, v] = izdus([P[i], P[i + 1], P[i + 2]]);
@@ -194,9 +233,11 @@ function sinir() {
 
 const alan = sinir();
 const kareler = KARELER.map((t) => ({ t, ...kareBas(yoldakiPoz(t), alan) }));
-const atlas = createCanvas(alan.w * kareler.length, alan.h);
+const ozelKareler = Object.entries(OZEL).map(([ad, poz]) => ({ ad, ...kareBas(poz, alan) }));
+const hepsi = [...kareler, ...ozelKareler];
+const atlas = createCanvas(alan.w * hepsi.length, alan.h);
 const actx = atlas.getContext('2d');
-kareler.forEach((k, i) => actx.drawImage(k.tuval, i * alan.w, 0));
+hepsi.forEach((k, i) => actx.drawImage(k.tuval, i * alan.w, 0));
 fs.mkdirSync(CIKTI, { recursive: true });
 fs.writeFileSync(path.join(CIKTI, 'el.png'), atlas.toBuffer('image/png'));
 // gölge resmi: aynı kareler, siyah
@@ -225,8 +266,10 @@ const meta = {
   // bileğin görünen ortası (eklem noktası biraz yana düşüyor); kol buraya bağlanır
   bilekOrtaX: bilekOlcu.orta,
   kareler: kareler.map((k) => ({ t: k.t, bilek: yuvarla(k.bilek), tutma: yuvarla(k.tutma), orta: yuvarla(k.orta) })),
+  // ad -> atlastaki sıra (yolun karelerinden sonra). Bilek her karede aynı yerde: ilk karenin tutma noktasıyla çizilir.
+  ozel: Object.fromEntries(ozelKareler.map((k, i) => [k.ad, kareler.length + i])),
 };
 fs.writeFileSync(path.join(CIKTI, 'el.json'), JSON.stringify(meta, null, 1) + '\n');
 // tarayıcıda ve testlerde içe aktarmak için aynı veri JS modülü olarak
 fs.writeFileSync(path.join(CIKTI, 'el-veri.js'), `// araclar/el-bas.mjs üretti, elle değiştirme\nexport default ${JSON.stringify(meta)};\n`);
-console.log(`el.png ${atlas.width}x${atlas.height}, ${kareler.length} kare, kare ${alan.w}x${alan.h}`);
+console.log(`el.png ${atlas.width}x${atlas.height}, ${hepsi.length} kare, kare ${alan.w}x${alan.h}`);

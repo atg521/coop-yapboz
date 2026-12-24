@@ -78,6 +78,7 @@ export class HostOda extends OdaTemel {
       gonder: (m) => this.yerelMesaj(m),
       olayDinle: (o) => this.bildir(o),
       zamanDamgasi: () => this.saat(),
+      yerelSaat: () => this.saat(),
     });
     this.oturum.durumAl(this.host.anlikDurum());
     this.host.oyuncuGeldi(oyuncuId);
@@ -217,6 +218,7 @@ export class MisafirOda extends OdaTemel {
       },
       olayDinle: (o) => this.bildir(o),
       zamanDamgasi: () => this.saat() + this.saatFarki.fark,
+      yerelSaat: () => this.saat(),
     });
   }
 

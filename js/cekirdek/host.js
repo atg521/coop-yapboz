@@ -4,6 +4,8 @@ import { olayUygula, birakmaSonucu, hepsiOturdu, yapbozKur, kopya, RENKLER, yuva
 import { AYARLAR } from '../ayarlar.js';
 
 const E = AYARLAR.eller;
+const F = AYARLAR.firlatma;
+const S = AYARLAR.sarsinti;
 
 const sonlu = (v) => typeof v === 'number' && Number.isFinite(v);
 
@@ -30,11 +32,18 @@ export class HostMantik {
     this.temasZamani = new Map(); // "a:b" -> son temas olayı
     this.ayrilma = new Map(); // gid -> ayrı kalmaya başladığı zaman (iki elle tutarken)
     this.tutYasak = new Map(); // "oid:gid" -> bitiş (çekiştirmede kaybeden)
+    // 3. aşama, 1. paket
+    this.beslikZamani = new Map(); // "a|b" -> son beşlik
+    this.durtmeZamani = new Map(); // "a|b" -> son dürtme
+    this.sarsintiZamani = -Infinity;
+    this.ikiElBaslangic = new Map(); // gid -> ikinci elin tutunduğu an (host saati)
+    this.rnd = Math.random;
   }
 
   olay(o) {
     o.sira = this.durum.sira + 1;
     olayUygula(this.durum, o);
+    if (o.tip === 'tutuldu2') this.ikiElBaslangic.set(o.g, this.saat());
     if (o.tip === 'tutuldu' || o.tip === 'tutuldu2' || o.tip === 'elCekti' || (o.tip === 'cekismeSonu' && !o.iptal)) this.tutulduSira[o.g] = o.sira;
     this.yayinla(o);
     return o;
@@ -133,9 +142,15 @@ export class HostMantik {
   }
 
   // el hızı (dünya/sn), son hizPenceresi ms'lik harekete göre
-  elHizi(oid, pencere = E.hizPenceresi) {
-    const g = this.elGecmis.get(oid);
+  // an: bu zamandaki hız (verilmezse son örnekteki)
+  elHizi(oid, pencere = E.hizPenceresi, an) {
+    let g = this.elGecmis.get(oid);
     if (!g || g.length < 2) return { v: 0, vx: 0, vy: 0 };
+    if (an !== undefined && an < g[g.length - 1].ts) {
+      const i = g.findIndex((p) => p.ts > an);
+      g = g.slice(0, Math.max(1, i));
+      if (g.length < 2) return { v: 0, vx: 0, vy: 0 };
+    }
     const son = g[g.length - 1];
     if (son.z) return { v: 0, vx: 0, vy: 0 };
     let ilk = son;
@@ -275,7 +290,7 @@ export class HostMantik {
           return;
         }
         if (g.t !== oid) return;
-        this.birakIsle(oid, ist.g, ist.x, ist.y);
+        this.birakIsle(oid, ist.g, ist.x, ist.y, sonlu(ist.vx) && sonlu(ist.vy) ? { vx: ist.vx, vy: ist.vy } : null);
         break;
       }
       case 'cevir': {
@@ -354,7 +369,9 @@ export class HostMantik {
     if (t.birak) this.birakIsle(oid, ist.g, t.birak.x, t.birak.y);
   }
 
-  birakIsle(oid, gid, bx, by) {
+  // hiz: bırakan elin bırakma anındaki hızı (dünya/sn, bırakan tarafın ölçümü). Hızlıysa küçük grup kayar,
+  // büyük grup masayı sarsar.
+  birakIsle(oid, gid, bx, by, hiz = null) {
     const d = this.durum;
     // grubun ortası masanın dışına çıkmasın (döndürülmüş grupta da)
     const m = d.yapboz.masa;
@@ -363,10 +380,41 @@ export class HostMantik {
     const [rx, ry] = dondur(g0.a || 0, cx, cy);
     const px = Math.min(Math.max(bx + rx, m.x), m.x + m.w);
     const py = Math.min(Math.max(by + ry, m.y), m.y + m.h);
-    const x = px - rx;
-    const y = py - ry;
+    let x = px - rx;
+    let y = py - ry;
     if (this.sakaHost) this.sakaHost.grupBirakildi(gid);
+    const boy = this.elBoyuAl(oid);
+    let vEl = 0;
+    let ux = 0;
+    let uy = 0;
+    if (hiz) {
+      const v = Math.hypot(hiz.vx, hiz.vy);
+      vEl = Math.min(F.enCokHiz, v / boy);
+      if (v > 0) {
+        ux = hiz.vx / v;
+        uy = hiz.vy / v;
+      }
+    }
+    // fırlatma: küçük grup bırakıldığı yönde kayar
+    let firlat = null;
+    // bırakılan yerde oturuyor ya da birleşiyorsa kaymaz: oyuncu oraya nişan almıştır
+    const yerinde = () => {
+      const s0 = birakmaSonucu(d, gid, yuvarla(x), yuvarla(y));
+      return s0.oturdu || s0.birlesen.length > 1;
+    };
+    if (vEl >= F.esik && g0.p.length <= F.enCokParca && !yerinde()) {
+      const yb = d.yapboz;
+      const yol = Math.min(F.enCokYol * yb.s, Math.max(F.enAzYol * yb.s, (vEl - F.taban) * F.katsayi * boy));
+      const son = this.kaymaSonu(g0, x, y, ux, uy, yol);
+      const gidilen = Math.hypot(son.x - x, son.y - y);
+      if (gidilen > 0.05 * yb.s) {
+        firlat = { o: oid, x0: yuvarla(x), y0: yuvarla(y), sure: Math.round(Math.min(F.enCokSure, F.sureTaban + (F.sureParcaBasi * gidilen) / yb.s)) };
+        x = son.x;
+        y = son.y;
+      }
+    }
     const s = birakmaSonucu(d, gid, yuvarla(x), yuvarla(y));
+    if (firlat) s.firlat = firlat;
     // son parça: iki kişi bağlıyken tek elle oturmaz, biraz geri itilir
     if (s.oturdu && E.sonParcaIkiEl && this.bagliSayisi() >= 2 && this.tamamlarMi(s)) {
       const yb = d.yapboz;
@@ -381,11 +429,233 @@ export class HostMantik {
       const it = E.sonParcaItme * yb.s;
       const ux = Math.min(Math.max(x + rx + dx * it, m.x), m.x + m.w) - rx;
       const uy = Math.min(Math.max(y + ry + dy * it, m.y), m.y + m.h) - ry;
-      this.olay({ tip: 'birakildi', g: gid, hedef: gid, hx: yuvarla(ux), hy: yuvarla(uy), birlesen: [gid], oturdu: false, sonParca: true, o: oid });
+      const o = { tip: 'birakildi', g: gid, hedef: gid, hx: yuvarla(ux), hy: yuvarla(uy), birlesen: [gid], oturdu: false, sonParca: true, o: oid };
+      if (firlat) o.firlat = firlat;
+      this.olay(o);
       return;
     }
+    // sarsılma için çarpma yeri: bırakılan grubun parça ortaları (birleşmeden önceki yeriyle)
+    const sarsar = vEl >= S.hiz && g0.p.length >= S.enAzParca && this.saat() - this.sarsintiZamani >= S.bekleme;
+    const darbe = sarsar ? this.parcaOrtalari(g0, x, y) : null;
     this.olay({ tip: 'birakildi', g: gid, ...s });
-    if (hepsiOturdu(d)) this.olay({ tip: 'asama', asama: 'bitti' });
+    if (hepsiOturdu(d)) {
+      this.olay({ tip: 'asama', asama: 'bitti' });
+      return;
+    }
+    if (sarsar) this.sarsintiUygula(oid, darbe, new Set(s.birlesen.concat([s.hedef])));
+  }
+
+  // grubun parçalarının dünya ortaları, grup (x, y)'deyken
+  parcaOrtalari(g, x, y) {
+    const yb = this.durum.yapboz;
+    return g.p.map((pid) => {
+      const c = pid % yb.sutun;
+      const r = (pid - c) / yb.sutun;
+      const [px, py] = dondur(g.a || 0, c * yb.pw + yb.pw / 2, r * yb.ph + yb.ph / 2);
+      return { x: px + x, y: py + y };
+    });
+  }
+
+  // grubun sınır kutusu, ötelemeye göre (döndürülmüş hücre köşeleri)
+  grupKutusu(g) {
+    const yb = this.durum.yapboz;
+    let x0 = Infinity;
+    let y0 = Infinity;
+    let x1 = -Infinity;
+    let y1 = -Infinity;
+    for (const pid of g.p) {
+      const c = pid % yb.sutun;
+      const r = (pid - c) / yb.sutun;
+      for (const [kx, ky] of [
+        [c * yb.pw, r * yb.ph],
+        [(c + 1) * yb.pw, r * yb.ph],
+        [c * yb.pw, (r + 1) * yb.ph],
+        [(c + 1) * yb.pw, (r + 1) * yb.ph],
+      ]) {
+        const [qx, qy] = dondur(g.a || 0, kx, ky);
+        x0 = Math.min(x0, qx);
+        y0 = Math.min(y0, qy);
+        x1 = Math.max(x1, qx);
+        y1 = Math.max(y1, qy);
+      }
+    }
+    return { x0, y0, x1, y1 };
+  }
+
+  // grup (x, y)'deyken bütünüyle masada mı (kenar payıyla)
+  masadaMi(kutu, x, y) {
+    const m = this.durum.yapboz.masa;
+    const pay = F.kenarPayi * this.durum.yapboz.s;
+    return x + kutu.x0 >= m.x + pay && y + kutu.y0 >= m.y + pay && x + kutu.x1 <= m.x + m.w - pay && y + kutu.y1 <= m.y + m.h - pay;
+  }
+
+  // grubun bir parçası oturmuş bir parçanın üstüne mi geliyor (orada görünse de kaybolmuş gibi durur)
+  oturmusUstunde(g, x, y) {
+    const d = this.durum;
+    const yb = d.yapboz;
+    // parçanın ortası ve çevresindeki dört nokta: parçanın çoğu oturmuş bir hücrenin üstünde mi
+    const dx = yb.pw * 0.3;
+    const dy = yb.ph * 0.3;
+    for (const p of this.parcaOrtalari(g, x, y)) {
+      for (const [ex, ey] of [
+        [0, 0],
+        [-dx, 0],
+        [dx, 0],
+        [0, -dy],
+        [0, dy],
+      ]) {
+        const qx = p.x + ex;
+        const qy = p.y + ey;
+        if (qx < 0 || qy < 0 || qx >= yb.gen || qy >= yb.yuk) continue;
+        const hucre = Math.floor(qy / yb.ph) * yb.sutun + Math.floor(qx / yb.pw);
+        const hg = d.gruplar[d.parcaGrup[hucre]];
+        if (hg && hg.o) return true;
+      }
+    }
+    return false;
+  }
+
+  // Fırlatılan grubun durduğu yer: yol boyunca masadan çıkmaz (kenarda durur), oturmuş parçaların
+  // üstünde durmaz (biraz ileri ya da geri kayar).
+  kaymaSonu(g, x, y, ux, uy, yol) {
+    const s = this.durum.yapboz.s;
+    const kutu = this.grupKutusu(g);
+    const adim = 0.1 * s;
+    const masada = this.masadaMi(kutu, x, y);
+    const nokta = (t) => ({ x: yuvarla(x + ux * t), y: yuvarla(y + uy * t) });
+    // masada kaldığı en uzak yer (başta masa dışındaysa kayma yok)
+    let son = 0;
+    if (masada) {
+      for (let t = adim; t <= yol * 1.4 + 1e-9; t += adim) {
+        const p = nokta(t);
+        if (!this.masadaMi(kutu, p.x, p.y)) break;
+        son = t;
+      }
+    }
+    const hedef = Math.min(son, yol);
+    const uygun = (t) => !this.oturmusUstunde(g, nokta(t).x, nokta(t).y);
+    let t = hedef;
+    if (!uygun(t)) {
+      let bulunan = null;
+      // önce ileri (en çok yolun 1,4 katı), sonra geri
+      for (let u = hedef + adim; u <= son + 1e-9; u += adim) {
+        if (uygun(u)) {
+          bulunan = u;
+          break;
+        }
+      }
+      if (bulunan === null) {
+        for (let u = hedef - adim; u > 0; u -= adim) {
+          if (uygun(u)) {
+            bulunan = u;
+            break;
+          }
+        }
+      }
+      t = bulunan === null ? 0 : bulunan;
+    }
+    return nokta(t);
+  }
+
+  // Masa sarsılır: bırakılan büyük grubun çevresindeki gevşek küçük gruplar ondan uzağa biraz kayar.
+  // Oturmuş, tutulan ve büyük gruplar oynamaz. Yeni yer, başka gevşek parçaların üstüne gelmeyecek
+  // şekilde birkaç yön denenerek seçilir.
+  sarsintiUygula(oid, darbe, haric) {
+    const d = this.durum;
+    const yb = d.yapboz;
+    const s = yb.s;
+    const R = S.yaricap * s;
+    this.sarsintiZamani = this.saat();
+    const ortalar = new Map();
+    for (const [k, g] of Object.entries(d.gruplar)) {
+      const gid = Number(k);
+      if (g.o || haric.has(gid)) continue;
+      const [cx, cy] = grupOrtasi(yb, g);
+      const [rx, ry] = dondur(g.a || 0, cx, cy);
+      ortalar.set(gid, { x: g.x + rx, y: g.y + ry, rx, ry });
+    }
+    const kaymalar = [];
+    for (const [gid, c] of ortalar) {
+      const g = d.gruplar[gid];
+      if (g.t !== null || g.t2 !== null || g.p.length > S.enCokGrup) continue;
+      let enYakin = null;
+      let L = Infinity;
+      for (const p of darbe) {
+        const l = Math.hypot(c.x - p.x, c.y - p.y);
+        if (l < L) {
+          L = l;
+          enYakin = p;
+        }
+      }
+      if (!enYakin || L > R) continue;
+      const kutu = this.grupKutusu(g);
+      // bırakılan grubun altında kalan parça kenara itilir (altında gömülü kalmasın); öteki parçalar
+      // biraz zıplayıp kayar
+      const altinda = L < S.altEsik * s;
+      let mx0 = 0;
+      let my0 = 0;
+      for (const p of darbe) {
+        mx0 += p.x;
+        my0 += p.y;
+      }
+      mx0 /= darbe.length;
+      my0 /= darbe.length;
+      const kaynak = altinda ? { x: mx0, y: my0 } : enYakin;
+      const dx0 = c.x - kaynak.x;
+      const dy0 = c.y - kaynak.y;
+      const aci0 = Math.hypot(dx0, dy0) > 1e-6 ? Math.atan2(dy0, dx0) : this.rnd() * Math.PI * 2;
+      const boy = S.kayma * s * (0.45 + 0.55 * (1 - L / R)) * (0.7 + 0.3 * this.rnd());
+      const enUzak = (ncx, ncy) => {
+        let l = Infinity;
+        for (const p of darbe) l = Math.min(l, Math.hypot(ncx - p.x, ncy - p.y));
+        return l;
+      };
+      let enIyi = null;
+      const sapmalar = [0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05, 1.4, -1.4, 1.9, -1.9];
+      for (const sapma of sapmalar) {
+        const a = aci0 + sapma + (this.rnd() - 0.5) * 0.2;
+        let yol0 = boy;
+        if (altinda) {
+          // grubun dışına çıkana kadar (en çok enCokItme)
+          yol0 = 0;
+          while (yol0 < S.enCokItme * s && enUzak(c.x + Math.cos(a) * yol0, c.y + Math.sin(a) * yol0) < S.disEsik * s) yol0 += 0.15 * s;
+          yol0 += 0.1 * s;
+        }
+        for (const ek of altinda ? [0, 0.5, 1] : [0, 0.25]) {
+          const yol = Math.min(altinda ? S.enCokItme * s : S.kayma * s, yol0 + ek * s);
+          const nx = g.x + Math.cos(a) * yol;
+          const ny = g.y + Math.sin(a) * yol;
+          if (!this.masadaMi(kutu, nx, ny)) continue;
+          const ncx = nx + c.rx;
+          const ncy = ny + c.ry;
+          // kalabalık: başka gevşek grup ortalarına ve bırakılan grubun parçalarına yakınlık
+          let ceza = 0;
+          for (const [h, o] of ortalar) {
+            if (h === gid || d.gruplar[h].t !== null) continue;
+            const l = Math.hypot(ncx - o.x, ncy - o.y);
+            if (l < 0.85 * s) ceza += 0.85 * s - l;
+            if (l < 0.5 * s) ceza += s; // üst üste: çok kötü
+          }
+          const ld = enUzak(ncx, ncy);
+          if (ld < S.disEsik * s) ceza += (S.disEsik * s - ld) * 3;
+          if (this.oturmusUstunde(g, nx, ny)) ceza += s;
+          const puan = ceza + Math.abs(sapma) * 0.05 * s + yol * 0.05;
+          if (!enIyi || puan < enIyi.puan) enIyi = { puan, x: nx, y: ny };
+        }
+      }
+      if (!enIyi) continue;
+      kaymalar.push({ g: gid, x: yuvarla(enIyi.x), y: yuvarla(enIyi.y) });
+      // sonraki gruplar bu grubun yeni yerini hesaba katsın
+      c.x = enIyi.x + c.rx;
+      c.y = enIyi.y + c.ry;
+    }
+    let mx = 0;
+    let my = 0;
+    for (const p of darbe) {
+      mx += p.x;
+      my += p.y;
+    }
+    this.olay({ tip: 'sarsinti', o: oid, x: yuvarla(mx / darbe.length), y: yuvarla(my / darbe.length), kaymalar, sure: S.sure });
   }
 
   // Grubu 90° saat yönünde döndür. Tutan, tuttuğu grubu elinin etrafında; boştaki grubu herkes
@@ -458,7 +728,14 @@ export class HostMantik {
     const a = this.elSon(g.t);
     const b = this.elSon(g.t2);
     if (!a || !b) return;
-    const k = this.ikiElKonumu(g, Math.min(a.ts, b.ts, ts));
+    const an = Math.min(a.ts, b.ts, ts);
+    // ikinci el tutunmadan önceki ana bakılmaz: o an ikinci el başka yerdeydi (gecikmeli örnek)
+    const t0 = this.ikiElBaslangic.get(gid);
+    if (t0 !== undefined && an < t0) {
+      this.ayrilma.delete(gid);
+      return;
+    }
+    const k = this.ikiElKonumu(g, an);
     if (!k) return;
     if (k.ayrilik <= E.cekismeAyrilmasi * s) {
       this.ayrilma.delete(gid);
@@ -483,39 +760,97 @@ export class HostMantik {
   // aynı andaki yerleriyle karşılaştırılır; iki tarafın gecikmesi farklı olsa da adil olsun diye.
   carpismaKontrol(oid, once, son) {
     const simdi = this.saat();
-    if ((this.carpmaZamani.get(oid) || 0) > simdi) return;
+    const carpabilir = (this.carpmaZamani.get(oid) || 0) <= simdi;
     const boyA = this.elBoyuAl(oid);
     const hiz = this.elHizi(oid);
     const hizEl = hiz.v / boyA;
-    if (hizEl < E.carpmaHizi * 0.5) return;
     for (const [hedef, p] of Object.entries(this.durum.oyuncular)) {
       if (hedef === oid || !p.bagli || !this.elGecmis.has(hedef)) continue;
       const boyB = this.elBoyuAl(hedef);
       const esik = E.temasMesafesi * (boyA + boyB) * 0.5;
       // hareket parçası üzerinde birkaç noktada, karşı elin o anki yeri
       let enYakin = Infinity;
+      let ilk = Infinity;
+      let temas = null;
       for (let i = 0; i <= 4; i++) {
         const k = i / 4;
         const ts = once.ts + (son.ts - once.ts) * k;
         const ax = once.x + (son.x - once.x) * k;
         const ay = once.y + (son.y - once.y) * k;
         const b = this.elZamaninda(hedef, ts);
-        if (b) enYakin = Math.min(enYakin, Math.hypot(ax - b.x, ay - b.y));
+        if (!b) continue;
+        const l = Math.hypot(ax - b.x, ay - b.y);
+        if (i === 0) ilk = l;
+        if (l < enYakin) {
+          enYakin = l;
+          temas = { ax, ay, bx: b.x, by: b.y, ts };
+        }
       }
       if (enYakin > esik) continue;
       const gid = this.tuttugu(hedef);
+      const benim = this.tuttugu(oid);
+      // iki el de boş: beşlik ya da dürtme (yalnız temas başlarken; zaten değiyorlarsa bir şey olmaz)
+      if (gid === null && benim === null) {
+        if (ilk > esik && !this.bekleyenTalebi(oid) && !this.bekleyenTalebi(hedef)) {
+          // elin hızı: son hareket parçasının hızı ya da pencere hızı, hangisi büyükse (örnekler seyrek
+          // gelince pencere, eli durmuş gösterebilir)
+          const dt = (son.ts - once.ts) / 1000;
+          let h = hiz;
+          if (dt > 0.005) {
+            const vx = (son.x - once.x) / dt;
+            const vy = (son.y - once.y) / dt;
+            const v = Math.hypot(vx, vy);
+            if (v > hiz.v) h = { v, vx, vy };
+          }
+          this.bosElTemasi(oid, hedef, h, (boyA + boyB) / 2, temas);
+        }
+        continue;
+      }
+      if (!carpabilir || hizEl < E.carpmaHizi * 0.5) continue;
       const korumali = (this.durum.koruma[hedef] || 0) > simdi;
-      if (hizEl >= E.carpmaHizi && gid !== null && !korumali && gid !== this.tuttugu(oid)) {
+      if (hizEl >= E.carpmaHizi && gid !== null && !korumali && gid !== benim) {
         this.carpmaUygula(oid, hedef, gid, hiz);
         return;
       }
       // düşürmeyen değme: yalnız el sarsılır (görüntü), ara ara
       const anahtar = `${oid}:${hedef}`;
-      if (hizEl >= E.carpmaHizi * 0.5 && (this.temasZamani.get(anahtar) || 0) + 700 < simdi) {
+      if ((this.temasZamani.get(anahtar) || 0) + 700 < simdi) {
         this.temasZamani.set(anahtar, simdi);
         this.olay({ tip: 'temas', o: oid, h: hedef, guclu: hizEl >= E.carpmaHizi });
       }
     }
+  }
+
+  // İki boş el buluştu. Yaklaşma hızı yüksekse beşlik (ikisi de geri seker), yavaşsa dürtme
+  // (değilen el irkilir). Yaklaşma hızı iki elin hızlarından: biri dururken öteki hızlı gelse de olur.
+  bosElTemasi(oid, hedef, hiz, boy, temas) {
+    const simdi = this.saat();
+    // karşı elin hızı, temas anında (onun örnekleri gecikmeli gelir; şimdiki hızı başka bir anın hızı olabilir)
+    const hb = this.elHizi(hedef, E.hizPenceresi, temas.ts);
+    let nx = temas.bx - temas.ax;
+    let ny = temas.by - temas.ay;
+    const L = Math.hypot(nx, ny);
+    if (L > 1e-6) {
+      nx /= L;
+      ny /= L;
+    } else {
+      const v = hiz.v || 1;
+      nx = hiz.vx / v;
+      ny = hiz.vy / v;
+    }
+    const yaklasma = ((hiz.vx - hb.vx) * nx + (hiz.vy - hb.vy) * ny) / boy;
+    const cift = oid < hedef ? `${oid}|${hedef}` : `${hedef}|${oid}`;
+    if (yaklasma >= E.beslikHizi) {
+      if ((this.beslikZamani.get(cift) ?? -Infinity) + E.beslikBeklemesi > simdi) return;
+      this.beslikZamani.set(cift, simdi);
+      this.durtmeZamani.set(cift, simdi);
+      this.olay({ tip: 'beslik', o: [oid, hedef], x: yuvarla((temas.ax + temas.bx) / 2), y: yuvarla((temas.ay + temas.by) / 2), dx: yuvarla(nx), dy: yuvarla(ny) });
+      return;
+    }
+    if (hiz.v / boy < E.durtmeHizi || yaklasma <= 0) return;
+    if ((this.durtmeZamani.get(cift) ?? -Infinity) + E.durtmeBeklemesi > simdi) return;
+    this.durtmeZamani.set(cift, simdi);
+    this.olay({ tip: 'durtme', o: oid, h: hedef, dx: yuvarla(nx), dy: yuvarla(ny) });
   }
 
   carpmaUygula(oid, hedef, gid, hiz) {

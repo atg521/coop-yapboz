@@ -44,6 +44,7 @@ export class HostMantik {
     this.elGecmis = new Map(); // oid -> [{ ts, x, y }]
     this.elBoyu = new Map(); // oid -> el boyu (dünya birimi)
     this.carpmaZamani = new Map(); // oid -> çarpabileceği en erken zaman
+    this.kayanlar = new Map(); // gid -> fırlatılıp kayan parça {x0, y0, x1, y1, bas, sure, o}
     this.temasZamani = new Map(); // "a:b" -> son temas olayı
     this.ayrilma = new Map(); // gid -> ayrı kalmaya başladığı zaman (iki elle tutarken)
     this.tutYasak = new Map(); // "oid:gid" -> bitiş (çekiştirmede kaybeden)
@@ -579,7 +580,10 @@ export class HostMantik {
       const son = this.kaymaSonu(g0, x, y, ux, uy, yol);
       const gidilen = Math.hypot(son.x - x, son.y - y);
       if (gidilen > 0.05 * yb.s) {
-        firlat = { o: oid, x0: yuvarla(x), y0: yuvarla(y), sure: Math.round(Math.min(F.enCokSure, F.sureTaban + (F.sureParcaBasi * gidilen) / yb.s)) };
+        // sabit sürtünmeyle yavaşlar: yol = v0 * süre / 2
+        const v0 = Math.max(1e-6, vEl * boy * F.baslangicHizi);
+        const sure = Math.round(Math.min(F.enCokSure, Math.max(F.enAzSure, ((2 * gidilen) / v0) * 1000)));
+        firlat = { o: oid, x0: yuvarla(x), y0: yuvarla(y), sure };
         x = son.x;
         y = son.y;
       }
@@ -617,6 +621,8 @@ export class HostMantik {
     }
     if (sarsar) this.sarsintiUygula(oid, darbe, new Set(s.birlesen.concat([s.hedef])));
     if (!firlat) this.bastirmaKontrol(oid, gid, s);
+    // kayan parça: yolda boş bir el değerse orada durur (oturan ya da birleşen parça durmaz)
+    if (firlat && !s.oturdu && s.birlesen.length <= 1 && s.hedef === gid) this.kayanlar.set(gid, { ...firlat, x1: x, y1: y, bas: this.saat() });
   }
 
   // --- zorla oturtma ---
@@ -975,6 +981,7 @@ export class HostMantik {
         this.cekismeKontrol(gid, zaman);
       }
     }
+    if (gid === null && this.kayanlar.size && this.durum.asama === 'oyun') this.kayanKontrol(oid, once, { ts: zaman, x, y });
     if (once && !sicrama && this.durum.asama === 'oyun') {
       this.carpismaKontrol(oid, once, { ts: zaman, x, y });
       const son = { ts: zaman, x, y };
@@ -983,6 +990,44 @@ export class HostMantik {
       this.sinekElKontrol(oid, once, son);
     }
     if (this.durum.asama === 'oyun') this.eleleKontrol(oid);
+  }
+
+  // Kayan (fırlatılmış) parçanın şimdiki yeri: sabit sürtünmeyle yavaşlar (görüntüdeki kaymayla aynı eğri)
+  kayanYeri(k, simdi) {
+    const t = Math.max(0, Math.min(1, (simdi - k.bas) / k.sure));
+    const e = 1 - (1 - t) * (1 - t);
+    return { x: k.x0 + (k.x1 - k.x0) * e, y: k.y0 + (k.y1 - k.y0) * e, t };
+  }
+
+  // Boş el kayan parçaya değerse parça orada durur. El örneği seyrek gelir: son iki örnek arasındaki
+  // yolun parçaya en yakın yeri yoklanır.
+  kayanKontrol(oid, once, son) {
+    const d = this.durum;
+    const yb = d.yapboz;
+    const simdi = this.saat();
+    for (const [gid, k] of this.kayanlar) {
+      const g = d.gruplar[gid];
+      if (!g || g.t !== null || g.o || simdi >= k.bas + k.sure) {
+        this.kayanlar.delete(gid);
+        continue;
+      }
+      if (oid === k.o && simdi - k.bas < F.atanBekleme) continue;
+      const p = this.kayanYeri(k, simdi);
+      const [cx, cy] = grupOrtasi(yb, g);
+      const [rx, ry] = dondur(g.a || 0, cx, cy);
+      const mx = p.x + rx;
+      const my = p.y + ry;
+      const a = once || son;
+      const ax = son.x - a.x;
+      const ay = son.y - a.y;
+      const L2 = ax * ax + ay * ay;
+      const u = L2 > 0 ? Math.max(0, Math.min(1, ((mx - a.x) * ax + (my - a.y) * ay) / L2)) : 1;
+      const l = Math.hypot(a.x + ax * u - mx, a.y + ay * u - my);
+      const esik = F.durdurmaPayi * yb.s * Math.sqrt(g.p.length) + 0.5 * this.elBoyuAl(oid);
+      if (l > esik) continue;
+      this.kayanlar.delete(gid);
+      this.olay({ tip: 'durduruldu', g: gid, o: oid, x: yuvarla(p.x), y: yuvarla(p.y) });
+    }
   }
 
   // Ağır kısmı tek elle uzun taşıyan el önce yorulur (uyarı), sonra kısmı olduğu yere bırakır.

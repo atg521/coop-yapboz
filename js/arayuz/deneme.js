@@ -156,6 +156,19 @@ export class IkinciEl {
       } else ot.elHareket(ot.el.x + (dx / L) * yol, ot.el.y + (dy / L) * yol);
       this.sonHareket = simdi;
     }
+    // atış: bana yeterince yaklaşınca hızla giderken bırakır, sonra biraz daha gidip durur
+    if (this.atis) {
+      const e = this.benimElim();
+      const l = Math.hypot(e.x - ot.el.x, e.y - ot.el.y);
+      if (!ot.tutma) this.atis = null;
+      else if (l <= this.atis.mesafe) {
+        ot.birak();
+        this.atis = null;
+        const ux = (e.x - ot.el.x) / (l || 1);
+        const uy = (e.y - ot.el.y) / (l || 1);
+        this.git(ot.el.x + ux * 0.8 * this.boy(), ot.el.y + uy * 0.8 * this.boy(), 8);
+      }
+    }
     // poz: tutuyorsa tutan, boşta uzun kalınca tıkırdatır, sonra uyur
     const gecen = simdi - this.sonHareket;
     this.m.elEk.p = ot.tutma ? 'tutan' : gecen >= B.uyku ? 'uyuyan' : gecen >= B.tikirdatma ? 'tikirdatan' : this.hedef ? 'acik' : 'acik';
@@ -207,6 +220,35 @@ export class IkinciEl {
   birak() {
     this.hedef = null;
     if (this.m.oturum.tutma) this.m.oturum.birak();
+  }
+
+  // bana parça atar: parça tutmuyorsa önce en yakın parçayı tutar, benim elimden 6 el boyu öteye
+  // gider, sonra hızla bana doğru gelip 3,5 el boyu kala bırakır (parça bana doğru kayar)
+  banaAt() {
+    const ot = this.m.oturum;
+    const at = () => {
+      const e = this.benimElim();
+      const b = this.boy();
+      let dx = ot.el.x - e.x;
+      let dy = ot.el.y - e.y;
+      const L = Math.hypot(dx, dy) || 1;
+      dx /= L;
+      dy /= L;
+      this.git(e.x + dx * 6 * b, e.y + dy * 6 * b, 6, () => {
+        const e2 = this.benimElim();
+        this.atis = { mesafe: 3.5 * b };
+        this.git(e2.x, e2.y, 16);
+      });
+    };
+    if (ot.tutma) return at();
+    if (!this.parcaTut()) return;
+    const bekle = setInterval(() => {
+      if (ot.tutma && ot.tutma.onayli !== false) {
+        clearInterval(bekle);
+        setTimeout(at, 150);
+      }
+    }, 50);
+    setTimeout(() => clearInterval(bekle), 6000);
   }
 
   // elimin üstünden hızla geçer: parça tutuyorsam çarpar (host karar verir)

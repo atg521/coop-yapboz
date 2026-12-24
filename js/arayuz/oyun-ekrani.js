@@ -811,6 +811,24 @@ export class OyunEkrani {
         });
         break;
       }
+      case 'durduruldu': {
+        // kayan parça bir ele değip durdu: kayma biter, el bir an kapanır ve parçanın geldiği yöne itilir
+        const k = this.sahne.kaymalar.get(o.g);
+        this.sahne.kaymalar.delete(o.g);
+        this.sahne.donusler.delete(o.g);
+        this.pozUst.set(o.o, { poz: 'tutan', bitis: simdi + 260 });
+        if (k && k.x0 !== null) {
+          const g = this.oda.durum.gruplar[o.g];
+          const dx = g ? o.x - k.x0 : 0;
+          const dy = g ? o.y - k.y0 : 0;
+          const L = Math.hypot(dx, dy) || 1;
+          const u = this.elBoyu || 64;
+          this.sahne.darbe(o.o, (dx / L) * u * 0.25, (dy / L) * u * 0.25, 160);
+        }
+        if (o.o === this.ben) this.birKez('durdurdun', M.durdurdun, 2400);
+        else this.birKez('durdurdu', M.durdurdu, 2400);
+        break;
+      }
       case 'bastirma':
         // uymayan yere arka arkaya bırakılan parça "olmuyor" diye titrer
         this.sahne.titret(o.g, 380, simdi);

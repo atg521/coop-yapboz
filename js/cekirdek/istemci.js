@@ -319,6 +319,16 @@ export class Oturum {
       const a = yakin[0];
       const dt2 = (son.t - a.t) / 1000;
       if (dt2 > 0.01 && Math.hypot(son.x - a.x, son.y - a.y) / dt2 < (0.15 * Math.hypot(son.x - ilk.x, son.y - ilk.y)) / dt) return { vx: 0, vy: 0 };
+      // yavaşlayarak bırakılan parça (yerine koyarken el yavaşlar): hız son 40 ms'deki kadar sayılır,
+      // böylece normal bırakış kazara fırlatmaya dönmez
+      if (dt2 > 0.01) {
+        const v = Math.hypot(son.x - ilk.x, son.y - ilk.y) / dt;
+        const v2 = Math.hypot(son.x - a.x, son.y - a.y) / dt2;
+        if (v2 < v) {
+          const k = v2 / v;
+          return { vx: ((son.x - ilk.x) / dt) * k, vy: ((son.y - ilk.y) / dt) * k };
+        }
+      }
     }
     return { vx: (son.x - ilk.x) / dt, vy: (son.y - ilk.y) / dt };
   }

@@ -317,6 +317,14 @@ export function olayUygula(d, o) {
       hedef.o = o.oturdu;
       break;
     }
+    case 'durduruldu': {
+      // kayan parça bir ele değip yolda durdu
+      const g = d.gruplar[o.g];
+      if (!g) break;
+      g.x = o.x;
+      g.y = o.y;
+      break;
+    }
     case 'dondu': {
       const g = d.gruplar[o.g];
       if (!g) break;

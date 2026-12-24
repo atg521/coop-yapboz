@@ -295,15 +295,16 @@ class Oda {
     $('de-tut').onclick = () => el.parcaTut();
     $('de-birak').onclick = () => el.birak();
     $('de-vur').onclick = () => el.elimeVur();
+    $('de-at').onclick = () => el.banaAt();
     $('de-yeni').onclick = () => this.denemeYeni();
     // düğmelere giderken fare masadan çıkar; el, fare yola çıkmadan önce durduğu yerde kalsın
     $('deneme-paneli').addEventListener('pointerenter', () => this.oyun.eliDurduguYereGeriAl());
-    // aynı işler klavyeden (parça tutarken de): 1 yanıma gel, 2 parça tut, 3 bırak, 4 elime vur
+    // aynı işler klavyeden (parça tutarken de): 1 yanıma gel, 2 parça tut, 3 bırak, 4 elime vur, 5 bana at
     window.addEventListener('keydown', (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
       const t = e.target;
       if (t && (t.tagName === 'SELECT' || t.tagName === 'TEXTAREA' || (t.tagName === 'INPUT' && t.type !== 'range'))) return;
-      const is = { 1: () => el.yanimaGel(), 2: () => el.parcaTut(), 3: () => el.birak(), 4: () => el.elimeVur() }[e.key];
+      const is = { 1: () => el.yanimaGel(), 2: () => el.parcaTut(), 3: () => el.birak(), 4: () => el.elimeVur(), 5: () => el.banaAt() }[e.key];
       if (is) is();
     });
     this.canliElKur();

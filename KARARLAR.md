@@ -140,3 +140,9 @@ Elenenler:
 95. **Çarpmadan hemen sonra beşlik yok:** iki oyunculu denemede vuran el, parçası düşen elin üstünden geçerken aynı geçiş bir de beşlik sayılıyordu. Çarpmadan sonraki bekleme süresinde (1,5 sn) o ellerin teması beşlik ya da dürtme sayılmaz.
 96. **Sesler:** kodla üretilen şaplak ve kayma sesleri kaldırıldı. Ses yalnız kayıt dosyalarından çalar (`assets/ses/sesler.js` listesi); her çalışta hız ve ses düzeyi biraz değişir. Bir türün birden çok kaydı varsa deneme panelinde dinleyip seçilir, seçim bu tarayıcıda kalır. Kayıt sitelerine buradan ulaşılamadığı için şimdilik liste boş ve oyun sessiz.
 97. **Masa sarsılması:** bırakılan grubun altında kalan parça dışarı itilirken bazen yakında az önce kaymış bir parçanın üstüne düşüyordu (karışık sırada 180 denemede 15). Altta kalan parça için her yön denenir ve üst üste gelme çok daha kötü sayılır; 180 denemede 0.
+
+## 24 Aralık, fırlatma iyileştirmesi
+98. **Fırlatma:** sert atılan parça masanın öbür ucuna kadar kayabilir (yol = (el hızı − 6) × 0,5 el boyu; en çok 40 parça boyu, masa kenarında durur; eskisi en çok 6). Parça elden çıkınca elin hızının yaklaşık yarısıyla başlar ve sabit sürtünmeyle yavaşlar (0,3-2,6 sn).
+99. **Durdurma:** kayan parçanın yolundaki boş ele parça değerse orada durur ("Kayan parçayı elinle durdurdun. Basıp tutabilirsin."); sonra normal tutulur. Atan el kendi attığını ilk 0,3 sn durduramaz. Yerine oturan ya da birleşen atış durdurulamaz (o zaten olmuştur).
+100. **Kazara fırlatma:** hızla getirip son anda yavaşlayarak bırakılan parçanın hızı, son 40 ms'deki hızı kadar sayılır; yerine koyarken fırlamaz.
+101. **Deneme modu:** "5 Bana at" düğmesi (ve 5 tuşu): ikinci el bir parça alır, 6 el boyu öteye gider, hızla sana doğru gelip 3,5 el boyu kala bırakır.

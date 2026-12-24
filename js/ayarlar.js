@@ -127,15 +127,20 @@ export const AYARLAR = {
   firlatma: {
     esik: 12, // bunun altında bırakılan parça olduğu yere düşer (yaklaşık 770 px/sn)
     enCokParca: 4,
-    taban: 6, // yol = (hız - taban) * katsayi el boyu
-    katsayi: 0.17,
+    taban: 6, // yol = (hız - taban) * katsayi el boyu: sert atış masanın öbür ucuna kadar gider
+    katsayi: 0.5,
     enAzYol: 0.8, // parça boyu
-    enCokYol: 6,
+    enCokYol: 40, // parça boyu (masa kenarında zaten durur)
     enCokHiz: 80,
     kenarPayi: 0.2, // grup masa kenarına bu kadar (parça boyu) yaklaşır, dışarı çıkmaz
-    sureTaban: 220,
-    sureParcaBasi: 110, // ms / parça boyu
-    enCokSure: 900,
+    // süre: parça elden çıkınca elin hızının bu kadarıyla başlar, sabit sürtünmeyle yavaşlayıp durur
+    baslangicHizi: 0.45,
+    enAzSure: 300,
+    enCokSure: 2600,
+    // kayan parçaya boş el değerse durur (karşıdaki el önüne geçip tutabilir); atan el ilk bu kadar ms
+    // durduramaz
+    durdurmaPayi: 0.35, // parça boyu, parça ortası ile el arasında (el boyunun yarısı eklenir)
+    atanBekleme: 300,
   },
   // Büyük grup hızla bırakılınca masa sarsılır, yakındaki gevşek küçük parçalar biraz zıplar.
   sarsinti: {

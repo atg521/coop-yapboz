@@ -8,6 +8,8 @@ import { oturumDeposu, gorselDeposu, rastgeleKimlik } from './depo.js';
 import { Lobi } from './lobi.js';
 import { OyunEkrani } from './oyun-ekrani.js';
 import { blobdanGorsel, tuvalOlustur } from './tarayici.js';
+import { denemeKur, denemeResmi } from './deneme.js';
+import { parcaDuzeni } from '../cekirdek/kesim.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -109,7 +111,22 @@ export async function uygulamaBaslat({ Peer }) {
   uygulamaKur({ Peer });
 }
 
+function denemeMi() {
+  return /(?:^|[#&])deneme(?:$|[&=])/.test(location.hash);
+}
+
 function uygulamaKur({ Peer }) {
+  // tek kişilik deneme: ağ gerekmez
+  if (denemeMi()) {
+    window.__yapboz = new Oda({ Peer, odaId: null, rol: 'deneme' });
+    return;
+  }
+  if ($('deneme-ac')) {
+    $('deneme-ac').onclick = () => {
+      history.replaceState(null, '', '#deneme');
+      window.__yapboz = new Oda({ Peer, odaId: null, rol: 'deneme' });
+    };
+  }
   if (!Peer || typeof RTCPeerConnection === 'undefined') {
     ekranGoster('bekleme');
     $('bekleme-yazi').textContent = M.hataTarayici;
@@ -140,6 +157,10 @@ class Oda {
     this.lobiAcik = false;
     this.aktarimOrani = null;
     this.uyari = null;
+    if (rol === 'deneme') {
+      this.denemeAc();
+      return;
+    }
     this.baglanti = oyunBaglantisiKur({
       rol,
       odaId,
@@ -157,6 +178,45 @@ class Oda {
     if (rol === 'host') this.hostKur();
     else this.misafirKur();
     setInterval(() => this.durumGuncelle(), 500);
+  }
+
+  // ---------- tek kişilik deneme ----------
+  denemeAc() {
+    this.rol = 'host';
+    this.denemeMi = true;
+    this.baglanti = null;
+    this.deneme = denemeKur({ oyuncuId: this.oyuncuId, olayDinle: (o) => this.olay(o) });
+    this.oda = this.deneme.oda;
+    this.oyun = new OyunEkrani({ oda: this.oda, oyuncuId: this.oyuncuId, rol: 'host' });
+    this.dugmeleriKur();
+    for (const id of ['d-baglanti', 'd-yeni']) if ($(id)) $(id).hidden = true;
+    $('deneme-paneli').hidden = false;
+    const el = this.deneme.el;
+    $('de-gel').onclick = () => el.yanimaGel();
+    $('de-tut').onclick = () => el.parcaTut();
+    $('de-birak').onclick = () => el.birak();
+    $('de-vur').onclick = () => el.elimeVur();
+    $('de-yeni').onclick = () => this.denemeYeni();
+    // ikinci elin boyu benimkiyle aynı olsun (benimki çizimde her karede hesaplanır)
+    setInterval(() => el.boyAyarla(this.oda.elEk.b), 500);
+    this.denemeTohum = 1;
+    this.denemeYeni();
+    this.durumGuncelle();
+    setInterval(() => this.durumGuncelle(), 500);
+  }
+
+  denemeYeni() {
+    const adet = Number($('de-adet').value) || 60;
+    const tohum = (this.denemeTohum = (this.denemeTohum * 7919 + 13) % 100000);
+    const tuval = denemeResmi(tuvalOlustur, tohum);
+    const dz = parcaDuzeni(tuval.width, tuval.height, adet);
+    if (this.deneme.el.m.oturum.tutma) this.deneme.el.birak();
+    this.oyun.gorselAyarla(`deneme-${tohum}`, tuval);
+    this.oda.host.yeniYapboz({ tohum, sutun: dz.sutun, satir: dz.satir, gen: tuval.width, yuk: tuval.height, gorselHash: null, adet: dz.adet, donuk: true });
+    // ikinci el, durum ona ulaşınca masanın sağ altında başlar
+    setTimeout(() => this.deneme.el.baslangic(), 200);
+    this.lobiAcik = false;
+    this.ekranSec();
   }
 
   // ---------- host ----------
@@ -318,6 +378,7 @@ class Oda {
       if (this.rol === 'host') {
         dugme.hidden = false;
         dugme.onclick = () => {
+          if (this.denemeMi) return this.denemeYeni();
           this.lobiAcik = true;
           this.ekranSec();
         };
@@ -336,6 +397,12 @@ class Oda {
 
   // üst çubuk, lobi ve bekleme ekranındaki durum yazıları
   durumGuncelle() {
+    if (this.denemeMi) {
+      durumYaz($('oyun-durum'), 'iyi', M.denemeDurum);
+      $('uyari').hidden = true;
+      this.kaplamaGuncelle();
+      return;
+    }
     const a = this.agSon;
     const rtt = this.rol === 'host' ? this.hostRtt() : this.oda.rtt();
     const arkadas = this.arkadasBagliMi();
@@ -484,6 +551,7 @@ class Oda {
 
   // Panoya kopyalanan düz metin: sorun bildirirken yapıştırmak için
   teshisMetni() {
+    if (!this.baglanti) return JSON.stringify({ rol: 'deneme' });
     const t = this.teshis();
     const peer = this.baglanti.ag.peer;
     return JSON.stringify({
@@ -520,7 +588,7 @@ class Oda {
   }
 
   async panelGuncelle() {
-    if (!this.panel || !this.panel.open) return;
+    if (!this.panel || !this.panel.open || !this.baglanti) return;
     const a = this.agSon;
     const peer = this.baglanti.ag.peer;
     const sunucuAcik = peer && peer.open;

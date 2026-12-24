@@ -1,0 +1,236 @@
+// Tek kişilik deneme: lobi ve ikinci tarayıcı olmadan. Aynı sayfada host odası ve ikinci bir oyuncu
+// (gerçek MisafirOda, bellek kanalıyla bağlı) kurulur. İkinci oyuncunun eli düğmelerle yönetilir; bütün
+// kararlar gerçek oyundaki gibi host'ta verilir (ayrı bir taklit mantık yok).
+
+import { AYARLAR } from '../ayarlar.js';
+import { HostOda, MisafirOda } from '../ag/oda.js';
+import { bellekKanalCifti } from '../ag/bellek-kanal.js';
+import { dondur, grupOrtasi } from '../cekirdek/durum.js';
+import { rastgeleUret } from '../cekirdek/rastgele.js';
+
+export const IKINCI_EL = 'deneme-el';
+
+// Deneme resmi: kodla çizilir (dosya yok). Gökyüzü, tepeler, güneş ve renkli daireler; her parçada
+// ayırt edilecek bir şey olsun diye ayrıntılı.
+export function denemeResmi(tuvalOlustur, tohum = 7, gen = 1600, yuk = 1200) {
+  const c = tuvalOlustur(gen, yuk);
+  const x = c.getContext('2d');
+  const r = rastgeleUret(tohum);
+  const gok = x.createLinearGradient(0, 0, 0, yuk * 0.65);
+  gok.addColorStop(0, '#1d4e7a');
+  gok.addColorStop(0.6, '#5fa3c9');
+  gok.addColorStop(1, '#f3d9a0');
+  x.fillStyle = gok;
+  x.fillRect(0, 0, gen, yuk);
+  // güneş
+  const gx = gen * 0.72;
+  const gy = yuk * 0.28;
+  const gg = x.createRadialGradient(gx, gy, 10, gx, gy, yuk * 0.25);
+  gg.addColorStop(0, 'rgba(255,250,220,1)');
+  gg.addColorStop(0.25, 'rgba(255,230,150,0.9)');
+  gg.addColorStop(1, 'rgba(255,200,120,0)');
+  x.fillStyle = gg;
+  x.fillRect(0, 0, gen, yuk);
+  // tepeler: arkadan öne koyulaşan katmanlar
+  const renkler = ['#7ba86a', '#5d8f55', '#3f7448', '#2c5a3c', '#1f4430'];
+  for (let k = 0; k < renkler.length; k++) {
+    const taban = yuk * (0.45 + k * 0.11);
+    const a1 = 0.002 + r() * 0.004;
+    const a2 = 0.007 + r() * 0.006;
+    const f1 = r() * 6;
+    const f2 = r() * 6;
+    x.beginPath();
+    x.moveTo(0, yuk);
+    for (let px = 0; px <= gen; px += 8) x.lineTo(px, taban + Math.sin(px * a1 + f1) * yuk * 0.06 + Math.sin(px * a2 + f2) * yuk * 0.025);
+    x.lineTo(gen, yuk);
+    x.closePath();
+    x.fillStyle = renkler[k];
+    x.fill();
+  }
+  // renkli daireler (her parçada başka bir iz olsun)
+  const tonlar = ['#e8743b', '#3b82c4', '#f2c14e', '#b04fc4', '#3fd0c9', '#e85a8a', '#9bd14f'];
+  for (let i = 0; i < 70; i++) {
+    const cx = r() * gen;
+    const cy = r() * yuk;
+    const R = 14 + r() * 70;
+    x.globalAlpha = 0.55 + r() * 0.4;
+    x.fillStyle = tonlar[Math.floor(r() * tonlar.length)];
+    x.beginPath();
+    x.arc(cx, cy, R, 0, Math.PI * 2);
+    x.fill();
+  }
+  x.globalAlpha = 1;
+  // ince çizgiler
+  x.strokeStyle = 'rgba(255,255,255,0.55)';
+  x.lineWidth = 3;
+  for (let i = 0; i < 12; i++) {
+    const y0 = r() * yuk;
+    x.beginPath();
+    x.moveTo(0, y0);
+    for (let px = 0; px <= gen; px += 20) x.lineTo(px, y0 + Math.sin(px * 0.01 + i) * 18);
+    x.stroke();
+  }
+  return c;
+}
+
+// Deneme odası: host + ikinci oyuncu. Dönen nesne { oda (host), ikinci (misafir), el (IkinciEl), kapat }.
+export function denemeKur({ oyuncuId, olayDinle }) {
+  const saat = () => performance.now();
+  const oda = new HostOda({ oyuncuId, saat, olayDinle });
+  const ikinci = new MisafirOda({ oyuncuId: IKINCI_EL, saat });
+  const [a, b] = bellekKanalCifti(20);
+  oda.kanalEkle(a);
+  ikinci.kanalBagla(b);
+  const z = [];
+  z.push(setInterval(() => oda.elGonder(), AYARLAR.ag.elGondermeAraligi));
+  z.push(setInterval(() => ikinci.elGonder(), AYARLAR.ag.elGondermeAraligi));
+  z.push(setInterval(() => ikinci.pingAt(), AYARLAR.ag.pingAraligi));
+  const el = new IkinciEl(ikinci, oda);
+  return {
+    oda,
+    ikinci,
+    el,
+    kapat: () => {
+      for (const t of z) clearInterval(t);
+      el.durdur();
+    },
+  };
+}
+
+// İkinci oyuncunun eli. Kendi kendine bir şey yapmaz; boşta durur (gerçek el gibi bir süre sonra
+// parmak tıkırdatır, uyur). Düğmelerle: yanıma gel, parça tut, bırak, elime vur.
+export class IkinciEl {
+  constructor(misafir, host) {
+    this.m = misafir;
+    this.h = host;
+    this.hedef = null; // { x, y, hiz (el boyu/sn), bitince }
+    this.sonHareket = performance.now();
+    this.zaman = setInterval(() => this.adim(), 16);
+    this.son = performance.now();
+  }
+
+  durdur() {
+    clearInterval(this.zaman);
+  }
+
+  boy() {
+    return this.m.elEk.b || (this.h.durum.yapboz ? this.h.durum.yapboz.s * 0.8 : 100);
+  }
+
+  // elin boyu, benim elimle aynı (dünya birimi)
+  boyAyarla(b) {
+    if (b > 0) {
+      this.m.elEk.b = b;
+      this.m.oturum.elBoyu = b;
+    }
+  }
+
+  baslangic() {
+    const yb = this.h.durum.yapboz;
+    if (!yb) return;
+    const m = yb.masa;
+    this.m.oturum.elHareket(m.x + m.w * 0.8, m.y + m.h * 0.82);
+    this.sonHareket = performance.now();
+  }
+
+  git(x, y, hiz, bitince) {
+    this.hedef = { x, y, hiz, bitince };
+  }
+
+  adim() {
+    const simdi = performance.now();
+    const dt = Math.min(0.05, (simdi - this.son) / 1000);
+    this.son = simdi;
+    const ot = this.m.oturum;
+    const B = AYARLAR.el.bosta;
+    if (this.hedef) {
+      const t = this.hedef;
+      const dx = t.x - ot.el.x;
+      const dy = t.y - ot.el.y;
+      const L = Math.hypot(dx, dy);
+      const yol = t.hiz * this.boy() * dt;
+      if (L <= yol) {
+        ot.elHareket(t.x, t.y);
+        this.hedef = null;
+        if (t.bitince) t.bitince();
+      } else ot.elHareket(ot.el.x + (dx / L) * yol, ot.el.y + (dy / L) * yol);
+      this.sonHareket = simdi;
+    }
+    // poz: tutuyorsa tutan, boşta uzun kalınca tıkırdatır, sonra uyur
+    const gecen = simdi - this.sonHareket;
+    this.m.elEk.p = ot.tutma ? 'tutan' : gecen >= B.uyku ? 'uyuyan' : gecen >= B.tikirdatma ? 'tikirdatan' : this.hedef ? 'acik' : 'acik';
+  }
+
+  benimElim() {
+    return this.h.oturum.el;
+  }
+
+  yanimaGel() {
+    const e = this.benimElim();
+    const ot = this.m.oturum;
+    // benim elimin bir buçuk el boyu yanına (geldiği yönden)
+    let dx = ot.el.x - e.x;
+    let dy = ot.el.y - e.y;
+    const L = Math.hypot(dx, dy) || 1;
+    dx /= L;
+    dy /= L;
+    this.git(e.x + dx * 1.5 * this.boy(), e.y + dy * 1.5 * this.boy(), 4);
+  }
+
+  // en yakın gevşek parçaya gidip onu tutar (tutulamazsa boş döner)
+  parcaTut() {
+    const d = this.m.durum;
+    const yb = d.yapboz;
+    const ot = this.m.oturum;
+    if (!yb || ot.tutma) return false;
+    let enIyi = null;
+    let L = Infinity;
+    for (const [k, g] of Object.entries(d.gruplar)) {
+      if (g.t !== null || g.o || g.s || g.zr) continue;
+      const pid = g.p[0];
+      const [px, py] = dondur(g.a || 0, (pid % yb.sutun) * yb.pw + yb.pw / 2, Math.floor(pid / yb.sutun) * yb.ph + yb.ph / 2);
+      const x = px + g.x;
+      const y = py + g.y;
+      const l = Math.hypot(x - ot.el.x, y - ot.el.y);
+      if (l < L) {
+        L = l;
+        enIyi = { g: Number(k), x, y };
+      }
+    }
+    if (!enIyi) return false;
+    this.git(enIyi.x, enIyi.y, 4, () => {
+      ot.tut(enIyi.g, enIyi.x, enIyi.y);
+    });
+    return true;
+  }
+
+  birak() {
+    this.hedef = null;
+    if (this.m.oturum.tutma) this.m.oturum.birak();
+  }
+
+  // elimin üstünden hızla geçer: parça tutuyorsam çarpar (host karar verir)
+  elimeVur() {
+    const e = this.benimElim();
+    const ot = this.m.oturum;
+    if (ot.tutma) ot.birak();
+    let dx = e.x - ot.el.x;
+    let dy = e.y - ot.el.y;
+    const L = Math.hypot(dx, dy) || 1;
+    dx /= L;
+    dy /= L;
+    const b = this.boy();
+    // önce elimin 2,5 el boyu gerisine gel, sonra hızla elimin 1,5 el boyu ötesine geç
+    this.git(e.x - dx * 2.5 * b, e.y - dy * 2.5 * b, 6, () => {
+      const e2 = this.benimElim();
+      let ux = e2.x - ot.el.x;
+      let uy = e2.y - ot.el.y;
+      const L2 = Math.hypot(ux, uy) || 1;
+      ux /= L2;
+      uy /= L2;
+      this.git(e2.x + ux * 1.5 * b, e2.y + uy * 1.5 * b, AYARLAR.eller.carpmaHizi * 1.8);
+    });
+  }
+}
+
+void grupOrtasi;

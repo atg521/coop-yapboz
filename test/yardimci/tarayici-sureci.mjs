@@ -291,6 +291,10 @@ process.on('message', async (m) => {
           sureMs: app && d && d.sure ? app.oda.oturum.sureMs() : null,
           durdu: !!(d && d.sure && d.sure.durdu),
           egreti: d && d.yapboz ? Object.keys(d.gruplar).filter((k) => d.gruplar[k].zr).map(Number) : [],
+          tutanlar: d && d.yapboz ? Object.keys(d.gruplar).filter((k) => d.gruplar[k].t !== null).map((k) => [Number(k), d.gruplar[k].t]) : [],
+          denemePaneli: $('deneme-paneli') ? !$('deneme-paneli').hidden : false,
+          baglantiGorunur: $('d-baglanti') ? !$('d-baglanti').hidden : null,
+          ustDurumYazi: $('oyun-durum') ? $('oyun-durum').textContent : null,
           // 3. paket
           sakli: d && d.yapboz ? Object.keys(d.gruplar).filter((k) => d.gruplar[k].s).map((k) => [Number(k), d.gruplar[k].s]) : [],
           elele: d ? d.elele : null,
@@ -305,6 +309,9 @@ process.on('message', async (m) => {
       }
       case 'tikla':
         $(m.el).click();
+        break;
+      case 'sec':
+        $(m.el).value = m.deger;
         break;
       case 'parcaSec':
         win.document.querySelector(`#parca-secim [data-n="${m.n}"]`).click();

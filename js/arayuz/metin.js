@@ -104,6 +104,7 @@ export const M = {
   arkadasDurdurdu: 'Arkadaşın oyunu durdurdu.',
   tamEkran: 'Tam ekran',
   tamEkrandanCik: 'Tam ekrandan çık',
+  denemeDurum: 'Deneme',
   // 3. paket
   parcalariAyir: 'Parçaları ayır',
   ayirdin: 'Üst üste binen parçalar boş yere açıldı.',

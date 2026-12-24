@@ -19,7 +19,8 @@ Son güncelleme: 2026-12-24 ~18:30 (TR)
 - **3. aşama, 1. paket (24 Aralık):** boştaki el (20 sn'de parmak tıkırdatır, 60 sn'de uyur, dürtünce ya da kıpırdayınca uyanır), beşlik ve dürtme (iki boş el buluşunca; biri parça tutuyorsa çarpma), fırlatma (hızla bırakılan küçük parça masada kayar), masa sarsılması (büyük grup hızla bırakılınca yakındaki gevşek parçalar kayar), birleşme hissi (kısa zıplama ve parlama). Ayrıntı KARARLAR 49-58.
 - **3. aşama, 2. paket (24 Aralık):** zorla oturtma (yanlış yere üç kez bastırınca yamuk oturur, 4 sn sonra fırlar), yorulan el (25+ parçalık kısım tek elle 10 sn'de titrer, 16 sn'de bırakılır, dağılmaz), parmakla gösterme (boş yere basılı tut), süre ve Durdur / Devam et (host tutar), tam ekran (desteklenmiyorsa gizli). Ayrıntı KARARLAR 59-68.
 - **3. aşama, 3. paket (24 Aralık):** Parçaları ayır düğmesi (masa düğmelerinde), sağ tuşla avuçla süpürme, parçayı alt kenardan çekip kola saklama, el ele tutuşma, sinek. Ayrıntı KARARLAR 69-76.
-- Testler: `npm test` (102 test). Görüntü dizileri: `node test/gorsel/paket1-dizi.mjs`, `paket2-dizi.mjs`, `paket3-dizi.mjs`.
+- **Tek kişilik deneme modu (24 Aralık):** "Tek başına dene" ya da `#deneme`. İkinci el gerçek ikinci oyuncu gibi, düğmelerle yönetilir. KARARLAR 77-79.
+- Testler: `npm test` (104 test). Görüntü dizileri: `node test/gorsel/paket1-dizi.mjs`, `paket2-dizi.mjs`, `paket3-dizi.mjs`.
 
 ## Sıradaki
 - 1., 2. ve 3. paketin gerçek tarayıcıda iki kişiyle denenmesi.

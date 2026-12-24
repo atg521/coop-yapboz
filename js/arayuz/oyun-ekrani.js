@@ -242,7 +242,17 @@ export class OyunEkrani {
       const [, ey] = konum(e);
       const tg = ot.tutma ? this.oda.durum.gruplar[ot.tutma.g] : null;
       const sakla = !!(tg && tg.p.length === 1 && tg.t2 === null && ey >= this.h - 6);
-      const s = ot.birak(k && !k.ikiEl ? { x: k.x, y: k.y } : undefined, sakla);
+      // ağır grup elden geride çizilir ve oraya bırakılır. Ama el doğru yerin üstündeyse (hızlı sürükleyip
+      // tam yerine bırakınca) çizim henüz yetişmemiş olabilir: o zaman elin yeri kullanılır, parça oturur.
+      let yer = k && !k.ikiEl ? { x: k.x, y: k.y } : undefined;
+      if (yer && ot.tutma) {
+        const gr = ot.tutmaGorunumu();
+        const ex = ot.el.x - gr.ox;
+        const ey2 = ot.el.y - gr.oy;
+        const esik = AYARLAR.yapboz.oturmaEsigi * this.oda.durum.yapboz.s;
+        if (!gr.a && Math.abs(ex) < esik && Math.abs(ey2) < esik) yer = undefined;
+      }
+      const s = ot.birak(yer, sakla);
       if (s) this.sahne.uste(s.g);
     };
     t.addEventListener('pointerup', birak);

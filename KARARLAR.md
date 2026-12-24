@@ -111,3 +111,8 @@ Elenenler:
 74. **Elin pozu host'a gider:** host süpürmeyi, göstermeyi ve uyuyan eli elin kendi söylediği pozdan bilir.
 75. **Test ortamı düzeltmesi:** host'un varsayılan zamanlayıcısı Node'da süreci açık tutmuyor (sineğin uzun zamanlayıcıları testlerin bitmesini bekletiyordu). Oyunda bir şey değişmedi.
 76. **Ayarlar:** `AYARLAR.ayir`, `AYARLAR.supurme`, `AYARLAR.elele`, `AYARLAR.saklama`, `AYARLAR.sinek`.
+
+## 24 Aralık, tek kişilik deneme modu
+77. **Deneme modu:** giriş ekranındaki "Tek başına dene" düğmesiyle ya da adresin sonuna `#deneme` yazınca açılır. Ağ, lobi ve ikinci tarayıcı gerekmez. Resim kodla çizilir, 60 parçayla hemen başlar. Masada ikinci bir el olur. Bu el gerçek bir ikinci oyuncudur: aynı sayfada açılan bir misafir odası, host'a bellekte bir kanalla bağlıdır, istekleri ve el konumu gerçek oyundaki yoldan geçer. Ayrı bir taklit mantık yok, denenen her şey (çarpma, iki elle tutma, beşlik, el ele, saklama, sinek, yorulan el) gerçek oyundaki kurallarla çalışır.
+78. **İkinci elin düğmeleri** (yalnız bu modda, sol altta): "Yanıma gel", "Parça tut" (en yakın gevşek parçayı tutar), "Bırak", "Elime vur" (hızla senin elinin üstünden geçer; sen parça tutuyorsan çarpma olur), parça sayısı ve "Baştan başlat". İkinci el kendi kendine bir şey yapmaz; uzun süre kıpırdamazsa gerçek el gibi parmak tıkırdatır, sonra uyur. Bu modda Bağlantı ve Yeni görsel düğmeleri gizli.
+79. **Yolda bulunan hata:** parça hızlı sürüklenip tam yerine bırakılınca bazen oturmuyordu. Tutulan parça elden biraz geride çizilir ve çizildiği yere bırakılır; çizim yetişmeden bırakılınca parça doğru yerin biraz gerisine düşüyordu. Artık el doğru yerin üstündeyse elin yeri kullanılıyor. (1. paketin arayüz testi bu yüzden ara ara başarısız oluyordu.)

@@ -6,6 +6,7 @@ import { kur, ozetlerAyni, serbestGruplar } from './yardimci/kurulum.mjs';
 import { AYARLAR } from '../js/ayarlar.js';
 import { dondur, grupOrtasi, kopya } from '../js/cekirdek/durum.js';
 import { HostOda } from '../js/ag/oda.js';
+import { rastgeleUret } from '../js/cekirdek/rastgele.js';
 
 const AY = AYARLAR.ayir;
 const EE = AYARLAR.elele;
@@ -387,6 +388,7 @@ test('sinek: gelir, kısa uçar ve yürür; el yaklaşınca kaçar, çok hızlı
   o.sim.ilerle(1500);
   const L = elBoyuAyarla(o);
   const hm = o.host.host;
+  hm.srnd = rastgeleUret(4242);
   const d = hm.durum;
   const kayit = olayKaydi(o);
   // kendiliğinden erken gelmez
@@ -408,17 +410,22 @@ test('sinek: gelir, kısa uçar ve yürür; el yaklaşınca kaçar, çok hızlı
     for (let i = 0; i < 100 && hm.sinek && hm.saat() < hm.sinek.hareketBitis + 50; i++) o.sim.ilerle(50);
   };
   bekleDur();
-  const sn = hm.sinek;
-  assert.ok(sn, 'sinek gitti');
-  o.host.oturum.elHareket(sn.x + 2 * L, sn.y);
-  o.sim.ilerle(100);
-  bekleDur();
-  const n0 = kayit.length;
-  eliGotur(o, o.host, hm.sinek.x + 0.2 * L, hm.sinek.y, 2.5 * L);
-  o.sim.ilerle(800);
-  const yeni = kayit.slice(n0).filter((x) => x.tip === 'sinek');
+  // (sinek kendi sırası gelince de yürüyüp uçar; kaçışı görmek için birkaç deneme)
+  let yeni = [];
+  for (let deneme = 0; deneme < 6 && !yeni.some((x) => x.h === 'kac'); deneme++) {
+    bekleDur();
+    const sn = hm.sinek;
+    assert.ok(sn, 'sinek gitti');
+    o.host.oturum.elHareket(sn.x + 2 * L, sn.y);
+    o.sim.ilerle(100);
+    bekleDur();
+    const n0 = kayit.length;
+    eliGotur(o, o.host, hm.sinek.x + 0.2 * L, hm.sinek.y, 2.5 * L);
+    o.sim.ilerle(800);
+    yeni = kayit.slice(n0).filter((x) => x.tip === 'sinek');
+    assert.ok(!yeni.some((x) => x.h === 'vuruldu'), 'yavaş el vurdu');
+  }
   assert.ok(yeni.some((x) => x.h === 'kac'), `kaçmadı: ${yeni.map((x) => x.h)}`);
-  assert.ok(!yeni.some((x) => x.h === 'vuruldu'), 'yavaş el vurdu');
   // çok hızlı gelen el: vurulur
   let vuruldu = false;
   for (let deneme = 0; deneme < 6 && !vuruldu; deneme++) {

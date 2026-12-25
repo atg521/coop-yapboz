@@ -704,9 +704,9 @@ export class OyunEkrani {
             const ust2 = (oid, poz, sure) => this.pozUst.set(oid, { poz, bitis: an + sure });
             const vurulan = o.h === this.ben ? this.oda.oturum.el : this.oda.uzakEl(o.h, an);
             if (vurulan) this.patlar.push({ x: vurulan.x, y: vurulan.y, dx: kx, dy: ky, bas: an, guc: Math.min(1, 0.6 + 0.4 * (kat - 1)) });
-            // vuruş anı: iki el de bir an donar, vurulan el vuruş yönünde titrer, vuran az titrer
-            this.sahne.donma(o.h, an, dur, 0.07 + 0.04 * (kat - 1), kx, ky);
-            this.sahne.donma(o.o, an, dur, 0.02, kx, ky);
+            // vurulan el bir an donar ve vuruş yönünde titrer. Vuran el donmaz: karşı el bu ekranda geriden
+            // çizildiği için donarsa değmeden havada takılı kalıyor (gerçek tarayıcıda görüldü).
+            this.sahne.donma(o.h, an, dur, 0.11 + 0.05 * (kat - 1), kx, ky);
             this.sahne.elAnim(o.h).sarsinti = 1;
             this.sahne.elAnim(o.o).sarsinti = 0.5;
             ust2(o.h, 'sarsilan', AYARLAR.el.gecis.sarsilma + 200);

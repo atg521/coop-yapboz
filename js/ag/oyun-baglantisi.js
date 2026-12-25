@@ -2,6 +2,7 @@
 
 import { AYARLAR } from '../ayarlar.js';
 import { HostOda, MisafirOda } from './oda.js';
+import { gecenSure } from '../cekirdek/durum.js';
 import { HostAg, MisafirAg, peerSecenekleri, baglantiTuru } from './baglanti.js';
 import { Araci } from './araci.js';
 
@@ -9,8 +10,34 @@ export function odaAnahtari(odaId) {
   return `cy:oda:${odaId}`;
 }
 
+// Yarım kalan yapboz (tarayıcı kapansa da kalır): son oyunun durumu ve kısa bilgisi
+export const SON_ODA = 'cy:sonOda';
+export function kaliciAnahtar(odaId) {
+  return `cy:kalici:${odaId}`;
+}
+
+// kalıcı depodan geri açılan durum (kayıt: { d, gecen }): o oturumun oyuncuları yeni kimlikle gelecek,
+// eskileri silinir; süre kayıttaki geçen süreden sürer, kapalı kalınan zaman eklenmez
+export function kalicidanAc(kayit) {
+  const d = kayit.d;
+  d.oyuncular = {};
+  if (d.sure) {
+    if (d.sure.basla !== null) {
+      d.sure.birikmis = Math.round(kayit.gecen || d.sure.birikmis);
+      d.sure.basla = 0;
+    }
+    d.sure.duvar = null;
+  }
+  for (const g of Object.values(d.gruplar || {})) {
+    g.t = null;
+    g.t2 = null;
+  }
+  return d;
+}
+
 // depo: { al(k) -> string|null, koy(k, v) }  (tarayıcıda sessionStorage)
-export function oyunBaglantisiKur({ rol, odaId, oyuncuId, Peer, secenek, depo, saat, olayDinle, kanalSarici, agDurumu }) {
+// kalici: { al, koy, sil } (tarayıcıda localStorage); geriAc: yarım kalan yapboz bu depodan açılsın
+export function oyunBaglantisiKur({ rol, odaId, oyuncuId, Peer, secenek, depo, kalici, geriAc, saat, olayDinle, kanalSarici, agDurumu }) {
   const sar = kanalSarici || ((k) => k);
   const durumBildir = agDurumu || (() => {});
   const zamanlayicilar = [];
@@ -34,13 +61,28 @@ export function oyunBaglantisiKur({ rol, odaId, oyuncuId, Peer, secenek, depo, s
         kayitli = null;
       }
     }
+    let kalicidan = false;
+    if (!kayitli && geriAc && kalici) {
+      try {
+        const s = kalici.al(kaliciAnahtar(odaId));
+        if (s) {
+          kayitli = kalicidanAc(JSON.parse(s));
+          kalicidan = true;
+        }
+      } catch (e) {
+        kayitli = null;
+      }
+    }
     let kayitBekliyor = null;
     const kaydet = (d) => {
-      if (!depo || kayitBekliyor) return;
+      if ((!depo && !kalici) || kayitBekliyor) return;
       kayitBekliyor = setTimeout(() => {
         kayitBekliyor = null;
         try {
-          depo.koy(odaAnahtari(odaId), JSON.stringify(oda.host.durum));
+          const ds = oda.host.durum;
+          const metin = JSON.stringify(ds);
+          if (depo) depo.koy(odaAnahtari(odaId), metin);
+          if (kalici) kaliciKaydet(kalici, odaId, ds, gecenSure(ds.sure, saat()));
         } catch (e) {
           /* kota dolu olabilir; oyun sürer */
         }
@@ -50,6 +92,7 @@ export function oyunBaglantisiKur({ rol, odaId, oyuncuId, Peer, secenek, depo, s
     const oda = new HostOda({ oyuncuId, saat, olayDinle, durum: kayitli, kaydet, zamanla: (ms, f) => setTimeout(f, ms) });
     sonuc.oda = oda;
     sonuc.geriYuklendi = !!kayitli;
+    sonuc.kalicidan = kalicidan;
     sonuc.ag = new HostAg({
       Peer,
       odaId,
@@ -100,4 +143,27 @@ export function oyunBaglantisiKur({ rol, odaId, oyuncuId, Peer, secenek, depo, s
     return 'bilinmiyor';
   };
   return sonuc;
+}
+
+// Yalnız son oda saklanır. Yapboz sürerken durumu ve kısa bilgisi yazılır; bitince ya da yapboz yokken silinir.
+export function kaliciKaydet(kalici, odaId, d, gecen) {
+  let once = null;
+  try {
+    once = JSON.parse(kalici.al(SON_ODA) || 'null');
+  } catch (e) {
+    once = null;
+  }
+  if (once && once.odaId !== odaId) kalici.sil(kaliciAnahtar(once.odaId));
+  if (d.asama !== 'oyun' || !d.yapboz) {
+    if (!once || once.odaId === odaId) {
+      kalici.sil(SON_ODA);
+      kalici.sil(kaliciAnahtar(odaId));
+    }
+    return;
+  }
+  const gs = Object.values(d.gruplar);
+  const toplam = gs.reduce((t, g) => t + g.p.length, 0);
+  const yerinde = gs.filter((g) => g.o).reduce((t, g) => t + g.p.length, 0);
+  kalici.koy(kaliciAnahtar(odaId), JSON.stringify({ an: Date.now(), gecen: Math.round(gecen || 0), d }));
+  kalici.koy(SON_ODA, JSON.stringify({ odaId, zaman: Date.now(), yerinde, toplam }));
 }

@@ -128,6 +128,7 @@ export const M = {
   kelebekGeldi: 'Masaya bir kelebek kondu. Elini yaklaştırırsan kaçar.',
   sonaGetirildi: 'Bir parça kaldı. Onu tut, 2 ile ikinci el de tutsun, yerine götürüp bırak.',
   sonaGetirilemedi: 'Şu an olmuyor: elde parça varken ya da yapboz bitmişken çalışmaz.',
+  yarimKalan: (yerinde, toplam) => `Yarım kalan bir yapboz var: ${toplam} parçanın ${yerinde} tanesi yerinde.`,
   karincaGeldi: 'Masada bir karınca dolaşıyor. Elini yaklaştırırsan kaçar.',
   sinekVurdun: 'Sineği vurdun.',
   sinekVurdu: 'Arkadaşın sineği vurdu.',

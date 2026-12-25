@@ -29,6 +29,7 @@ export const AYARLAR = {
     araciZamanAsimi: 5000, // ms
     icePolitikasi: 'all', // 'relay' sadece TURN kullanır (test ve hata ayıklama için)
     odaOnEki: 'cyb-',
+    yarimKalanGun: 14, // yarım kalan yapboz bu kadar gün giriş ekranında dönülebilir durur
     elGondermeAraligi: 33, // ms, 30 Hz
     pingAraligi: 1000,
     yenidenBaglanmaIlk: 500,

@@ -593,3 +593,9 @@ dialog form {
   border-radius: 8px;
   font-size: 13px;
 }
+
+.yarim-kalan {
+  border-bottom: 1px solid var(--cizgi);
+  padding-bottom: 14px;
+  margin-bottom: 14px;
+}

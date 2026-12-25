@@ -4,9 +4,9 @@ import { ses } from '../ses/ses.js';
 import { AYAR_TANIMI, ayarDuzelt, kayitliAyar } from '../cizim/canli-el/hareket.js';
 import { AYARLAR } from '../ayarlar.js';
 import { M } from './metin.js';
-import { oyunBaglantisiKur } from '../ag/oyun-baglantisi.js';
+import { oyunBaglantisiKur, SON_ODA, kaliciAnahtar } from '../ag/oyun-baglantisi.js';
 import { GorselGonderici, GorselAlici, base64tenBaytlar, baytlardanBase64 } from '../ag/gorsel-aktarim.js';
-import { oturumDeposu, gorselDeposu, rastgeleKimlik } from './depo.js';
+import { oturumDeposu, kaliciDepo, gorselDeposu, rastgeleKimlik } from './depo.js';
 import { Lobi } from './lobi.js';
 import { OyunEkrani } from './oyun-ekrani.js';
 import { blobdanGorsel, tuvalOlustur } from './tarayici.js';
@@ -138,6 +138,7 @@ function uygulamaKur({ Peer }) {
   const odaId = odaKimligiOku();
   if (!odaId) {
     ekranGoster('giris');
+    yarimKalaniGoster(Peer);
     $('oda-kur').onclick = () => {
       const yeni = AYARLAR.ag.odaOnEki + rastgeleKimlik(8);
       oturumDeposu.koy('cy:hostOda', yeni);
@@ -149,6 +150,32 @@ function uygulamaKur({ Peer }) {
   const rol = oturumDeposu.al('cy:hostOda') === odaId ? 'host' : 'misafir';
   // hata ayıklama için: konsoldan window.__yapboz
   window.__yapboz = new Oda({ Peer, odaId, rol });
+}
+
+// Giriş ekranı: bu tarayıcıda yarım kalan bir yapboz varsa ona dönme düğmesi. Aynı oda açılır,
+// arkadaş eski linki açınca bağlanır.
+function yarimKalaniGoster(Peer) {
+  const kutu = $('yarim-kalan');
+  if (!kutu) return;
+  let son = null;
+  try {
+    son = JSON.parse(kaliciDepo.al(SON_ODA) || 'null');
+  } catch (e) {
+    son = null;
+  }
+  const eski = son && Date.now() - son.zaman > AYARLAR.ag.yarimKalanGun * 864e5;
+  if (!son || !son.odaId || eski || !kaliciDepo.al(kaliciAnahtar(son.odaId))) {
+    kutu.hidden = true;
+    return;
+  }
+  kutu.hidden = false;
+  $('yarim-kalan-yazi').textContent = M.yarimKalan(son.yerinde, son.toplam);
+  $('yarim-kalan-ac').onclick = () => {
+    oturumDeposu.koy('cy:hostOda', son.odaId);
+    oturumDeposu.koy('cy:geriAc', son.odaId);
+    history.replaceState(null, '', `#oda=${son.odaId}`);
+    window.__yapboz = new Oda({ Peer, odaId: son.odaId, rol: 'host' });
+  };
 }
 
 class Oda {
@@ -170,6 +197,8 @@ class Oda {
       oyuncuId: this.oyuncuId,
       Peer,
       depo: oturumDeposu,
+      kalici: kaliciDepo,
+      geriAc: rol === 'host' && oturumDeposu.al('cy:geriAc') === odaId,
       saat: () => performance.now(),
       olayDinle: (o) => this.olay(o),
       agDurumu: (d) => this.agDurumu(d),

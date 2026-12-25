@@ -26,6 +26,31 @@ export const oturumDeposu = {
   },
 };
 
+// localStorage: tarayıcı kapanınca da kalır (yarım kalan yapboza dönmek için)
+export const kaliciDepo = {
+  al(k) {
+    try {
+      return localStorage.getItem(k);
+    } catch (e) {
+      return null;
+    }
+  },
+  koy(k, v) {
+    try {
+      localStorage.setItem(k, v);
+    } catch (e) {
+      /* kota dolu ya da kapalı */
+    }
+  },
+  sil(k) {
+    try {
+      localStorage.removeItem(k);
+    } catch (e) {
+      /* kapalı */
+    }
+  },
+};
+
 function dbAc() {
   return new Promise((coz, red) => {
     if (typeof indexedDB === 'undefined') return red(new Error('IndexedDB yok'));

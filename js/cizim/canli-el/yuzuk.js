@@ -121,11 +121,32 @@ export function yuzukYap(model, obj, { pay = 1.06, kalinlik = 0.16, genislik = 0
     const nl = Math.hypot(...n) || 1;
     for (let q = 0; q < 3; q++) N[i * 3 + q] = n[q] / nl;
   }
+  // Her köşe, parmakta en yakın deri köşesinin eklem ağırlıklarını alır: yüzük derinin bükülüşünü
+  // birebir izler (tek ekleme katı bağlanınca boğumun yanında deri ile yüzük ayrışıp bant ikiye bölünmüş
+  // gibi görünüyordu)
   const J = new Float32Array(nv * 4);
   const W = new Float32Array(nv * 4);
+  const { konum, eklem, agirlik } = model;
+  const aday = [];
+  for (let i = 0; i < konum.length / 3; i++) {
+    let w = 0;
+    for (let k = 0; k < 4; k++) if (eklem[i * 4 + k] === yer.ji) w += agirlik[i * 4 + k];
+    if (w > 0.05) aday.push(i);
+  }
   for (let i = 0; i < nv; i++) {
-    J[i * 4] = yer.ji;
-    W[i * 4] = 1;
+    let en = -1;
+    let enD = Infinity;
+    for (const j of aday) {
+      const dd = (konum[j * 3] - P[i * 3]) ** 2 + (konum[j * 3 + 1] - P[i * 3 + 1]) ** 2 + (konum[j * 3 + 2] - P[i * 3 + 2]) ** 2;
+      if (dd < enD) {
+        enD = dd;
+        en = j;
+      }
+    }
+    for (let k = 0; k < 4; k++) {
+      J[i * 4 + k] = en >= 0 ? eklem[en * 4 + k] : k === 0 ? yer.ji : 0;
+      W[i * 4 + k] = en >= 0 ? agirlik[en * 4 + k] : k === 0 ? 1 : 0;
+    }
   }
   // eksen değişimi (x, y, z -> e1, d, e2) el yönünü çevirir: üçgenlerin dönüş yönü de çevrilir
   const T = new Uint16Array(I.length);

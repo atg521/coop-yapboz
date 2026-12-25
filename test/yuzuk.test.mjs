@@ -34,8 +34,16 @@ test('yüzük: model okunur, yüzük parmağına oturur, parmağın içine girme
   assert.ok(enYakin >= 1.0, `yüzük parmağın içine giriyor: ${enYakin.toFixed(2)}`);
   assert.ok(enYakin < 1.15, `yüzük parmaktan çok bol: ${enYakin.toFixed(2)}`);
   assert.ok(enUzunEksen < L * 0.25, 'bant çok geniş');
-  // hepsi o boğuma bağlı
-  for (let i = 0; i < y.J.length; i += 4) assert.equal(y.J[i], ji);
+  // her köşe o boğuma (en az kısmen) bağlı, ağırlıklar toplamı 1
+  for (let i = 0; i < y.J.length; i += 4) {
+    let w = 0;
+    let bagli = false;
+    for (let k = 0; k < 4; k++) {
+      w += y.W[i + k];
+      if (y.J[i + k] === ji && y.W[i + k] > 0) bagli = true;
+    }
+    assert.ok(bagli && Math.abs(w - 1) < 1e-3, 'yüzük köşesi boğuma bağlı değil');
+  }
 });
 
 test('yüzük: seçim host\'a gider, iki ekranda aynı; geçersiz değer yok sayılır', () => {

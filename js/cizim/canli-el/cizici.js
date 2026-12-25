@@ -266,10 +266,7 @@ export class CanliElCizici {
     gl.drawElements(gl.TRIANGLES, this.el.n, gl.UNSIGNED_SHORT, 0);
     this.baglaOrgu(this.manset);
     gl.drawElements(gl.TRIANGLES, this.manset.n, gl.UNSIGNED_SHORT, 0);
-    if (yz) {
-      this.baglaOrgu(this.yuzuk);
-      gl.drawElements(gl.TRIANGLES, this.yuzuk.n, gl.UNSIGNED_SHORT, 0);
-    }
+    // yüzüğün dış çizgisi yok: ince bantta çizgi, bandın parmağın arkasındaki yarısını derinin üstüne taşırıyordu
     // 3) el ve manşet
     gl.cullFace(CIZGI_AT === gl.FRONT ? gl.BACK : gl.FRONT);
     gl.uniform1f(this.yer.uMod, 2);

@@ -683,7 +683,14 @@ process.on('message', async (m) => {
         // kendi elimi karşı elin üstüne getir (ekranda)
         const o = app.oyun;
         const diger = (o.sonEller || []).find((e) => !e.ben);
-        if (diger) olay($('tuval'), 'pointermove', { clientX: diger.x + 5, clientY: diger.y });
+        if (diger && m.yavas) {
+          // yavaşça (beşlik sayılacak hızda değil, el boyu/sn 7 altı): 60 adımda, 25 ms arayla
+          const ben = (o.sonEller || []).find((e) => e.ben) || { x: diger.x - 200, y: diger.y };
+          for (let i = 1; i <= 60; i++) {
+            olay($('tuval'), 'pointermove', { clientX: ben.x + ((diger.x + 5 - ben.x) * i) / 60, clientY: ben.y + ((diger.y - ben.y) * i) / 60 });
+            await new Promise((r) => setTimeout(r, 25));
+          }
+        } else if (diger) olay($('tuval'), 'pointermove', { clientX: diger.x + 5, clientY: diger.y });
         c = { bulundu: !!diger };
         break;
       }

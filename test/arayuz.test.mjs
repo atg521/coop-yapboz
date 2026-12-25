@@ -86,8 +86,10 @@ test('arayüz: oda kur, link, katıl, görsel seç, başla, parça taşı', { ti
   assert.match(p.gecikme, /ms$/);
   assert.equal(p.tur, 'Doğrudan');
 
-  // eski tuşlu şakalar (vurma, beşlik, ters çevirme, kapma) şimdilik kapalı: tuşlar bir şey yapmaz
-  await misafir.komut('eliKarsiyaGotur');
+  // eski tuşlu şakalar (vurma, beşlik, ters çevirme, kapma) şimdilik kapalı: tuşlar bir şey yapmaz.
+  // El karşı ele yavaşça gider: bir anda ışınlanırsa iki boş elin hızla buluşması sayılır ve oyunun kendi
+  // beşliği (tuşsuz, 1. paket) çıkar; bu test yalnız tuşlu şakaları yokluyor.
+  await misafir.komut('eliKarsiyaGotur', { yavas: true });
   await bekle(300);
   await misafir.komut('tus', { tus: ' ' });
   await misafir.komut('tus', { tus: 'q' });

@@ -86,3 +86,6 @@ ARASTIRMA.md'de linkleriyle. Kod kopyalanmadı (Puzz GPL, diğerlerinin lisansı
 
 ## Yüzük
 - `assets/el/yuzuk-paul-wortmann.obj`: Paul Wortmann, "Ring" (https://opengameart.org/content/ring-0, CC0). zuujis-cc0/opengameart-3d-art-10 aynasındaki `ring_1/obj_export/ring_1_001.obj`. Paketin kendi `credits.txt` dosyası (aynı klasörde `yuzuk-paul-wortmann-credits.txt` olarak duruyor) dosyaların CC0 olduğunu yazıyor. Modelin dokuları kullanılmadı; biçimi parmağa oturtulur, rengi ve parlaması el ile aynı ışıkla çizilir (`js/cizim/canli-el/yuzuk.js`).
+
+## Kelebek
+- `assets/canli/kelebek.png`, `kelebek.json`: Čestmír Dammer (CDmir), "Butterfly (animated)" (https://opengameart.org/content/butterfly-animated, CC0). Paketin kendi `license.txt` dosyası (`assets/canli/kelebek-lisans.txt` olarak duruyor): "Author: Čestmír Dammer, License: CC0"; kanat dokusu, Rick Hoppmann'ın fotoğraflarından türetilmiş (paketin notu). zuujis-cc0/opengameart-3d-art-23 aynasındaki `butterfly.blend` ve `butterfly-skin.png` alındı, `araclar/kelebek-bas.py` ile Blender'da (pip `bpy` 5.3.1, yalnız bu araç için; oyunla gitmez) modelin kendi kanat çırpma ve konma animasyonundan yukarıdan 12 kare basıldı. Modelin eski malzemesi dokuyu göstermediği için doku yeni bir malzemeye bağlandı; biçim ve animasyon modelin kendisi.

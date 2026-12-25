@@ -200,10 +200,14 @@ const { durumOzeti, dondur } = await import(path.join(kok, 'js/cekirdek/durum.js
 const { ekrana } = await import(path.join(kok, 'js/cizim/sahne.js'));
 uygulamaBaslat({ Peer: peerjs.Peer });
 const olaylar = [];
+const olayAyrinti = []; // beşlik ve dürtme (testte nereden çıktığı görülsün)
 const dinleBekle = setInterval(() => {
   if (win.__yapboz) {
     clearInterval(dinleBekle);
-    win.__yapboz.oda.dinle((o) => olaylar.push(o.tip === 'ozel' ? `ozel:${o.mesaj && o.mesaj.t}` : o.firlat ? `${o.tip}:firlat` : o.tip));
+    win.__yapboz.oda.dinle((o) => {
+      olaylar.push(o.tip === 'ozel' ? `ozel:${o.mesaj && o.mesaj.t}` : o.firlat ? `${o.tip}:firlat` : o.tip);
+      if (o.tip === 'beslik' || o.tip === 'durtme') olayAyrinti.push({ ...o, an: Math.round(performance.now()) });
+    });
   }
 }, 20);
 
@@ -254,6 +258,7 @@ process.on('message', async (m) => {
           hatalar: hatalar.slice(-5),
           gorselHazir: app ? app.oyun.gorselHazirMi() : false,
           olaylar: olaylar.slice(-40),
+          olayAyrinti: olayAyrinti.slice(-10),
           yapbozNo: d ? d.yapbozNo : null,
           oyuncuSayisi: d ? Object.keys(d.oyuncular).length : 0,
           uyari: $('uyari').hidden ? null : $('uyari').textContent,
@@ -587,7 +592,14 @@ process.on('message', async (m) => {
         void o;
         void yb;
         const [sx, sy] = parcaEkranda(app, gid, pid);
-        olay($('tuval'), 'pointermove', { clientX: sx, clientY: sy });
+        if (m.yavas) {
+          // yavaşça (öbür boş elin yanından geçerse beşlik sayılmasın): 60 adımda, 25 ms arayla
+          const ben = (o.sonEller || []).find((e) => e.ben) || { x: sx - 200, y: sy };
+          for (let i = 1; i <= 60; i++) {
+            olay($('tuval'), 'pointermove', { clientX: ben.x + ((sx - ben.x) * i) / 60, clientY: ben.y + ((sy - ben.y) * i) / 60 });
+            await new Promise((r) => setTimeout(r, 25));
+          }
+        } else olay($('tuval'), 'pointermove', { clientX: sx, clientY: sy });
         c = { gid, sx, sy };
         break;
       }

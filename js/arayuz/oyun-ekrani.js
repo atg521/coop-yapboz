@@ -11,6 +11,7 @@ import { agirlik } from '../cekirdek/agirlik.js';
 import { parcaResimleri, parcaYollari } from '../cizim/parca-resim.js';
 import { tuvalOlustur } from './tarayici.js';
 import { SinekGorunumu } from '../cizim/sinek.js';
+import { KelebekGorunumu } from '../cizim/kelebek.js';
 import { ses } from '../ses/ses.js';
 
 const $ = (id) => document.getElementById(id);
@@ -966,7 +967,7 @@ export class OyunEkrani {
         else this.ipucu(M.arkadasindanDustu, 2000);
         break;
       case 'sinek':
-        if (!this.sinek || o.h === 'gel') this.sinek = new SinekGorunumu();
+        if (!this.sinek || o.h === 'gel') this.sinek = AYARLAR.sinek.tur === 'kelebek' ? new KelebekGorunumu() : new SinekGorunumu();
         if (o.h === 'vuruldu') {
           // vuran el bu ekranda sineğe değdiği anda
           this.temastaOynat({
@@ -981,7 +982,7 @@ export class OyunEkrani {
           break;
         }
         this.sinek.olay(o, simdi);
-        if (o.h === 'gel') this.birKez('sinek', M.sinekGeldi, 2400);
+        if (o.h === 'gel') this.birKez('sinek', AYARLAR.sinek.tur === 'kelebek' ? M.kelebekGeldi : M.sinekGeldi, 2400);
         break;
       case 'sarsinti':
         this.sahne.sars(1, o.sure + 140, simdi);
@@ -1224,7 +1225,8 @@ export class OyunEkrani {
           this.sinek = null;
           return;
         }
-        this.sinek.ciz(c, kam, Math.max(16, AYARLAR.sinek.boy * d.yapboz.s * kam.k), simdi);
+        const sb = (AYARLAR.sinek.turler && AYARLAR.sinek.turler[AYARLAR.sinek.tur] && AYARLAR.sinek.turler[AYARLAR.sinek.tur].boy) || AYARLAR.sinek.boy;
+        this.sinek.ciz(c, kam, Math.max(16, sb * d.yapboz.s * kam.k), simdi);
       },
     });
     this.efektler(ctx, simdi);

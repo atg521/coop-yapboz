@@ -13,6 +13,8 @@ const SP = AYARLAR.supurme;
 const EE = AYARLAR.elele;
 const SK = AYARLAR.saklama;
 const SN = AYARLAR.sinek;
+// masaya gelen canlının türüne göre değerler (kelebek ya da karasinek)
+const sinekTuru = () => (SN.turler && SN.turler[SN.tur]) || { yuru: 0.45, ucus: [260, 600], kacis: [300, 420], gel: 900, git: 900, vurma: SN.vurma, boy: SN.boy };
 const aralikta = (rnd, [a, b]) => a + (b - a) * rnd();
 
 const sonlu = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -1688,10 +1690,11 @@ export class HostMantik {
     return { x: yuvarla(m.x + m.w / 2), y: yuvarla(m.y + m.h / 2) };
   }
 
-  sinekGetir() {
+  // zorla: deneme modunun "çağır" düğmesi (beklemeden, bağlı kişi sayısına bakmadan gelir)
+  sinekGetir(zorla = false) {
     const d = this.durum;
     if (this.sinek) return;
-    if (!this.sinekUygun()) {
+    if (!zorla && !this.sinekUygun()) {
       this.sinekPlanla(60000);
       return;
     }
@@ -1705,7 +1708,7 @@ export class HostMantik {
     const p = this.sinekYeri(null);
     const simdi = this.saat();
     this.sinek = { x: p.x, y: p.y, no: this.sinekNo, omurBitis: simdi + aralikta(this.srnd, SN.omur), hareketBitis: 0, tepki: null, adim: 0 };
-    this.sinekHareket('gel', x0, y0, p.x, p.y, 900);
+    this.sinekHareket('gel', x0, y0, p.x, p.y, sinekTuru().gel);
   }
 
   // bir hareket (uçuş ya da yürüyüş), ardından dinlenme; sonra sonraki adım
@@ -1734,13 +1737,14 @@ export class HostMantik {
       this.sinekGit();
       return;
     }
-    if (this.srnd() < 0.45) {
+    const T = sinekTuru();
+    if (this.srnd() < T.yuru) {
       // kısa yürüyüş
       const p = this.sinekYeri(sn, 0.2, 0.6);
       this.sinekHareket('yuru', sn.x, sn.y, p.x, p.y, 350 + this.srnd() * 450);
     } else {
       const p = this.sinekYeri(sn, 1.5, 4);
-      this.sinekHareket('uc', sn.x, sn.y, p.x, p.y, 260 + this.srnd() * 340);
+      this.sinekHareket('uc', sn.x, sn.y, p.x, p.y, T.ucus[0] + this.srnd() * (T.ucus[1] - T.ucus[0]));
     }
   }
 
@@ -1751,7 +1755,7 @@ export class HostMantik {
     const a = this.srnd() * Math.PI * 2;
     const R = Math.hypot(m.w, m.h) * 0.6;
     this.sinek = null;
-    this.olay({ tip: 'sinek', h: 'git', x0: sn.x, y0: sn.y, x: yuvarla(m.x + m.w / 2 + Math.cos(a) * R), y: yuvarla(m.y + m.h / 2 + Math.sin(a) * R), sure: 900, dur: 0, ovus: false });
+    this.olay({ tip: 'sinek', h: 'git', x0: sn.x, y0: sn.y, x: yuvarla(m.x + m.w / 2 + Math.cos(a) * R), y: yuvarla(m.y + m.h / 2 + Math.sin(a) * R), sure: sinekTuru().git, dur: 0, ovus: false });
     this.sinekPlanla(aralikta(this.srnd, SN.sonra));
   }
 
@@ -1771,7 +1775,7 @@ export class HostMantik {
     const L2 = ax * ax + ay * ay;
     const t = L2 > 0 ? Math.max(0, Math.min(1, ((sn.x - once.x) * ax + (sn.y - once.y) * ay) / L2)) : 1;
     const l = Math.hypot(once.x + ax * t - sn.x, once.y + ay * t - sn.y);
-    if (v >= SN.vurma && l <= SN.vurmaMesafesi * boy) {
+    if (v >= sinekTuru().vurma && l <= SN.vurmaMesafesi * boy) {
       sn.vuruldu = true;
       sn.adim++;
       this.olay({ tip: 'sinek', h: 'vuruldu', o: oid, x0: sn.x, y0: sn.y, x: sn.x, y: sn.y, sure: 0, dur: 1400, ovus: false });
@@ -1802,7 +1806,7 @@ export class HostMantik {
       }
       x = Math.min(Math.max(x, m.x + pay), m.x + m.w - pay);
       y = Math.min(Math.max(y, m.y + pay), m.y + m.h - pay);
-      this.sinekHareket('kac', sn.x, sn.y, yuvarla(x), yuvarla(y), 300 + this.srnd() * 120, 500 + this.srnd() * 1200);
+      this.sinekHareket('kac', sn.x, sn.y, yuvarla(x), yuvarla(y), sinekTuru().kacis[0] + this.srnd() * (sinekTuru().kacis[1] - sinekTuru().kacis[0]), 500 + this.srnd() * 1200);
     });
   }
 

@@ -12,6 +12,8 @@ const AY = AYARLAR.ayir;
 const EE = AYARLAR.elele;
 const SK = AYARLAR.saklama;
 const SN = AYARLAR.sinek;
+// bu dosya karasineğin kurallarını yoklar (vurulma, yürüme): oyunda şu an kelebek geliyor
+SN.tur = 'karasinek';
 
 function elBoyuAyarla(o) {
   const L = o.host.host.durum.yapboz.s * 0.8;

@@ -196,10 +196,13 @@ export const AYARLAR = {
   // "z" harfi, birleşme parlaması): kapalı. Kural: oyuna kodla çizilmiş efekt girmez (25 Aralık).
   // Kodları duruyor; true yapılırsa geri gelir.
   cizimEfektleri: false,
-  // Sinek: seyrek gelir, kısa uçuşlar ve yürüyüşler yapar, durunca bacaklarını ovuşturur.
-  // Şu an kapalı (acik: false): tamamen kodla çizilmişti. Gerçek bir modelle gelirse açılır.
+  // Masaya gelen canlı: seyrek gelir, masada konup kalkar, el yaklaşınca kaçar. tur: 'kelebek' (açık;
+  // gerçek modelden basılmış kareler) ya da 'karasinek' (kapalı: tamamen kodla çizilmişti, kodu duruyor).
+  // El yaklaşınca tepki süresi (tepki) sonra kaçar; karasinekte o arada çok hızlı gelen el (vurma, el boyu/sn)
+  // değerse vurulur, kelebek vurulmaz.
   sinek: {
-    acik: false,
+    acik: true,
+    tur: 'kelebek',
     ilk: [240000, 420000],
     sonra: [480000, 840000],
     omur: [30000, 42000],
@@ -208,6 +211,11 @@ export const AYARLAR = {
     vurma: 6.5,
     vurmaMesafesi: 0.38,
     boy: 0.42, // parça boyuna oranla (gerçekte biraz daha küçük; ekranda görülsün diye)
+    turler: {
+      karasinek: { yuru: 0.45, ucus: [260, 600], kacis: [300, 420], gel: 900, git: 900, vurma: 6.5, boy: 0.42 },
+      // kelebek yavaş, kanat çırparak uçar; yürümez; vurulmaz; kanat açıklığı parçanın 1,3 katı
+      kelebek: { yuru: 0, ucus: [1000, 1700], kacis: [700, 1000], gel: 2400, git: 2200, vurma: Infinity, boy: 1.3 },
+    },
   },
   saka: {
     // Tuşlu şakalar (kapma, vurma, fiske, gıdıklama, beşlik, ters çevirme) şimdilik kapalı:

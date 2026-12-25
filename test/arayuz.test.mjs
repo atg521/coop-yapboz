@@ -94,15 +94,20 @@ test('arayüz: oda kur, link, katıl, görsel seç, başla, parça taşı', { ti
   await misafir.komut('tus', { tus: ' ' });
   await misafir.komut('tus', { tus: 'q' });
   await host.komut('tus', { tus: 'q' });
-  await host.komut('eliParcayaGotur');
+  await host.komut('eliParcayaGotur', { yavas: true });
   await host.komut('tus', { tus: 'f' });
   await host.komut('tus', { tus: 'e' });
   await bekle(1200);
   h = await host.komut('bilgi');
   m = await misafir.komut('bilgi');
-  for (const t of ['vurusBasla', 'vurus', 'beslik', 'ters', 'fiske']) {
+  for (const t of ['vurusBasla', 'vurus', 'ters', 'fiske']) {
     assert.ok(!h.olaylar.includes(t) && !m.olaylar.includes(t), `kapalı şaka çalıştı: ${t}`);
   }
+  // tuşlu beşlik kapalı. Oyunun kendi beşliği (iki boş el hızla buluşunca, 1. paket) açık: o çarpışma
+  // yönünü (dx, dy) taşır, tuşlu beşlik taşımaz. Testin elleri bir yerden bir yere ışınlandığı için
+  // yükte arada bir gerçek beşlik çıkıyordu; o, kapalı şaka değildir.
+  for (const b of [...(h.olayAyrinti || []), ...(m.olayAyrinti || [])])
+    if (b.tip === 'beslik') assert.ok(b.dx !== undefined, `kapalı tuşlu beşlik çalıştı: ${JSON.stringify(b)}`);
   assert.equal(h.tersSayisi, 0);
   assert.equal(m.dokunmatikGorunur, false, 'şaka düğmeleri görünmemeli');
   assert.ok(!/Şaka/i.test(h.sayfaYazisi), 'sayfada şaka ayarı kalmamalı');

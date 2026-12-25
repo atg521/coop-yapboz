@@ -625,6 +625,28 @@ export class OyunEkrani {
   }
 
   // görüş (yakınlık, orta nokta) -> kam
+  // yapboz bitince bakış yavaşça bitmiş resme döner ve onu çerçeveler (ilk birkaç saniye; sonra
+  // oyuncu istediği gibi yakınlaştırır)
+  bitisKamerasi(d) {
+    if (d.asama !== 'bitti' || this.bittiAn === undefined || !this.gorus) return;
+    const B = AYARLAR.bitis;
+    const simdi = performance.now();
+    const gecen = simdi - this.bittiAn;
+    if (gecen < B.bekle || gecen > B.bekle + B.kamera * 2.5) return;
+    const yb = d.yapboz;
+    const gen = this.alanGen || this.w;
+    const yuk = this.h - UST;
+    const taban = kameraHesapla(yb.masa, gen, yuk);
+    const zoom = Math.min((gen * B.doluluk) / yb.gen, (yuk * B.doluluk) / yb.yuk) / taban.k;
+    const dt = Math.min(100, simdi - (this.bitisKamSon || simdi));
+    this.bitisKamSon = simdi;
+    const a = 1 - Math.exp(-dt / (B.kamera / 3));
+    const g = this.gorus;
+    g.cx += (yb.gen / 2 - g.cx) * a;
+    g.cy += (yb.yuk / 2 - g.cy) * a;
+    g.zoom = Math.exp(Math.log(g.zoom) + (Math.log(zoom) - Math.log(g.zoom)) * a);
+  }
+
   kameraGuncelle() {
     const yb = this.oda.durum.yapboz;
     if (!yb || !this.gorus) return;
@@ -694,10 +716,12 @@ export class OyunEkrani {
     if (o.tip === 'tutuldu2' || o.tip === 'serbest' || o.tip === 'carpma' || o.tip === 'elCekti' || o.tip === 'kaydir') this.yorgunlukBitir([o.g]);
     else if (o.tip === 'birakildi') this.yorgunlukBitir(o.birlesen);
     else if (o.tip === 'yapboz') {
+      this.bittiAn = undefined;
       this.yorgunlar.clear();
       this.sinek = null;
     }
     const ust = (oid, poz, sure) => this.pozUst.set(oid, { poz, bitis: simdi + sure });
+    if (o.tip === 'asama' && o.asama === 'bitti') this.bittiAn = simdi;
     switch (o.tip) {
       case 'vurusBasla':
         ust(o.o, 'kalkik', o.sure + 40);
@@ -1094,6 +1118,7 @@ export class OyunEkrani {
     // sağdaki resim masayı kapatmasın: masa, resmin solunda kalan alana sığdırılır
     this.alanGen = Math.max(200, this.w - (resimGenisligi(this.w) + 24));
     if (!this.gorus || this.gorus.no !== d.yapbozNo) this.gorusSifirla();
+    this.bitisKamerasi(d);
     this.kameraGuncelle();
     const kam = this.kam;
     const anahtar = `${d.yapbozNo}:${yb.tohum}:${yb.sutun}:${yb.satir}:${yb.gen}:${yb.yuk}`;
@@ -1233,6 +1258,7 @@ export class OyunEkrani {
       uzakEl: (oid) => uzakKonum.get(oid) || null,
       grupIcinde: (gid, sx, sy) => this.grupIcinde(gid, sx, sy),
       gorsel: this.gorsel && this.gorsel.kaynak,
+      bittiAn: this.bittiAn,
       yollar: this.yollar,
       sinekCiz: (c) => {
         if (!this.sinek) return;

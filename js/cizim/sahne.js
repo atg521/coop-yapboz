@@ -380,6 +380,18 @@ export class Sahne {
         ctx.restore();
       }
     }
+    // yapboz bitti: parçaların ekleri yavaşça kaybolur, resim tek parça görünür. Bu çizim değil, resmin
+    // kendisi tahtanın üstüne yavaşça gelir (parçalar zaten yerinde). Sayfa bitmiş oyuna açıldıysa hemen.
+    if (d.asama === 'bitti' && o.gorsel) {
+      const B = AYARLAR.bitis;
+      const an = o.bittiAn ?? -Infinity;
+      const k = Math.min(1, Math.max(0, (simdi - an - B.bekle) / B.sure));
+      if (k > 0) {
+        ctx.globalAlpha = k * k * (3 - 2 * k);
+        ctx.drawImage(o.gorsel, tx, ty, tw, th);
+        ctx.globalAlpha = 1;
+      }
+    }
     // sinek: parçaların üstünde, ellerin altında
     if (o.sinekCiz) o.sinekCiz(ctx);
     for (const g of sira.tutulan) golge(g, 10, 0.25);

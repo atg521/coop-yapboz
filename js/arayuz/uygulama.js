@@ -504,6 +504,8 @@ class Oda {
       goster = true;
       yazi.textContent = M.durdu;
       $('kaplama-devam').hidden = false;
+    } else if (d.asama === 'bitti' && this.bittiYazisiBekle()) {
+      // az önce bitti: önce resim tek parça görünsün, yazı biraz sonra
     } else if (d.asama === 'bitti') {
       goster = true;
       const sure = d.sure && d.sure.bitti ? ` ${M.bittiSure(M.sure(d.sure.birikmis))}` : '';
@@ -521,6 +523,19 @@ class Oda {
       yazi.textContent = this.rol === 'host' ? M.gorselBulunamadi : M.gorselGeliyor(Math.round((this.aktarimOrani || 0) * 100));
     }
     k.hidden = !goster;
+    // bitti yazısı resmin üstünde değil, altında dursun
+    k.classList.toggle('alt', d.asama === 'bitti');
+  }
+
+  // yapboz bu sekmede az önce bittiyse yazıyı bekletir; süre dolunca kaplamayı yeniden kurar
+  bittiYazisiBekle() {
+    const an = this.oyun && this.oyun.bittiAn;
+    if (an === undefined) return false;
+    const kalan = an + AYARLAR.bitis.yaziBekle - performance.now();
+    if (kalan <= 0) return false;
+    clearTimeout(this.bittiZamanlayici);
+    this.bittiZamanlayici = setTimeout(() => this.kaplamaGuncelle(), kalan + 30);
+    return true;
   }
 
   arkadasBagliMi() {

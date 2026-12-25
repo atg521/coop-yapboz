@@ -15,6 +15,7 @@ export class CanliEller {
     this.cizici = cizici;
     this.hareketler = new Map();
     this.donmalar = new Map(); // oid -> vuruş anı donması
+    this.sonYer = new Map(); // oid -> elin bir önceki karedeki (kaydırılmamış) yeri
     this.ayar = ayarDuzelt({});
   }
 
@@ -88,6 +89,32 @@ export class CanliEller {
     }
     if (!donuk || !dn.durdur) h.adim(g.dt, { ...g, x, y });
     let hal = h.hal();
+    // İki boş el ekranda iç içe girmez: uçları el boyunun ayriDur katından yakınsa her biri farkın
+    // yarısı kadar öbüründen uzakta çizilir (öbürünün bir önceki karedeki yeri). Yalnız görüntü;
+    // elin kendi yayı ve değme denetimi kaydırılmamış yeri kullanır. Parça tutan, el ele tutuşan ayrılmaz.
+    const ham = { x: hal.x, y: hal.y };
+    if (g.ayri) {
+      const enAz = (AYARLAR.eller.ayriDur || 0) * u;
+      let ox = 0;
+      let oy = 0;
+      for (const [b, s] of this.sonYer) {
+        if (b === oid || !s.ayri || simdi - s.an > 200) continue;
+        let dx = ham.x - s.x;
+        let dy = ham.y - s.y;
+        let L = Math.hypot(dx, dy);
+        if (L >= enAz) continue;
+        if (L < 1e-3) {
+          dx = oid < b ? -1 : 1;
+          dy = 0;
+          L = 1;
+        }
+        const k = (enAz - Math.hypot(ham.x - s.x, ham.y - s.y)) / 2 / L;
+        ox += dx * k;
+        oy += dy * k;
+      }
+      if (ox || oy) hal = { ...hal, x: hal.x + ox, y: hal.y + oy };
+    }
+    this.sonYer.set(oid, { x: ham.x, y: ham.y, ayri: !!g.ayri, an: simdi });
     if (donuk && dn.titre > 0) {
       // 30 Hz titreme, donma boyunca söner
       const t = simdi - dn.bas;

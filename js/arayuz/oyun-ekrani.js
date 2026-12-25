@@ -158,22 +158,30 @@ export class OyunEkrani {
     this.temasBekleyen.push(k);
   }
 
-  // her karede: bekleyen etkilerden eli değenleri ya da süresi dolanları oynat
+  // her karede: bekleyen etkilerden eli değenleri ya da süresi dolanları oynat. Değme, ekranda
+  // çizilen ellere bakılarak anlaşılır (imleç önden gider, çizilen el yayla arkasından gelir).
   temaslariYokla(eller, simdi) {
     if (!this.temasBekleyen.length) return;
     const u = this.elBoyu || 64;
     const kalan = [];
+    const canli = this.sahne && this.sahne.canli;
+    const cizilen = (oid) => {
+      const h = canli && canli.uc(oid);
+      if (h) return h;
+      return eller.find((e) => e.oid === oid);
+    };
     for (const k of this.temasBekleyen) {
-      const ea = eller.find((e) => e.oid === k.a);
+      const ea = cizilen(k.a);
       let pb = null;
       if (k.nokta) pb = ekrana(this.kam, k.nokta.x, k.nokta.y);
       else {
-        const eb = eller.find((e) => e.oid === k.b);
+        const eb = cizilen(k.b);
         if (eb) pb = [eb.x, eb.y];
       }
       let degdi = false;
       if (ea && pb) {
-        const esik = u * (k.nokta ? AYARLAR.sinek.vurmaMesafesi : AYARLAR.eller.temasMesafesi) * 1.15;
+        // iki el: ayrı durdukları uzaklıkta değmiş sayılır (parmak uçları yan yana)
+        const esik = u * (k.nokta ? AYARLAR.sinek.vurmaMesafesi * 1.15 : Math.max(AYARLAR.eller.temasMesafesi * 1.15, AYARLAR.eller.ayriDur * 1.08));
         // son kareden bu kareye giden yolun en yakın yeri (hızlı el kareler arasında geçip gidebilir)
         const a0 = k.onceki || [ea.x, ea.y];
         const ax = ea.x - a0[0];
@@ -832,7 +840,8 @@ export class OyunEkrani {
         this.temastaOynat({
           a: o.o[0],
           b: o.o[1],
-          enCok: this.temasBeklemesi(o.o[0], o.o[1], false),
+          // benim elim de içindeyse çizilen elim imlecin arkasından gelir: değmesini daha uzun bekle
+          enCok: Math.max(this.temasBeklemesi(o.o[0], o.o[1], false), o.o.includes(this.ben) ? 350 : 0),
           oynat: (an) => {
             for (const p of o.o) this.pozUst.set(p, { poz: 'beslik', bitis: an + 480 });
             if (o.dx !== undefined) ses.cal('alkis', 0.85);

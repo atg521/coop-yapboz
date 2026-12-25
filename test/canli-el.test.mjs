@@ -267,3 +267,18 @@ test('el olayları ekranda değince oynar: karşı el geriden çizilirken etki e
   yokla([{ oid: 'k', x: 900, y: 900 }], 2201);
   assert.deepEqual(oynayan[1], ['sinek', 2201]);
 });
+
+test('değme, çizilen ellere bakar: imleç öbür ele varmış ama çizilen el geride ise etki beklemede kalır', () => {
+  const oynayan = [];
+  const cizilen = new Map([['b', { x: 500, y: 300 }], ['k', { x: 200, y: 300 }]]);
+  const ben = { temasBekleyen: [], elBoyu: 64, kam: { k: 1, ox: 0, oy: 0 }, ben: 'b', sahne: { canli: { uc: (oid) => cizilen.get(oid) || null } } };
+  const yokla = (eller, t) => OyunEkrani.prototype.temaslariYokla.call(ben, eller, t);
+  ben.temasBekleyen.push({ a: 'k', b: 'b', enCok: 350, sinir: 1350, onceki: null, oynat: (an) => oynayan.push(an) });
+  // imleçler üst üste, çizilen k eli daha uzakta: oynamaz
+  yokla([{ oid: 'b', x: 500, y: 300 }, { oid: 'k', x: 500, y: 300 }], 1000);
+  assert.equal(oynayan.length, 0);
+  // çizilen el yetişti: oynar
+  cizilen.set('k', { x: 470, y: 300 });
+  yokla([{ oid: 'b', x: 500, y: 300 }, { oid: 'k', x: 500, y: 300 }], 1100);
+  assert.deepEqual(oynayan, [1100]);
+});

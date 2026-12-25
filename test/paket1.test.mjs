@@ -10,6 +10,8 @@ import { Oturum } from '../js/cekirdek/istemci.js';
 const E = AYARLAR.eller;
 const F = AYARLAR.firlatma;
 const S = AYARLAR.sarsinti;
+// beşlik oyunda kapalı (ayarlar.js); bu dosya kodunu açıp yoklar, kapalı hâlini ayrı bir test
+E.beslikAcik = true;
 
 function elBoyuAyarla(o) {
   const L = o.host.host.durum.yapboz.s * 0.8;
@@ -132,6 +134,29 @@ test('beşlik: iki el birbirine doğru gelince de olur; bekleme süresi içinde 
   o.sim.ilerle(300);
   assert.equal(say(), ilk, 'bekleme süresinde ikinci beşlik oldu');
   ozetlerAyni(o);
+});
+
+test('beşlik kapalıyken (oyundaki ayar) iki boş el hızla buluşunca beşlik olmaz, dürtme olur', () => {
+  E.beslikAcik = false;
+  try {
+    const o = kur(71, 60);
+    o.sim.ilerle(1500);
+    const L = elBoyuAyarla(o);
+    const kayit = olayKaydi(o);
+    const { a, b } = bosNoktalar(o.host.host.durum);
+    o.host.oturum.elHareket(b.x, b.y);
+    o.misafir.oturum.elHareket(a.x, a.y);
+    o.sim.ilerle(800);
+    const bas = kayit.length;
+    eliGotur(o, o.misafir, a, { x: b.x - L * 0.2, y: b.y }, L * 20);
+    const du = bekleOlay(o, kayit, 'durtme', 1500, bas);
+    assert.ok(du, `dürtme olmadı: ${kayit.map((x) => x.tip).join(',')}`);
+    assert.ok(!kayit.some((x) => x.tip === 'beslik' || x.tip === 'carpma'), kayit.map((x) => x.tip).join(','));
+    o.sim.ilerle(800);
+    ozetlerAyni(o, 'dürtme sonrası');
+  } finally {
+    E.beslikAcik = true;
+  }
 });
 
 test('dürtme: boş el yavaşça değince dürtme olur, beşlik olmaz; sürekli değmek tekrar dürtmez', () => {

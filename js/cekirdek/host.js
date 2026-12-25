@@ -1189,7 +1189,7 @@ export class HostMantik {
     }
     const yaklasma = ((hiz.vx - hb.vx) * nx + (hiz.vy - hb.vy) * ny) / boy;
     const cift = oid < hedef ? `${oid}|${hedef}` : `${hedef}|${oid}`;
-    if (yaklasma >= E.beslikHizi) {
+    if (E.beslikAcik && yaklasma >= E.beslikHizi) {
       if ((this.beslikZamani.get(cift) ?? -Infinity) + E.beslikBeklemesi > simdi) return;
       this.beslikZamani.set(cift, simdi);
       this.durtmeZamani.set(cift, simdi);
@@ -1460,6 +1460,7 @@ export class HostMantik {
       if (Math.hypot(ea.x - eb.x, ea.y - eb.y) > EE.kopma * boy) this.eleleBitir('ayrildi');
       return;
     }
+    if (!EE.acik) return;
     if (simdi - this.eleleSon < EE.bekleme) return;
     const uygun = (o) => {
       const p = this.elPoz.get(o);
@@ -1526,6 +1527,7 @@ export class HostMantik {
     const g = d.gruplar[ist.g];
     if (!g || g.t !== oid) return;
     const uygun =
+      SK.acik &&
       d.asama === 'oyun' &&
       !this.durduMu() &&
       g.t2 === null &&

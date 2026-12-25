@@ -396,7 +396,7 @@ export class OyunEkrani {
       // tek parça ekranın alt kenarından dışarı çekilip bırakıldı: koluna saklamayı dene
       const [, ey] = konum(e);
       const tg = ot.tutma ? this.oda.durum.gruplar[ot.tutma.g] : null;
-      const sakla = !!(tg && tg.p.length === 1 && tg.t2 === null && ey >= this.h - 6);
+      const sakla = !!(AYARLAR.saklama.acik && tg && tg.p.length === 1 && tg.t2 === null && ey >= this.h - 6);
       // ağır grup elden geride çizilir ve oraya bırakılır. Ama el doğru yerin üstündeyse (hızlı sürükleyip
       // tam yerine bırakınca) çizim henüz yetişmemiş olabilir: o zaman elin yeri kullanılır, parça oturur.
       let yer = k && !k.ikiEl ? { x: k.x, y: k.y } : undefined;

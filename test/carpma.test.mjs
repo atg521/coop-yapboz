@@ -62,6 +62,9 @@ function vurus(o, gid, yer, v, L) {
   return once;
 }
 
+// beşlik oyunda kapalı; çarpmadan hemen sonra beşlik sayılmadığını yoklayan test için açık
+AYARLAR.eller.beslikAcik = true;
+
 test('çarpma: hızlı vuruşta tek parça dönerek uzağa kayar (eskisinin birkaç katı), daha hızlı vuruş daha uzağa; masada kalır', () => {
   const o = kur(401, 60);
   o.sim.ilerle(1500);

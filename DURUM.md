@@ -20,9 +20,10 @@ Son güncelleme: 2026-12-24 ~18:30 (TR)
 - **Yenileme/geri açma hatası düzeldi (25 Aralık):** oda kuran sayfayı yenileyince ya da yarım kalana dönünce parça tutamıyordu. İki profille gerçek tarayıcıda baştan sona denendi. KARARLAR 118.
 - **Kaldığın yerden devam (25 Aralık):** tarayıcı kapansa da host giriş ekranında "Yarım kalana dön" ile aynı yapboza döner; arkadaş eski linki açar. KARARLAR 117.
 - **Son parçaya getir (25 Aralık):** deneme modunda 8: bir parça kalır; onu tut, 2 ile ikinci el de tutsun, yerine götürüp bırak. KARARLAR 116.
-- **Kararsız test (25 Aralık, sürüyor):** `test/paket1-arayuz.test.mjs` tam test sırasında arada bir düşüyor, tek başına geçiyor. Sebebi henüz bulunmadı.
+- **Eski şakalar gözden geçirildi (25 Aralık):** kalan: boştaki el (tıkırdatma, uyku), yorulan el, masa sarsılması, zorla oturtma. Kapanan (kodu duruyor): beşlik (hızlı buluşma artık dürtme), el ele, avuçta saklama. KARARLAR 119-120.
+- **Kararsız test (25 Aralık, çözüldü):** `test/paket1-arayuz.test.mjs`'deki fırlatma adımı test düzeneği yüzünden arada bir düşüyordu. KARARLAR 121.
 - **Bitiş anı (25 Aralık):** son parça oturunca ekler kaybolur, resim tek parça görünür, bakış resmi çerçeveler, "Bitti" yazısı biraz sonra altta. KARARLAR 115.
-- **Beşlik (25 Aralık):** geri sekme iki el ekranda değdiği anda; beşlikten sonra eller üst üste binmez, yan yana durur. Deneme modunda "1 Yanıma gel" ile ikinci eli çağırıp boş elle hızla ona doğru gidince. KARARLAR 114.
+- **Beşlik (25 Aralık, sonra kapandı, KARARLAR 120):** geri sekme iki el ekranda değdiği anda; beşlikten sonra eller üst üste binmez, yan yana durur. Deneme modunda "1 Yanıma gel" ile ikinci eli çağırıp boş elle hızla ona doğru gidince. KARARLAR 114.
 - **Karınca (25 Aralık):** masaya her gelişte host kelebek ya da karınca seçer. Karınca kenardan yürüyerek girer, parçaların üstünde dolaşıp durur, el yaklaşınca (yürürken de) hızla uzaklaşır, vurulmaz, kenardan çıkar. Deneme modunda "7 Karınca çağır". KARARLAR 113.
 - **Kelebek (25 Aralık):** masaya ara ara gerçek bir modelden basılmış kral kelebeği gelir, parçalara konar, kanatlarını açıp kapar, el yaklaşınca kaçar. Kodla çizilmiş karasinek kapalı. Deneme modunda "6 Kelebek çağır". KARARLAR 112.
 - **Kodla çizilen efektler kapalı (25 Aralık):** çarpma çizgileri, beşlik ışınları, gösterme halkası, tıkırdatma çizgileri, ter, "z", birleşme parlaması; sinek kapalı. KARARLAR 102-104.

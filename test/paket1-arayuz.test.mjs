@@ -21,14 +21,14 @@ async function odaKur() {
   const sunucu = baslat('peer-sunucu.mjs', ['0']);
   const { port } = await sunucu.hazir;
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cy-p1-'));
-  const host = baslat('tarayici-sureci.mjs', [], { URL: 'http://localhost:8080/oyun/index.html', PORT: String(port), DEPO_DOSYA: path.join(tmp, 'h.json') });
+  const host = baslat('tarayici-sureci.mjs', [], { URL: 'http://localhost:8080/oyun/index.html', PORT: String(port), DEPO_DOSYA: path.join(tmp, 'h.json'), AYAR: ACIK });
   await host.hazir;
   await host.komut('tikla', { el: 'oda-kur' });
   const b = await kosulBekle(async () => {
     const x = await host.komut('bilgi');
     return { tamam: x.link.includes('#oda='), ...x };
   }, 10000, 'lobi açılmadı');
-  const misafir = baslat('tarayici-sureci.mjs', [], { URL: b.link, PORT: String(port), DEPO_DOSYA: path.join(tmp, 'm.json') });
+  const misafir = baslat('tarayici-sureci.mjs', [], { URL: b.link, PORT: String(port), DEPO_DOSYA: path.join(tmp, 'm.json'), AYAR: ACIK });
   await misafir.hazir;
   await kosulBekle(async () => ({ tamam: (await host.komut('bilgi')).lobiArkadas === 'Arkadaşın bağlandı' }), 30000, 'bağlanmadı');
   await host.komut('gorselVer', { w: 4000, h: 3000 }, 60000);
@@ -50,16 +50,20 @@ const ayni = async (host, misafir, mesaj) =>
     return { tamam: hh.ozet === mm.ozet && !hh.tutma, h: hh.ozet, m: mm.ozet };
   }, 8000, mesaj);
 
+// beşlik / saklama / el ele oyunda kapalı (ayarlar.js); burada açılıp kodları denenir
+const ACIK = JSON.stringify({"eller.beslikAcik":true});
+
 test('1. paket arayüzde: fırlatma, dikkatli bırakma, birleşme, boştaki el, dürtme, beşlik', { timeout: 240000 }, async () => {
   const { host, misafir } = await odaKur();
 
   // fırlatma: hızla sürükleyip giderken bırakılan parça kayar; iki ekranda aynı yerde durur
-  const f = await host.komut('parcaFirlat', { dx: 300, dy: 0, sure: 110 });
+  // uzunca ve hızlı: el örnekleri 33 ms'de bir gider; çok kısa hareket yük altında tek örneğe sığıp yavaş ölçülebiliyordu
+  const f = await host.komut('parcaFirlat', { dx: 520, dy: 0, sure: 190 });
   await kosulBekle(async () => {
     const hh = await host.komut('bilgi');
     const mm = await misafir.komut('bilgi');
     return { tamam: hh.olaylar.includes('birakildi:firlat') && mm.olaylar.includes('birakildi:firlat'), h: hh.olaylar.slice(-6), m: mm.olaylar.slice(-6) };
-  }, 5000, 'fırlatma olmadı');
+  }, 5000, 'fırlatma olmadı ' + JSON.stringify(f.tani));
   let h = await host.komut('bilgi');
   let m = await misafir.komut('bilgi');
   assert.equal(h.ipucu, M.firlattin);
@@ -96,6 +100,8 @@ test('1. paket arayüzde: fırlatma, dikkatli bırakma, birleşme, boştaki el, 
   }, 5000, 'birleşme görüntüsü başlamadı');
 
   // boştaki el: 20 sn kıpırdamayan el tıkırdatır, 60 sn'de uyur; karşı ekran da öyle görür
+  // host'un eli uzakta dursun: yakındaysa bir değme misafirin elini uyandırabilir
+  await host.komut('imlec', { sx: 900, sy: 640 });
   await misafir.komut('imlec', { sx: 400, sy: 420 });
   await bekle(300);
   await misafir.komut('bostaYap', { ms: AYARLAR.el.bosta.tikirdatma + 500 });

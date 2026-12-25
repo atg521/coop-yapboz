@@ -19,14 +19,14 @@ async function odaKur() {
   const sunucu = baslat('peer-sunucu.mjs', ['0']);
   const { port } = await sunucu.hazir;
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cy-p1-'));
-  const host = baslat('tarayici-sureci.mjs', [], { URL: 'http://localhost:8080/oyun/index.html', PORT: String(port), DEPO_DOSYA: path.join(tmp, 'h.json') });
+  const host = baslat('tarayici-sureci.mjs', [], { URL: 'http://localhost:8080/oyun/index.html', PORT: String(port), DEPO_DOSYA: path.join(tmp, 'h.json'), AYAR: ACIK });
   await host.hazir;
   await host.komut('tikla', { el: 'oda-kur' });
   const b = await kosulBekle(async () => {
     const x = await host.komut('bilgi');
     return { tamam: x.link.includes('#oda='), ...x };
   }, 10000, 'lobi açılmadı');
-  const misafir = baslat('tarayici-sureci.mjs', [], { URL: b.link, PORT: String(port), DEPO_DOSYA: path.join(tmp, 'm.json') });
+  const misafir = baslat('tarayici-sureci.mjs', [], { URL: b.link, PORT: String(port), DEPO_DOSYA: path.join(tmp, 'm.json'), AYAR: ACIK });
   await misafir.hazir;
   await kosulBekle(async () => ({ tamam: (await host.komut('bilgi')).lobiArkadas === 'Arkadaşın bağlandı' }), 30000, 'bağlanmadı');
   await host.komut('gorselVer', { w: 4000, h: 3000 }, 60000);
@@ -48,6 +48,9 @@ const ayni = async (host, misafir, mesaj) =>
     return { tamam: hh.ozet === mm.ozet && !hh.tutma, h: hh.ozet, m: mm.ozet };
   }, 8000, mesaj);
 
+
+// beşlik / saklama / el ele oyunda kapalı (ayarlar.js); burada açılıp kodları denenir
+const ACIK = JSON.stringify({"saklama.acik":true,"elele.acik":true});
 
 test('3. paket arayüzde: Parçaları ayır, sağ tuşla süpürme, kola saklama, sinek', { timeout: 220000 }, async () => {
   const { host, misafir } = await odaKur();

@@ -125,6 +125,9 @@ export const AYARLAR = {
     sonParcaIkiEl: true,
     sonParcaItme: 0.5, // tek elle oturtulmaya çalışılan son parça bu kadar geri itilir (parça boyu)
     // 3. aşama, 1. paket: iki boş el buluşunca. Biri parça tutuyorsa yukarıdaki çarpma geçerli.
+    // Beşlik kapalı (25 Aralık): üstten bakışta eller avuç avuca gelemiyor, yandan çarpıp ayrılıyor; ne olduğu
+    // anlaşılmıyor. Kod duruyor; true yapılırsa geri gelir. Kapalıyken hızlı buluşma da dürtme olur.
+    beslikAcik: false,
     beslikHizi: 7, // yaklaşma hızı (el boyu/sn); bunun üstü beşlik
     beslikBeklemesi: 1500,
     durtmeHizi: 1.2, // değen elin en az hızı (el boyu/sn); beşlikten yavaşsa dürtme
@@ -188,11 +191,14 @@ export const AYARLAR = {
   // Oturmuş, tutulan ve büyük kısımlar oynamaz.
   supurme: { yaricap: 0.62, enCokParca: 3, aralik: 90, sure: 140, aralikParca: 0.62 },
   // El ele: iki boş el yavaşça üst üste gelip bir süre kalınca tutuşur. Ayrılınca bırakır.
-  elele: { mesafe: 0.42, hiz: 0.9, sure: 900, kopma: 1.25, bekleme: 2500 },
+  // Kapalı (25 Aralık): iki el yalnız üst üste biniyor, parmaklar iç içe geçmiyor; tutuşma okunmuyor. Kod duruyor.
+  elele: { acik: false, mesafe: 0.42, hiz: 0.9, sure: 900, kopma: 1.25, bekleme: 2500 },
   // Parça saklama: tutulan tek parçayı ekranın alt kenarından dışarı çekip bırakınca koluna girer.
   // Öteki el saklayanın eline değince ya da saklayan elini sallayınca düşer. enUzun sonra, saklayan
   // bağlantıdan çıkınca, eli uyuyunca (uzun süre kıpırdamayınca) ya da yalnız saklı parçalar kalınca kendiliğinden düşer.
-  saklama: { enCok: 1, enUzun: 120000, kontrol: 2000, sallama: { hiz: 5, donus: 3, sure: 900 }, kalanEnAz: 6 },
+  // Kapalı (25 Aralık): saklı parça avucun altında neredeyse hiç görünmüyor, parça sadece kayboluyor;
+  // alt kenardan çekip bırakmayı da kimse kendiliğinden bulmaz. Kod duruyor; acik: true yapılırsa geri gelir.
+  saklama: { acik: false, enCok: 1, enUzun: 120000, kontrol: 2000, sallama: { hiz: 5, donus: 3, sure: 900 }, kalanEnAz: 6 },
   // El yaklaşınca tepki süresi (tepki) sonra kaçar; o arada çok hızlı gelen el (vurma, el boyu/sn) değerse vurulur.
   // Kodla çizilen efektler (çarpma çizgisi, beşlik ışını, gösterme halkası, tıkırdatma çizgisi, ter damlası,
   // "z" harfi, birleşme parlaması): kapalı. Kural: oyuna kodla çizilmiş efekt girmez (25 Aralık).

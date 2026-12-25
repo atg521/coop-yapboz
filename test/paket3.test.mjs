@@ -14,6 +14,9 @@ const SK = AYARLAR.saklama;
 const SN = AYARLAR.sinek;
 // bu dosya karasineğin kurallarını yoklar (vurulma, yürüme): oyunda şu an kelebek geliyor
 SN.tur = 'karasinek';
+// el ele ve saklama oyunda kapalı (ayarlar.js); bu dosya kodlarını açıp yoklar, kapalı hâlini en sondaki test
+EE.acik = true;
+SK.acik = true;
 
 function elBoyuAyarla(o) {
   const L = o.host.host.durum.yapboz.s * 0.8;
@@ -480,4 +483,35 @@ test('host sayfası yenilenince saklı parça masaya döner, el ele ve sinek kal
   assert.equal(yd.gruplar[g].s, null, 'saklı kaldı');
   assert.equal(yd.sinek, null);
   assert.equal(yd.elele, null);
+});
+
+test('el ele ve saklama kapalıyken (oyundaki ayar): üst üste bekleyen eller tutuşmaz, alttan saklanan parça normal bırakılır', () => {
+  EE.acik = false;
+  SK.acik = false;
+  try {
+    const o = kur(305, 60);
+    o.sim.ilerle(1500);
+    const L = elBoyuAyarla(o);
+    const d = o.host.host.durum;
+    const yb = d.yapboz;
+    const kayit = olayKaydi(o);
+    const yer = { x: yb.gen + 2 * yb.s, y: yb.yuk / 2 };
+    o.host.oturum.elHareket(yer.x, yer.y);
+    o.misafir.oturum.elHareket(yer.x + 3 * L, yer.y);
+    o.sim.ilerle(600);
+    eliGotur(o, o.misafir, yer.x + 0.1 * L, yer.y, 0.6 * L);
+    o.sim.ilerle(EE.sure + 1500);
+    assert.ok(!kayit.some((x) => x.tip === 'elele'), 'tutuştu');
+    assert.equal(d.elele ?? null, null);
+    const [g] = tekler(d);
+    yereBirak(o, o.misafir, g, yer.x + 2 * yb.s, yer.y + yb.s, true);
+    o.sim.ilerle(500);
+    assert.ok(!d.gruplar[g].s, 'saklandı');
+    assert.equal(d.gruplar[g].t, null, 'elde kaldı');
+    assert.ok(!kayit.some((x) => x.tip === 'saklandi'));
+    ozetlerAyni(o, 'kapalıyken');
+  } finally {
+    EE.acik = true;
+    SK.acik = true;
+  }
 });

@@ -688,6 +688,7 @@ class Oda {
       $('resim-onizleme').classList.remove('buyuk');
       $('d-resim').textContent = M.resmiBuyut;
       $('tuslar').hidden = !$('tuslar').hidden;
+      $('tus-sakla').hidden = !AYARLAR.saklama.acik;
     };
     $('d-baglanti').onclick = () => this.panelAc();
     // durdur / devam et: ikisi de basabilir (biri yanlışlıkla durdurursa öbürü sürdürür)

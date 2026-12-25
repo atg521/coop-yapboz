@@ -189,6 +189,15 @@ AYARLAR.ag.peerSunucu = { host: '127.0.0.1', port: PORT, path: '/p', secure: fal
 AYARLAR.ag.iceSunuculari = [];
 AYARLAR.ag.turnSunuculari = [];
 AYARLAR.ag.araciAdresi = process.env.ARACI_ADRES || '';
+// kapalı özellikleri yalnız onları deneyen testlerde açmak için: AYAR='{"eller.beslikAcik":true}'
+if (process.env.AYAR) {
+  for (const [yol, deger] of Object.entries(JSON.parse(process.env.AYAR))) {
+    const p = yol.split('.');
+    let o = AYARLAR;
+    for (const k of p.slice(0, -1)) o = o[k];
+    o[p[p.length - 1]] = deger;
+  }
+}
 if (process.env.ICE_POLITIKA) AYARLAR.ag.icePolitikasi = process.env.ICE_POLITIKA;
 if (process.env.ZAMAN_ASIMI) AYARLAR.ag.baglantiZamanAsimi = Number(process.env.ZAMAN_ASIMI);
 // el resimleri: happy-dom resim yüklemez, napi ile verilir
@@ -196,7 +205,7 @@ const { elResimleriAyarla } = await import(path.join(kok, 'js/cizim/el.js'));
 elResimleriAyarla(await loadImage(path.join(kok, 'assets/el/el.png')), await loadImage(path.join(kok, 'assets/el/el-golge.png')));
 const { uygulamaBaslat } = await import(path.join(kok, 'js/arayuz/uygulama.js'));
 const { testGorseli } = await import('./test-gorseli.mjs');
-const { durumOzeti, dondur } = await import(path.join(kok, 'js/cekirdek/durum.js'));
+const { durumOzeti, dondur, birakmaSonucu } = await import(path.join(kok, 'js/cekirdek/durum.js'));
 const { ekrana } = await import(path.join(kok, 'js/cizim/sahne.js'));
 uygulamaBaslat({ Peer: peerjs.Peer });
 const olaylar = [];
@@ -505,7 +514,15 @@ process.on('message', async (m) => {
         const d = app.oda.durum;
         const ekranda = (k) => {
           const [x, y] = parcaEkranda(app, k, d.gruplar[k].p[0]);
-          return x > 60 && x < o.alanGen - 360 && y > 260 && y < o.h - 60 && o.isabet((x - o.kam.ox) / o.kam.k, (y - o.kam.oy) / o.kam.k, true) === k;
+          // bırakılacağı yer ve kayacağı yol masanın içinde kalsın (kenara çarpıp durursa kayma ölçülemez)
+          const ms = d.yapboz.masa;
+          const bitisX = (x + 6 + (m.dx || 0) - o.kam.ox) / o.kam.k;
+          const masada = !ms || bitisX < ms.x + ms.w - 4 * d.yapboz.pw;
+          // bırakılacağı yerde oturacak ya da birleşecekse oyun onu bilerek kaydırmaz: o parça seçilmez
+          const g = d.gruplar[k];
+          const s0 = birakmaSonucu(d, k, Math.round(g.x + (6 + (m.dx || 0)) / o.kam.k), Math.round(g.y + (m.dy || 0) / o.kam.k));
+          if (s0.oturdu || s0.birlesen.length > 1) return false;
+          return masada && x > 60 && x < o.alanGen - Math.max(360, (m.dx || 0) + 60) && y > 260 && y < o.h - 60 && o.isabet((x - o.kam.ox) / o.kam.k, (y - o.kam.oy) / o.kam.k, true) === k;
         };
         const gid = m.g ?? Object.keys(d.gruplar).map(Number).find((k) => d.gruplar[k].t === null && !d.gruplar[k].o && d.gruplar[k].p.length === 1 && ekranda(k));
         if (gid === undefined) throw new Error('fırlatılacak parça yok');
@@ -516,21 +533,27 @@ process.on('message', async (m) => {
         olay(t, 'pointerdown', { clientX: sx, clientY: sy });
         olay(t, 'pointermove', { clientX: sx + 6, clientY: sy });
         await bekleMs(m.bekle ?? 400);
-        const adim = Math.max(2, Math.round(m.sure / 8));
+        // yol saate göre: yük altında zamanlayıcı geç kalsa da el istenen sürede gider (adım sayısı azalır,
+        // hız aynı kalır). Son adımdan sonra beklenmez: hareket ederken bırakılır.
         let x = sx + 6;
         let y = sy;
-        for (let i = 1; i <= adim; i++) {
-          x = sx + 6 + (m.dx * i) / adim;
-          y = sy + (m.dy * i) / adim;
+        const t0 = win.performance.now();
+        for (;;) {
+          const f = Math.min(1, (win.performance.now() - t0) / m.sure);
+          x = sx + 6 + m.dx * f;
+          y = sy + m.dy * f;
           olay(t, 'pointermove', { clientX: x, clientY: y });
-          await bekleMs(m.sure / adim);
+          if (f >= 1) break;
+          await bekleMs(Math.min(8, Math.max(1, m.sure * (1 - f))));
         }
         if (m.dur) await bekleMs(m.dur);
         const el = { ...app.oda.oturum.el };
         const k = app.oda.oturum.grupKonumu(gid);
+        const s1 = k && birakmaSonucu(d, gid, Math.round(k.x), Math.round(k.y));
+        const tani = { yerinde: s1 && [s1.oturdu, s1.birlesen.length], masa: d.yapboz.masa, kx: k && Math.round(k.x), hiz: app.oda.oturum.birakmaHizi(), iz: app.oda.oturum.elIzi.slice(-8).map((p) => [Math.round(p.t), Math.round(p.x)]), simdi: Math.round(app.oda.oturum.yerelSaat()) };
         olay(t, 'pointerup', { clientX: x, clientY: y });
         const b = app.oda.oturum.birakilan[gid];
-        c = { gid, el, sx, sy, ex: x, ey: y, konum: k && { x: k.x, y: k.y }, birakilan: b && { x: b.x, y: b.y } };
+        c = { gid, el, sx, sy, ex: x, ey: y, konum: k && { x: k.x, y: k.y }, birakilan: b && { x: b.x, y: b.y }, tani };
         break;
       }
       case 'hepsiniYerlestir': {
@@ -660,13 +683,17 @@ process.on('message', async (m) => {
         break;
       }
       case 'imlecYolu': {
-        // imleci a'dan b'ye sure ms'de götür (gerçek zaman, 8 ms adımlar)
+        // imleci a'dan b'ye sure ms'de götür (gerçek zaman, ~8 ms adımlar; yol saate göre, yük altında
+        // zamanlayıcı geç kalsa da hız istenen gibi kalır)
         const t = $('tuval');
-        const adim = Math.max(1, Math.round(m.sure / 8));
-        for (let i = 0; i <= adim; i++) {
-          olay(t, 'pointermove', { clientX: m.a[0] + ((m.b[0] - m.a[0]) * i) / adim, clientY: m.a[1] + ((m.b[1] - m.a[1]) * i) / adim });
-          await bekleMs(m.sure / adim);
+        const t0 = win.performance.now();
+        for (;;) {
+          const f = Math.min(1, (win.performance.now() - t0) / Math.max(1, m.sure));
+          olay(t, 'pointermove', { clientX: m.a[0] + (m.b[0] - m.a[0]) * f, clientY: m.a[1] + (m.b[1] - m.a[1]) * f });
+          if (f >= 1) break;
+          await bekleMs(8);
         }
+        await bekleMs(8);
         break;
       }
       case 'imlec':

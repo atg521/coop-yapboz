@@ -18,7 +18,9 @@ test('bitince bakış resmin ortasına döner ve resmi çerçeveler; birkaç san
     while (performance.now() - t < 16);
   }
   assert.ok(ben.gorus.zoom > once.zoom * 1.5, `yakınlaşmadı: ${ben.gorus.zoom}`);
-  assert.ok(Math.abs(ben.gorus.cx - 400) < 1 && Math.abs(ben.gorus.cy - 300) < 1);
+  assert.ok(Math.abs(ben.gorus.cx - 400) < 1, 'yatayda ortalamadı');
+  // dikeyde resim biraz yukarıda (altta yazıya yer): bakışın ortası resmin ortasının biraz altında
+  assert.ok(ben.gorus.cy > 300 && ben.gorus.cy < 300 + 0.2 * 600, `dikey: ${ben.gorus.cy}`);
   // süre geçtikten sonra oyuncunun yakınlaştırmasına dokunmaz
   ben.bittiAn = performance.now() - B.bekle - B.kamera * 3;
   ben.gorus.zoom = 1.1;

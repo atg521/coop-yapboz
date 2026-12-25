@@ -643,7 +643,8 @@ export class OyunEkrani {
     const a = 1 - Math.exp(-dt / (B.kamera / 3));
     const g = this.gorus;
     g.cx += (yb.gen / 2 - g.cx) * a;
-    g.cy += (yb.yuk / 2 - g.cy) * a;
+    // resim biraz yukarıda dursun: altta "Bitti" yazısına yer kalsın
+    g.cy += (yb.yuk / 2 + B.altPay / (taban.k * zoom) - g.cy) * a;
     g.zoom = Math.exp(Math.log(g.zoom) + (Math.log(zoom) - Math.log(g.zoom)) * a);
   }
 

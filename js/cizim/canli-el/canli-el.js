@@ -55,9 +55,10 @@ export class CanliEller {
 
   // Vuruş anı (hitstop): el bas'tan sure ms boyunca olduğu yerde donar; titre > 0 ise vuruş yönünde
   // hızla titrer (el boyunun titre katı kadar, giderek söner). Sonra kaldığı yerden devam eder.
-  donma(oid, bas, sure, titre = 0, dx = 1, dy = 0) {
+  // durdur false ise el hareketine devam eder, yalnız titrer.
+  donma(oid, bas, sure, titre = 0, dx = 1, dy = 0, durdur = true) {
     const L = Math.hypot(dx, dy) || 1;
-    this.donmalar.set(oid, { bas, bitis: bas + sure, titre, dx: dx / L, dy: dy / L });
+    this.donmalar.set(oid, { bas, bitis: bas + sure, titre, dx: dx / L, dy: dy / L, durdur });
   }
 
   // g: { x, y, ileri, poz, u, renk, saydam, tutuyor, dt, yorgun, sakli }
@@ -76,7 +77,7 @@ export class CanliEller {
       x += Math.sin(h.zaman * 0.083) * gen;
       y += Math.cos(h.zaman * 0.071) * gen * 0.8;
     }
-    if (!donuk) h.adim(g.dt, { ...g, x, y });
+    if (!donuk || !dn.durdur) h.adim(g.dt, { ...g, x, y });
     let hal = h.hal();
     if (donuk && dn.titre > 0) {
       // 30 Hz titreme, donma boyunca söner

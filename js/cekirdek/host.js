@@ -1221,11 +1221,27 @@ export class HostMantik {
       // parçaların üstünde durmaz. Ağır grup daha az gider.
       const kat = Math.min(E.carpmaEnCokKat, Math.max(1, hiz.v / this.elBoyuAl(oid) / E.carpmaHizi));
       const yol = (E.carpmaKaymasi * yb.s * kat) / Math.sqrt(g.p.length);
-      let son = this.kaymaSonu(g, g.x, g.y, dx, dy, yol);
+      // parça vuranın yolunun dışına doğru gider (vuran el de o yöne gittiği için ikisi üst üste kalmasın):
+      // vuruş yönüyle, vurulan elin vuranın yolunun hangi yanında olduğuna bakılarak karışık bir yön
+      const ea = this.elSon(oid);
+      const eb = this.elSon(hedef);
+      const nx = -dy;
+      const ny = dx;
+      // vuranın yolu: şimdiki yerinin bir el boyu gerisinden vuruş yönünde (değme anında iki el üst üste
+      // olduğu için şimdiki yer tek başına yanı belli etmez)
+      const bo = this.elBoyuAl(oid);
+      const yan = ea && eb && (eb.x - (ea.x - dx * bo)) * nx + (eb.y - (ea.y - dy * bo)) * ny < 0 ? -1 : 1;
+      o.yan = yan;
+      let px = dx * E.carpmaIleri + nx * yan * E.carpmaYana;
+      let py = dy * E.carpmaIleri + ny * yan * E.carpmaYana;
+      const pl = Math.hypot(px, py) || 1;
+      px /= pl;
+      py /= pl;
+      let son = this.kaymaSonu(g, g.x, g.y, px, py, yol);
       if (Math.hypot(son.x - g.x, son.y - g.y) < 0.8 * yol) {
         // masa kenarı yolu kesti: kenar boyunca ya da kenardan seker gibi kayar. Gidilen yol ile vuruş
         // yönüne yakınlığa göre en iyi yön seçilir.
-        const adaylar = [[dx, 0], [0, dy], [dx, -dy], [-dx, dy]];
+        const adaylar = [[px, 0], [0, py], [px, -py], [-px, py]];
         let enIyi = { son, puan: Math.hypot(son.x - g.x, son.y - g.y) };
         for (const [ax, ay] of adaylar) {
           const L = Math.hypot(ax, ay);
@@ -1233,7 +1249,7 @@ export class HostMantik {
           const ux = ax / L;
           const uy = ay / L;
           const p = this.kaymaSonu(g, g.x, g.y, ux, uy, yol);
-          const puan = Math.hypot(p.x - g.x, p.y - g.y) * (0.7 + 0.3 * (ux * dx + uy * dy));
+          const puan = Math.hypot(p.x - g.x, p.y - g.y) * (0.7 + 0.3 * (ux * px + uy * py));
           if (puan > enIyi.puan + 1e-6) enIyi = { son: p, puan };
         }
         son = enIyi.son;
@@ -1244,8 +1260,8 @@ export class HostMantik {
         const [cx, cy] = grupOrtasi(yb, g);
         const [rx, ry] = dondur(g.a || 0, cx, cy);
         son = {
-          x: yuvarla(Math.min(Math.max(g.x + rx + dx * yol, m.x), m.x + m.w) - rx),
-          y: yuvarla(Math.min(Math.max(g.y + ry + dy * yol, m.y), m.y + m.h) - ry),
+          x: yuvarla(Math.min(Math.max(g.x + rx + px * yol, m.x), m.x + m.w) - rx),
+          y: yuvarla(Math.min(Math.max(g.y + ry + py * yol, m.y), m.y + m.h) - ry),
         };
       }
       o.x = son.x;

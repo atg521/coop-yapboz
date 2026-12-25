@@ -92,8 +92,13 @@ export const AYARLAR = {
     carpmaKaymasi: 2.4,
     carpmaEnCokKat: 1.8,
     carpmaKaymaSuresi: 820, // kayma süresi (ms), yol uzadıkça biraz uzar
-    carpmaDuraklama: 85, // vuruş anında kısa duraklama (ms): iki el donar, vurulan el titrer, sonra savrulur
+    // vuruş anında duraklama (ms). 0: vurulan el değdiği karede savrulur. Donma denendi (85-130 ms): vuran el
+    // ekranda geriden geldiği ve donamadığı için göze geç tepki gibi geldi, kalktı (KARARLAR 108).
+    carpmaDuraklama: 0,
     carpmaDuraklamaEnCok: 130, // sert vuruşta en çok
+    carpmaTitreme: 90, // vurulan el savrulurken bu kadar ms titrer
+    carpmaIleri: 0.8, // düşen parçanın yönü: vuruş yönü bu kadar,
+    carpmaYana: 0.6, // vuranın yolunun dışına doğru bu kadar (vuran el parçanın üstünden geçip gitmesin)
     carpmaKorumasi: 2500, // çarpılan bu süre yeniden düşürülmez
     carpmaBeklemesi: 1500, // çarpan bu süre yeniden düşüremez
     hizPenceresi: 90, // el hızı bu kadar ms'lik harekete göre ölçülür

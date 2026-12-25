@@ -704,20 +704,36 @@ export class OyunEkrani {
             const ust2 = (oid, poz, sure) => this.pozUst.set(oid, { poz, bitis: an + sure });
             const vurulan = o.h === this.ben ? this.oda.oturum.el : this.oda.uzakEl(o.h, an);
             if (vurulan) this.patlar.push({ x: vurulan.x, y: vurulan.y, dx: kx, dy: ky, bas: an, guc: Math.min(1, 0.6 + 0.4 * (kat - 1)) });
-            // vurulan el bir an donar ve vuruş yönünde titrer. Vuran el donmaz: karşı el bu ekranda geriden
-            // çizildiği için donarsa değmeden havada takılı kalıyor (gerçek tarayıcıda görüldü).
-            this.sahne.donma(o.h, an, dur, 0.11 + 0.05 * (kat - 1), kx, ky);
+            // savrulma yönü: vuranın gidiş yönünden çok, vuranın yolunun dışına doğru (vurulan el vuranın
+            // üstüne yığılmasın, iki el ayrı okunsun). Hangi yan: bu ekranda vurulanın vurana göre yeri.
+            const ce = (oid) => (this.sonEller || []).find((e) => e.oid === oid);
+            const ea = ce(o.o);
+            const eb = ce(o.h);
+            const nx = -ky;
+            const ny = kx;
+            // yanı host seçer (parça da o yana gider); eski olayda yoksa bu ekrandaki yerlerden
+            const yanS = o.yan || (ea && eb && (eb.x - (ea.x - kx * u)) * nx + (eb.y - (ea.y - ky * u)) * ny < 0 ? -1 : 1);
+            let sx = kx * 0.45 + nx * yanS;
+            let sy = ky * 0.45 + ny * yanS;
+            const sl = Math.hypot(sx, sy) || 1;
+            sx /= sl;
+            sy /= sl;
+            // vurulan el savrulurken kısa titrer (donmaz: vuran el donamadığı için donma geç tepki gibi görünüyordu)
+            if (dur > 0) this.sahne.donma(o.h, an, dur, 0.11 + 0.05 * (kat - 1), sx, sy);
+            else this.sahne.donma(o.h, an, E.carpmaTitreme, 0.08 + 0.04 * (kat - 1), sx, sy, false);
             this.sahne.elAnim(o.h).sarsinti = 1;
             this.sahne.elAnim(o.o).sarsinti = 0.5;
             ust2(o.h, 'sarsilan', AYARLAR.el.gecis.sarsilma + 200);
             ust2(o.o, 'vuran', 180);
-            setTimeout(() => {
-              this.sahne.darbe(o.h, kx * u * (0.75 + 0.35 * (kat - 1)), ky * u * (0.75 + 0.35 * (kat - 1)), 230);
-              // el vuruş yönüne göre bir yana döner (ekranda saat yönü ya da tersi)
-              const yan = kx * 0.6 - ky * 0.8 >= 0 ? 1 : -1;
-              this.sahne.elDondur(o.h, yan * (0.55 + 0.25 * (kat - 1)), 300);
-              this.sahne.darbe(o.o, -kx * u * 0.22, -ky * u * 0.22, 140);
-            }, dur);
+            const savur = () => {
+              this.sahne.darbe(o.h, sx * u * (0.85 + 0.35 * (kat - 1)), sy * u * (0.85 + 0.35 * (kat - 1)), 230);
+              // el savrulduğu yana göre döner (ekranda saat yönü ya da tersi)
+              this.sahne.elDondur(o.h, yanS * (0.55 + 0.25 * (kat - 1)), 300);
+              // vuran el değdiği yerde geri seker (biraz geri, biraz öbür yana)
+              this.sahne.darbe(o.o, (-kx * 0.35 - sx * 0.25) * u, (-ky * 0.35 - sy * 0.25) * u, 160);
+            };
+            if (dur > 0) setTimeout(savur, dur);
+            else savur();
             this.sahne.sars(0.35 + 0.35 * (kat - 1), 220, an + dur);
             ses.saplak(0.65 + 0.35 * (kat - 1));
             if (!o.kalan) {

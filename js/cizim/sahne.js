@@ -354,7 +354,7 @@ export class Sahne {
       parca(g, false, 1 + 0.035 * l, -yuk);
     }
     // birleşen grubun kenarları bir an parlar
-    if (o.yollar) {
+    if (o.yollar && AYARLAR.cizimEfektleri) {
       for (const [gid, bm] of this.birlesmeler) {
         const gr = d.gruplar[gid];
         const kp = konumlar.get(gid);

@@ -2,6 +2,7 @@
 // çizimler (uyuyan elin "z" yazıları, yorgun elin teri, tıkırdatma çizgileri, avuçta saklı parça)
 // de burada, elin eklemlerinin ekrandaki yerine göre çizilir.
 
+import { AYARLAR } from '../../ayarlar.js';
 import { glbOku } from './model.js';
 import { CanliElHareketi, ayarDuzelt } from './hareket.js';
 import { elDonusumu } from './donusum.js';
@@ -89,6 +90,10 @@ export class CanliEller {
     if (!cizildi) return false;
     ctx.save();
     ctx.globalAlpha = saydam;
+    if (!AYARLAR.cizimEfektleri) {
+      ctx.restore();
+      return true;
+    }
     if (h.tik) this.tikCiz(ctx, ekran(`${h.tik.parmak}-finger-tip`), ekran(`${h.tik.parmak}-finger-phalanx-intermediate`), h.tik.k, u);
     if (yorgun > 0) this.terCiz(ctx, avuc, bilek, h.zaman, yorgun, u, saydam);
     if (g.poz === 'uyuyan' && h.zaman - h.pozZamani > 400) this.zCiz(ctx, avuc, h.zaman, u, saydam);

@@ -1192,6 +1192,12 @@ export class OyunEkrani {
   }
 
   efektler(ctx, simdi) {
+    // kodla çizilen efektler kapalı (AYARLAR.cizimEfektleri); vuruşu elin kendisi ve ses gösterir
+    if (!AYARLAR.cizimEfektleri) {
+      this.patlar = [];
+      this.parilti = [];
+      return;
+    }
     // bir yeri gösteren el: parmak ucunda oyuncu renginde halka ve yayılan dalga
     for (const e of this.sonEller || []) {
       if (e.poz !== 'gosteren') continue;

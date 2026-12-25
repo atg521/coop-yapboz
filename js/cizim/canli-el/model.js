@@ -223,6 +223,8 @@ export const POZ = {
   },
 };
 POZ.tik = ['pinky', 'ring', 'middle', 'index'].map(tik);
+// gösteren el işaret parmağıyla gösterdiği yere hafifçe vurur
+POZ.gosterenVur = { ...POZ.gosteren, index: [0, -0.42, -0.22, -0.1], yay: { ...POZ.gosteren.yay } };
 export function karisim(a, b, k) {
   const o = { yay: {} };
   for (const p of PARMAK_ADLARI) {

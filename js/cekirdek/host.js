@@ -1619,6 +1619,7 @@ export class HostMantik {
   // --- 3. paket: sinek ---
   sinekPlanla(ms) {
     const no = ++this.sinekNo;
+    if (SN.acik === false && !this.sinekZorla) return;
     this.zamanla(ms, () => {
       if (no !== this.sinekNo) return;
       this.sinekGetir();

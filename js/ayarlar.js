@@ -185,9 +185,15 @@ export const AYARLAR = {
   // Öteki el saklayanın eline değince ya da saklayan elini sallayınca düşer. enUzun sonra, saklayan
   // bağlantıdan çıkınca, eli uyuyunca (uzun süre kıpırdamayınca) ya da yalnız saklı parçalar kalınca kendiliğinden düşer.
   saklama: { enCok: 1, enUzun: 120000, kontrol: 2000, sallama: { hiz: 5, donus: 3, sure: 900 }, kalanEnAz: 6 },
-  // Sinek: seyrek gelir, kısa uçuşlar ve yürüyüşler yapar, durunca bacaklarını ovuşturur.
   // El yaklaşınca tepki süresi (tepki) sonra kaçar; o arada çok hızlı gelen el (vurma, el boyu/sn) değerse vurulur.
+  // Kodla çizilen efektler (çarpma çizgisi, beşlik ışını, gösterme halkası, tıkırdatma çizgisi, ter damlası,
+  // "z" harfi, birleşme parlaması): kapalı. Kural: oyuna kodla çizilmiş efekt girmez (25 Aralık).
+  // Kodları duruyor; true yapılırsa geri gelir.
+  cizimEfektleri: false,
+  // Sinek: seyrek gelir, kısa uçuşlar ve yürüyüşler yapar, durunca bacaklarını ovuşturur.
+  // Şu an kapalı (acik: false): tamamen kodla çizilmişti. Gerçek bir modelle gelirse açılır.
   sinek: {
+    acik: false,
     ilk: [240000, 420000],
     sonra: [480000, 840000],
     omur: [30000, 42000],

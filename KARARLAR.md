@@ -146,3 +146,8 @@ Elenenler:
 99. **Durdurma:** kayan parçanın yolundaki boş ele parça değerse orada durur ("Kayan parçayı elinle durdurdun. Basıp tutabilirsin."); sonra normal tutulur. Atan el kendi attığını ilk 0,3 sn durduramaz. Yerine oturan ya da birleşen atış durdurulamaz (o zaten olmuştur).
 100. **Kazara fırlatma:** hızla getirip son anda yavaşlayarak bırakılan parçanın hızı, son 40 ms'deki hızı kadar sayılır; yerine koyarken fırlamaz.
 101. **Deneme modu:** "5 Bana at" düğmesi (ve 5 tuşu): ikinci el bir parça alır, 6 el boyu öteye gider, hızla sana doğru gelip 3,5 el boyu kala bırakır.
+
+## 25 Aralık, dandik olan çıkıyor (PLAN-4)
+102. **Kural:** oyuna kodla çizilmiş efekt ve kodla üretilmiş ses girmez. Görsel ya oyunun kendi nesnesidir (el, parça, masa) ya da açık lisanslı gerçek bir modeldir; ses yalnız gerçek kayıttır.
+103. **Kapanan efektler** (`AYARLAR.cizimEfektleri: false`, kodları duruyor): çarpmadaki 7 çizgi ve halka, beşlik ışınları ve parlaması, gösterme halkası ve dalgası, tıkırdatma çizgileri, ter damlaları, uyuyan elin "z" harfleri, birleşme parlaması. Gösteren el artık işaret parmağıyla gösterdiği yere 0,8 sn'de bir iki kez hafifçe vurur.
+104. **Sinek kapalı** (`AYARLAR.sinek.acik: false`): tamamen kodla çizilmişti. Gerçek, animasyonlu, açık lisanslı bir modelle iyi durursa geri gelir.

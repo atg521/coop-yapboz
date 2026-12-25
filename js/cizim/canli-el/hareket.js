@@ -213,6 +213,11 @@ export class CanliElHareketi {
         this.tik = { parmak: ['pinky', 'ring', 'middle', 'index'][tikP], k: d - tikP };
       }
     }
+    // gösteren el: işaret parmağı 0,8 sn'de bir gösterdiği yere iki kez kısa vurur
+    if (pozAdi === 'gosteren') {
+      const f = (this.zaman - this.pozZamani) % 800;
+      if (f > 250 && (f < 360 || (f > 470 && f < 580))) hedefPoz = POZ.gosterenVur;
+    }
     for (let i = 0; i < PARMAK_ADLARI.length; i++) {
       const p = PARMAK_ADLARI[i];
       const P = this.parmak[p];

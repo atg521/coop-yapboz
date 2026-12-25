@@ -47,3 +47,43 @@ test('ses: kayıt listesi, seçim, çalma isteği', () => {
   const kod = fs.readFileSync(new URL('../js/ses/ses.js', import.meta.url), 'utf8');
   assert.ok(!/createOscillator|createBiquadFilter|getChannelData/.test(kod), 'kodla ses üretimi kalmış');
 });
+
+test('ses: çalma tarayıcı kurallarına uyar (stop, start\'tan sonra), hata oyunu durdurmaz', () => {
+  // tarayıcıdaki gibi: başlamamış kaynak durdurulamaz
+  const olaylar = [];
+  const ctx = {
+    state: 'running',
+    currentTime: 1,
+    destination: {},
+    createBufferSource() {
+      let basladi = false;
+      return {
+        playbackRate: { value: 1 },
+        connect: (x) => x,
+        start() {
+          basladi = true;
+          olaylar.push('start');
+        },
+        stop() {
+          if (!basladi) throw new Error('InvalidStateError: stop before start');
+          olaylar.push('stop');
+        },
+      };
+    },
+    createGain() {
+      return { gain: { setValueAtTime() {}, exponentialRampToValueAtTime() {} }, connect: (x) => x };
+    },
+  };
+  const s = new Ses({ kayma: [{ ad: 'k', duzey: 1, dosyalar: ['k.mp3'] }] });
+  s.ctx = ctx;
+  s.tamponlar.set('k.mp3', { duration: 0.6 });
+  s.kayma(300, 0.5); // kaydın ortasında kısılır
+  assert.deepEqual(olaylar, ['start', 'stop']);
+  s.kayma(2000, 0.5); // kayıt zaten kısa: durdurmaya gerek yok
+  assert.deepEqual(olaylar, ['start', 'stop', 'start']);
+  // ses düğümü hata verse de çağıran hata görmez
+  ctx.createBufferSource = () => {
+    throw new Error('bozuk');
+  };
+  assert.doesNotThrow(() => s.kayma(300));
+});

@@ -13,6 +13,7 @@ export class CanliEller {
     this.model = model;
     this.cizici = cizici;
     this.hareketler = new Map();
+    this.donmalar = new Map(); // oid -> vuruş anı donması
     this.ayar = ayarDuzelt({});
   }
 
@@ -52,11 +53,22 @@ export class CanliEller {
     this.hareket(oid).dondur(aci);
   }
 
+  // Vuruş anı (hitstop): el bas'tan sure ms boyunca olduğu yerde donar; titre > 0 ise vuruş yönünde
+  // hızla titrer (el boyunun titre katı kadar, giderek söner). Sonra kaldığı yerden devam eder.
+  donma(oid, bas, sure, titre = 0, dx = 1, dy = 0) {
+    const L = Math.hypot(dx, dy) || 1;
+    this.donmalar.set(oid, { bas, bitis: bas + sure, titre, dx: dx / L, dy: dy / L });
+  }
+
   // g: { x, y, ileri, poz, u, renk, saydam, tutuyor, dt, yorgun, sakli }
   ciz(ctx, oid, g) {
     const h = this.hareket(oid);
     const u = g.u;
     let { x, y } = g;
+    const simdi = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const dn = this.donmalar.get(oid);
+    if (dn && simdi >= dn.bitis) this.donmalar.delete(oid);
+    const donuk = dn && simdi >= dn.bas && simdi < dn.bitis;
     const yorgun = g.yorgun || 0;
     if (yorgun > 0) {
       // yorgun el hızlı, giderek büyüyen titreme
@@ -64,8 +76,15 @@ export class CanliEller {
       x += Math.sin(h.zaman * 0.083) * gen;
       y += Math.cos(h.zaman * 0.071) * gen * 0.8;
     }
-    h.adim(g.dt, { ...g, x, y });
-    const hal = h.hal();
+    if (!donuk) h.adim(g.dt, { ...g, x, y });
+    let hal = h.hal();
+    if (donuk && dn.titre > 0) {
+      // 30 Hz titreme, donma boyunca söner
+      const t = simdi - dn.bas;
+      const k = 1 - t / (dn.bitis - dn.bas);
+      const s = Math.sin((t / 1000) * Math.PI * 2 * 30) * dn.titre * u * k;
+      hal = { ...hal, x: hal.x + dn.dx * s, y: hal.y + dn.dy * s };
+    }
     const d = elDonusumu(this.model, hal, h.parmakPozu(), u);
     this.son = { oid, hal, enAz: d.enAltYuk };
     const ekran = (ad) => {

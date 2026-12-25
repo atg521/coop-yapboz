@@ -102,6 +102,14 @@ export class Ses {
   cal(tur, guc = 0.7, gecikme = 0, sure = null, i = null) {
     this.calinan.push(tur);
     if (!this.hazir() || !this.varMi(tur)) return;
+    try {
+      this.calGercek(tur, guc, gecikme, sure, i);
+    } catch {
+      /* ses çalınamadı: oyun sürsün */
+    }
+  }
+
+  calGercek(tur, guc, gecikme, sure, i) {
     const l = this.liste[tur];
     const k = l[Math.min(l.length - 1, Math.max(0, i ?? this.secim[tur] ?? 0))];
     const dosya = this.dosyaSec(tur, k);
@@ -115,14 +123,15 @@ export class Ses {
     const g = c.createGain();
     const duzey = (k.duzey ?? 1) * (0.55 + 0.45 * guc) * (0.85 + Math.random() * 0.15);
     g.gain.setValueAtTime(duzey, bas);
-    if (sure) {
+    kaynak.connect(g).connect(c.destination);
+    kaynak.start(bas);
+    // sure verildiyse o kadar sonra kısılıp durur (start'tan önce stop çağrılamaz)
+    if (sure && sure / 1000 < t.duration) {
       const son = bas + sure / 1000;
       g.gain.setValueAtTime(duzey, Math.max(bas, son - 0.15));
       g.gain.exponentialRampToValueAtTime(0.0005, son);
       kaynak.stop(son + 0.02);
     }
-    kaynak.connect(g).connect(c.destination);
-    kaynak.start(bas);
   }
 
   // seçenekten bir kayıt: rastgele, son çalandan başka

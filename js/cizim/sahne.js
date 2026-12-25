@@ -91,6 +91,11 @@ export class Sahne {
   }
 
   // el bir an döner (radyan), tau ile yerine gelir: vurulan elin savrulması
+  // vuruş anı donması (yalnız canlı elde; eski elde yok)
+  donma(oid, bas, sure, titre, dx, dy) {
+    if (this.canliCizer()) this.canli.donma(oid, bas, sure, titre, dx, dy);
+  }
+
   elDondur(oid, aci, tau = 260) {
     if (this.canliCizer()) return this.canli.dondur(oid, aci);
     const d = this.elDonmeleri.get(oid) || { a: 0, tau };

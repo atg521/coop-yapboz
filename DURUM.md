@@ -17,6 +17,7 @@ Son güncelleme: 2026-12-24 ~18:30 (TR)
   - Çoğaltılan sekme kendini host sanmıyor.
 - **Yeni plan, 2. aşama (24 Aralık):** eller çarpışır (hızlı gelen el tutan eli düşürür, yavaş değme düşürmez, koruma var), aynı gruba iki el tutunur, ayrı yöne çekince hızlı çeken alır, büyük grup tek elle geriden ve salınarak gelir, iki elle normal, son parça yalnız iki elle oturur. Ayarlar `AYARLAR.eller`.
 - **3. aşama, 1. paket (24 Aralık):** boştaki el (20 sn'de parmak tıkırdatır, 60 sn'de uyur, dürtünce ya da kıpırdayınca uyanır), beşlik ve dürtme (iki boş el buluşunca; biri parça tutuyorsa çarpma), fırlatma (hızla bırakılan küçük parça masada kayar), masa sarsılması (büyük grup hızla bırakılınca yakındaki gevşek parçalar kayar), birleşme hissi (kısa zıplama ve parlama). Ayrıntı KARARLAR 49-58.
+- **Yenileme/geri açma hatası düzeldi (25 Aralık):** oda kuran sayfayı yenileyince ya da yarım kalana dönünce parça tutamıyordu. İki profille gerçek tarayıcıda baştan sona denendi. KARARLAR 118.
 - **Kaldığın yerden devam (25 Aralık):** tarayıcı kapansa da host giriş ekranında "Yarım kalana dön" ile aynı yapboza döner; arkadaş eski linki açar. KARARLAR 117.
 - **Son parçaya getir (25 Aralık):** deneme modunda 8: bir parça kalır; onu tut, 2 ile ikinci el de tutsun, yerine götürüp bırak. KARARLAR 116.
 - **Kararsız test (25 Aralık, sürüyor):** `test/paket1-arayuz.test.mjs` tam test sırasında arada bir düşüyor, tek başına geçiyor. Sebebi henüz bulunmadı.

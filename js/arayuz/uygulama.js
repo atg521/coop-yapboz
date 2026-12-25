@@ -415,6 +415,9 @@ class Oda {
         const tuval = await kayittanTuval(k);
         this.gonderici.ayarla({ hash: k.hash, mime: k.mime, b64: baytlardanBase64(new Uint8Array(k.baytlar)) });
         this.oyun.gorselAyarla(k.hash, tuval);
+        // host'un "görsel bende hazır" kaydı bellekteydi, yenilenince/geri açılınca silindi: yeniden bildir,
+        // yoksa host kendi masasında parça tutamaz
+        this.oda.oturum.istekGonder({ tur: 'gorselHazir', hash: k.hash });
         this.lobi.gorselKoy({ ...k, baytlar: new Uint8Array(k.baytlar), tuval, b64: null });
         this.lobi.gorsel.b64 = baytlardanBase64(this.lobi.gorsel.baytlar);
       } else {

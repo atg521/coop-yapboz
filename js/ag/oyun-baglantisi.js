@@ -107,6 +107,8 @@ export function oyunBaglantisiKur({ rol, odaId, oyuncuId, Peer, secenek, depo, k
       },
     });
     zamanlayicilar.push(setInterval(() => oda.elGonder(), AYARLAR.ag.elGondermeAraligi));
+    // süre olaysız da akar: yapboz sürerken ara ara kaydet (kapanınca süre birkaç saniye geri gitmesin)
+    zamanlayicilar.push(setInterval(() => oda.host.durum.asama === 'oyun' && kaydet(), 3000));
   } else {
     const oda = new MisafirOda({ oyuncuId, saat, olayDinle });
     sonuc.oda = oda;

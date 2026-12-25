@@ -30,6 +30,8 @@ test('yarım kalan yapboz kalıcı depodan aynı hâliyle geri gelir, oyuncular 
   const sureOnce = gecenSure(d.sure, o.sim.saat());
   // tarayıcı kapandı; bir gün sonra yeni kimliklerle açılır
   const k = kalicidanAc(JSON.parse(kd.al(kaliciAnahtar('cyb-aaaa'))));
+  // gerçek oyunda yapbozun bir görseli vardır: oda kuran onu bende hazır diye bildirmeden parça tutamaz
+  k.yapboz.gorselHash = 'gorsel-1';
   const sim = new Simulasyon(5);
   const host = new HostOda({ oyuncuId: 'H2', saat: sim.saat, zamanla: (ms, f) => sim.zamanla(ms, f), durum: k });
   const misafir = new MisafirOda({ oyuncuId: 'M2', saat: sim.saat });

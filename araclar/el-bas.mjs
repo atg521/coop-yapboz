@@ -6,9 +6,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createCanvas } from '@napi-rs/canvas';
 import { modelOku, pozla, deriUygula, noktaDonustur } from './el-model.mjs';
+import { bilekKapat } from '../js/cizim/canli-el/model.js';
 
 const kok = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const MODEL = path.join(kok, 'node_modules/@webxr-input-profiles/assets/dist/profiles/generic-hand/right.glb');
+// model: paketteki right.glb; paket kurulu değilse oyunun kopyası (assets/el/el-sag.glb, aynı dosya)
+const PAKET = path.join(kok, 'node_modules/@webxr-input-profiles/assets/dist/profiles/generic-hand/right.glb');
+const MODEL = fs.existsSync(PAKET) ? PAKET : path.join(kok, 'assets/el/el-sag.glb');
 const CIKTI = path.join(kok, 'assets/el');
 
 // ---- pozlar (radyan; eksi = avuca bükülme). Sıra: metakarp, proksimal, orta, uç ----
@@ -103,6 +106,8 @@ function yoldakiPoz(t) {
 }
 
 const model = modelOku(MODEL);
+// bilek, canlı eldeki gibi yuvarlak kapanır (manşet yok)
+bilekKapat({ konum: model.konum.veri, normal: model.normal.veri, adlar: model.adlar, dinlenme: model.dinlenme, bilek: model.adlar.indexOf('wrist') });
 const ad = (n) => model.adlar.indexOf(n);
 
 // ---- ekran izdüşümü: u = Z, v = Y, derinlik = X (büyük X göze yakın) ----

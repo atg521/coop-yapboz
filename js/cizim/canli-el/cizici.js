@@ -25,10 +25,10 @@ void main() {
 const PS = `
 precision highp float;
 varying vec3 vN; varying float vU;
-uniform float uMod; uniform vec3 uRenk; uniform vec3 uIsik; uniform float uSerit; uniform float uGolgeA; uniform vec3 uParlak;
+uniform float uMod; uniform vec3 uRenk; uniform vec3 uIsik; uniform float uSerit; uniform float uGolgeA; uniform vec3 uParlak; uniform vec3 uCizgi;
 void main() {
   if (uMod < 0.5) { gl_FragColor = vec4(0.0, 0.0, 0.0, uGolgeA); return; }
-  if (uMod < 1.5) { gl_FragColor = vec4(0.36, 0.2, 0.157, 1.0); return; }
+  if (uMod < 1.5) { gl_FragColor = vec4(uCizgi, 1.0); return; }
   vec3 n = normalize(vN);
   if (uMod > 2.5) {
     // metal (yüzük): koyu taban, ışığa bakan yerde parlak bir leke, kenara doğru koyulaşır
@@ -57,6 +57,16 @@ function renkDiz(hex) {
   const h = (hex || '#3f7fbf').replace('#', '');
   const v = parseInt(h.length === 3 ? h.split('').map((c) => c + c).join('') : h, 16);
   return [((v >> 16) & 255) / 255, ((v >> 8) & 255) / 255, (v & 255) / 255];
+}
+
+// Manşet (bilekte oyuncu renginde örgü): kapalı. "Sadece el" kararı; kimin eli olduğunu elin dış çizgisinin
+// rengi gösterir. Kodu duruyor.
+const MANSET = false;
+
+// elin dış çizgisi: oyuncunun rengi, deriden ayrılsın diye koyulaştırılmış
+export function cizgiRengi(renk) {
+  const r = renkDiz(renk);
+  return r.map((v) => v * 0.62);
 }
 
 // bileği saran manşet: bileğin kesitinden biraz geniş, kola doğru açılan örgü bir boru
@@ -165,7 +175,7 @@ export class CanliElCizici {
     this.pr = pr;
     this.yer = {};
     for (const a of ['aP', 'aN', 'aJ', 'aW', 'aU']) this.yer[a] = gl.getAttribLocation(pr, a);
-    for (const u of ['uE', 'uM', 'uBoy', 'uMod', 'uDis', 'uGolge', 'uRenk', 'uIsik', 'uSerit', 'uGolgeA', 'uParlak']) this.yer[u] = gl.getUniformLocation(pr, u);
+    for (const u of ['uE', 'uM', 'uBoy', 'uMod', 'uDis', 'uGolge', 'uRenk', 'uIsik', 'uSerit', 'uGolgeA', 'uParlak', 'uCizgi']) this.yer[u] = gl.getUniformLocation(pr, u);
     const nv = model.konum.length / 3;
     const ust = (veri) => {
       const b = gl.createBuffer();
@@ -238,6 +248,8 @@ export class CanliElCizici {
     gl.uniform3f(this.yer.uIsik, ISIK[0], ISIK[1], ISIK[2]);
     gl.uniform2f(this.yer.uGolge, (-0.6 * ISIK[0]) / ISIK[2], (-0.6 * ISIK[1]) / ISIK[2]);
     gl.uniform1f(this.yer.uDis, Math.max(1.1, u * 0.022) * k);
+    const cz = cizgiRengi(renk);
+    gl.uniform3f(this.yer.uCizgi, cz[0], cz[1], cz[2]);
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LESS);
     // 1) gölge: her piksel bir kez (sabit derinlik)
@@ -249,8 +261,10 @@ export class CanliElCizici {
       gl.uniform1f(this.yer.uGolgeA, 0.2 * golge);
       this.baglaOrgu(this.el);
       gl.drawElements(gl.TRIANGLES, this.el.n, gl.UNSIGNED_SHORT, 0);
-      this.baglaOrgu(this.manset);
-      gl.drawElements(gl.TRIANGLES, this.manset.n, gl.UNSIGNED_SHORT, 0);
+      if (MANSET) {
+        this.baglaOrgu(this.manset);
+        gl.drawElements(gl.TRIANGLES, this.manset.n, gl.UNSIGNED_SHORT, 0);
+      }
       if (yz) {
         this.baglaOrgu(this.yuzuk);
         gl.drawElements(gl.TRIANGLES, this.yuzuk.n, gl.UNSIGNED_SHORT, 0);
@@ -264,8 +278,10 @@ export class CanliElCizici {
     gl.uniform1f(this.yer.uMod, 1);
     this.baglaOrgu(this.el);
     gl.drawElements(gl.TRIANGLES, this.el.n, gl.UNSIGNED_SHORT, 0);
-    this.baglaOrgu(this.manset);
-    gl.drawElements(gl.TRIANGLES, this.manset.n, gl.UNSIGNED_SHORT, 0);
+    if (MANSET) {
+      this.baglaOrgu(this.manset);
+      gl.drawElements(gl.TRIANGLES, this.manset.n, gl.UNSIGNED_SHORT, 0);
+    }
     // yüzüğün dış çizgisi yok: ince bantta çizgi, bandın parmağın arkasındaki yarısını derinin üstüne taşırıyordu
     // 3) el ve manşet
     gl.cullFace(CIZGI_AT === gl.FRONT ? gl.BACK : gl.FRONT);
@@ -274,11 +290,13 @@ export class CanliElCizici {
     gl.uniform1f(this.yer.uSerit, 0);
     this.baglaOrgu(this.el);
     gl.drawElements(gl.TRIANGLES, this.el.n, gl.UNSIGNED_SHORT, 0);
-    const r = renkDiz(renk);
-    gl.uniform3f(this.yer.uRenk, r[0], r[1], r[2]);
-    gl.uniform1f(this.yer.uSerit, 1);
-    this.baglaOrgu(this.manset);
-    gl.drawElements(gl.TRIANGLES, this.manset.n, gl.UNSIGNED_SHORT, 0);
+    if (MANSET) {
+      const r = renkDiz(renk);
+      gl.uniform3f(this.yer.uRenk, r[0], r[1], r[2]);
+      gl.uniform1f(this.yer.uSerit, 1);
+      this.baglaOrgu(this.manset);
+      gl.drawElements(gl.TRIANGLES, this.manset.n, gl.UNSIGNED_SHORT, 0);
+    }
     if (yz) {
       gl.uniform1f(this.yer.uMod, 3);
       gl.uniform1f(this.yer.uSerit, 0);

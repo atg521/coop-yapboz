@@ -104,11 +104,63 @@ export function glbOku(ab) {
       return { ji, yerel };
     });
   }
+  bilekKapat(model);
   // en alttaki köşe (avuç tarafı, model X): masa bu yükseklikte
   let enAz = Infinity;
   for (let i = 0; i < model.konum.length; i += 3) enAz = Math.min(enAz, model.konum[i]);
   model.altX = enAz;
   return model;
+}
+
+// Bilek: modelin derisi bilekte düz kesilmiş (manken eli gibi). Kol ve manşet olmadığı için kesik
+// görünmesin: bileğin son birkaç milimetresi yuvarlak kapanır (köşeler eksene doğru elips biçiminde
+// toplanır, normalleri de o biçime göre). Yeni parça eklenmez; derinin kendi köşeleri yer değiştirir.
+export function bilekKapat(model, boy = 0.017) {
+  const { konum, normal } = model;
+  const ad = (n) => model.adlar.indexOf(n);
+  const W = model.dinlenme[model.bilek].slice(12, 15);
+  const K = model.dinlenme[ad('middle-finger-phalanx-proximal')].slice(12, 15);
+  let d = [W[0] - K[0], W[1] - K[1], W[2] - K[2]];
+  const dl = Math.hypot(...d);
+  d = d.map((v) => v / dl);
+  const n = konum.length / 3;
+  const t = new Float64Array(n);
+  let tEn = -Infinity;
+  for (let i = 0; i < n; i++) {
+    t[i] = (konum[i * 3] - W[0]) * d[0] + (konum[i * 3 + 1] - W[1]) * d[1] + (konum[i * 3 + 2] - W[2]) * d[2];
+    tEn = Math.max(tEn, t[i]);
+  }
+  const t0 = tEn - boy;
+  // kapanan kısmın ekseni: o kısımdaki köşelerin ortası
+  const c = [0, 0, 0];
+  let say = 0;
+  for (let i = 0; i < n; i++) {
+    if (t[i] <= t0) continue;
+    for (let q = 0; q < 3; q++) c[q] += konum[i * 3 + q] - d[q] * t[i];
+    say++;
+  }
+  if (!say) return;
+  for (let q = 0; q < 3; q++) c[q] /= say;
+  const uzat = boy * 0.35; // uç biraz uzar, yuvarlak dursun
+  for (let i = 0; i < n; i++) {
+    if (t[i] <= t0) continue;
+    const u = Math.min(1, (t[i] - t0) / boy);
+    const r = [0, 0, 0];
+    for (let q = 0; q < 3; q++) r[q] = konum[i * 3 + q] - c[q] - d[q] * t[i];
+    const rl = Math.hypot(...r) || 1e-9;
+    const rb = r.map((v) => v / rl);
+    const k = Math.sqrt(Math.max(0, 1 - u * u));
+    const L = boy + uzat;
+    const ty = t0 + u * L;
+    for (let q = 0; q < 3; q++) konum[i * 3 + q] = c[q] + rb[q] * rl * k + d[q] * ty;
+    if (normal) {
+      // elipsoit normali: yanda yarıçapa göre, uçta eksene doğru
+      const nn = [0, 0, 0];
+      for (let q = 0; q < 3; q++) nn[q] = (rb[q] * k) / rl + (d[q] * u) / L;
+      const nl = Math.hypot(...nn) || 1;
+      for (let q = 0; q < 3; q++) normal[i * 3 + q] = nn[q] / nl;
+    }
+  }
 }
 
 // poz: { thumb: [a0, a1, a2], index: [a0..a3], ..., yay: { thumb: a, ... } }  radyan, eksi = avuca bükülme.

@@ -1,9 +1,9 @@
 {
  "kaynak": "generic-hand (WebXR Input Profiles, @webxr-input-profiles/assets 1.0.20, MIT, Copyright 2019 Amazon)",
  "kareGen": 197,
- "kareYuk": 252,
- "bilekGen": 64,
- "bilekOrtaX": 124,
+ "kareYuk": 259,
+ "bilekGen": 65,
+ "bilekOrtaX": 124.5,
  "kareler": [
   {
    "t": 0,

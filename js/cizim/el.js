@@ -6,6 +6,8 @@ import { AYARLAR } from '../ayarlar.js';
 import EL from '../../assets/el/el-veri.js';
 import { mansetCiz } from './kol.js';
 
+const MANSET = false;
+
 // el resminin ışık yönü (resim koordinatında, ışığın geldiği yan): araclar/el-bas.mjs ISIK (z, y)
 const ISIK = (() => {
   const l = [-0.4, -0.35];
@@ -243,8 +245,8 @@ export class ElAnimasyon {
       ctx.fill();
     }
 
-    // örgü manşet: bileğin kesik ucunu örter
-    mansetCiz(ctx, { B: [bx, by], d, bw: bilekGen, renk, isik });
+    // örgü manşet kapalı ("sadece el"): bilek resimde yuvarlak kapanıyor (araclar/el-bas.mjs)
+    if (MANSET) mansetCiz(ctx, { B: [bx, by], d, bw: bilekGen, renk, isik });
 
     // tıkırdatma: inen parmağın önünde kısa iki çizgi
     if (tik >= 0) {

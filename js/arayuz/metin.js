@@ -126,6 +126,7 @@ export const M = {
   arkadasindanDustu: 'Arkadaşının avucundan bir parça düştü.',
   sinekGeldi: 'Masaya bir sinek kondu.',
   kelebekGeldi: 'Masaya bir kelebek kondu. Elini yaklaştırırsan kaçar.',
+  karincaGeldi: 'Masada bir karınca dolaşıyor. Elini yaklaştırırsan kaçar.',
   sinekVurdun: 'Sineği vurdun.',
   sinekVurdu: 'Arkadaşın sineği vurdu.',
   sure: (ms) => {

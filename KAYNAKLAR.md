@@ -89,3 +89,10 @@ ARASTIRMA.md'de linkleriyle. Kod kopyalanmadı (Puzz GPL, diğerlerinin lisansı
 
 ## Kelebek
 - `assets/canli/kelebek.png`, `kelebek.json`: Čestmír Dammer (CDmir), "Butterfly (animated)" (https://opengameart.org/content/butterfly-animated, CC0). Paketin kendi `license.txt` dosyası (`assets/canli/kelebek-lisans.txt` olarak duruyor): "Author: Čestmír Dammer, License: CC0"; kanat dokusu, Rick Hoppmann'ın fotoğraflarından türetilmiş (paketin notu). zuujis-cc0/opengameart-3d-art-23 aynasındaki `butterfly.blend` ve `butterfly-skin.png` alındı, `araclar/kelebek-bas.py` ile Blender'da (pip `bpy` 5.3.1, yalnız bu araç için; oyunla gitmez) modelin kendi kanat çırpma ve konma animasyonundan yukarıdan 12 kare basıldı. Modelin eski malzemesi dokuyu göstermediği için doku yeni bir malzemeye bağlandı; biçim ve animasyon modelin kendisi.
+
+## Karınca
+- `assets/canli/karinca.png`, `karinca.json`: mujtaba-io, "Ant 3D Model + Rigging + Animated (Low-poly-ish)" (https://opengameart.org/content/ant-3d-model-rigging-animated-low-poly-ish, CC0). Yalnız CC0 girişleri tutan zuujis-cc0/opengameart-3d-art-4 aynasından `ant.blend` alındı (sha256 aynanın listesindekiyle aynı). `araclar/karinca-bas.py` ile Blender'da modelin kendi yürüme animasyonundan yukarıdan 9 kare basıldı. Modelin dokusu dosyada yok (başka bir bilgisayarın yolunu gösteriyor); karınca zaten siyah olduğu için koyu, hafif parlak tek renk malzeme verildi. Not: `assets/canli/karinca-lisans.txt`.
+
+## Bakılıp konmayanlar (25 Aralık)
+- Kedi: Quaternius "Animal Pack Vol.2" kedisi (CC0; nrknithin/html-anime deposundaki kopyası) yukarıdan bakınca bacaksız gri bir çubuk gibi görünüyor, eğik bakınca da kaba köşeli. Drummyfish "Simple Cat" (CC0) dokusu bozuk. "Cat pilot" (gözlüklü, başlıklı), "Toon cat humanoid" (insan gibi ayakta) şaka gibi duruyor. Hiçbiri konmadı.
+- Arı: MarshReaper "Bee" (CC0) ve Quaternius arısı (CC0) çizgi film karakteri (yüz, kol, diş). Eşekarısı modelleri (MikeMoon, Gary Monsey; CC0) ya hareketsiz ya köşeli, üstelik masaya gelen eşekarısı korkutucu. miziziziz "Butterfly mesh" iki dörtgenlik, çok kaba. Konmadı.

@@ -1,0 +1,7 @@
+Ant 3D Model + Rigging + Animated (Low-poly-ish)
+Author: mujtaba-io (OpenGameArt)
+Source: https://opengameart.org/content/ant-3d-model-rigging-animated-low-poly-ish
+License: CC0 (public domain)
+Taken from the CC0-only mirror zuujis-cc0/opengameart-3d-art-4 (file ant.blend, sha256 6f4de1451333964f8ffffe6ca9d15aaf6ef01fd089a8185b0268bd0d032fb662, same as the mirror's manifest).
+karinca.png: 9 walk frames rendered from above with Blender (araclar/karinca-bas.py). The model's own texture
+is not in the file, so a plain dark glossy material was used.

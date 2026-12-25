@@ -202,7 +202,9 @@ export const AYARLAR = {
   // değerse vurulur, kelebek vurulmaz.
   sinek: {
     acik: true,
-    tur: 'kelebek',
+    // her gelişte host 'cesit' listesinden birini seçer; tek tür istenirse adı yazılır ('kelebek', 'karinca', 'karasinek')
+    tur: 'karisik',
+    cesit: ['kelebek', 'karinca'],
     ilk: [240000, 420000],
     sonra: [480000, 840000],
     omur: [30000, 42000],
@@ -215,6 +217,9 @@ export const AYARLAR = {
       karasinek: { yuru: 0.45, ucus: [260, 600], kacis: [300, 420], gel: 900, git: 900, vurma: 6.5, boy: 0.42 },
       // kelebek yavaş, kanat çırparak uçar; yürümez; vurulmaz; kanat açıklığı parçanın 1,3 katı
       kelebek: { yuru: 0, ucus: [1000, 1700], kacis: [700, 1000], gel: 2400, git: 2200, vurma: Infinity, boy: 1.3 },
+      // karınca hiç uçmaz: masanın kenarından yürüyerek girer, dolaşır, durur, el yaklaşınca hızla uzaklaşır, kenardan çıkar.
+      // hiz/kacisHiz: parça boyu/sn; adim: bir yürüyüşün uzunluğu (parça boyu); dinlen: duraklama (ms); boy: karenin boyu
+      karinca: { yurur: true, hiz: 1.3, kacisHiz: 3.2, adim: [0.6, 2.2], dinlen: [250, 1400], vurma: Infinity, boy: 0.5 },
     },
   },
   saka: {

@@ -1,0 +1,137 @@
+// Karınca: hiç uçmaz; masanın kenarından yürüyerek girer, yürüyüp durur, el yaklaşınca (yürürken de)
+// bulunduğu yerden hızla uzaklaşır, vurulmaz, kenardan yürüyerek çıkar. Tür olayla gelir, iki ekranda aynı.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { kur, ozetlerAyni } from './yardimci/kurulum.mjs';
+import { AYARLAR } from '../js/ayarlar.js';
+import { rastgeleUret } from '../js/cekirdek/rastgele.js';
+
+const SN = AYARLAR.sinek;
+const T = SN.turler.karinca;
+
+function olayKaydi(hm) {
+  const liste = [];
+  const ilk = hm.olay.bind(hm);
+  hm.olay = (ol) => {
+    liste.push(ol);
+    return ilk(ol);
+  };
+  return liste;
+}
+
+function eliGotur(o, oda, x, y, v) {
+  const e = { ...oda.oturum.el };
+  const L = Math.hypot(x - e.x, y - e.y);
+  const n = Math.max(1, Math.ceil(L / v / 0.033));
+  for (let i = 1; i <= n; i++) {
+    oda.oturum.elHareket(e.x + ((x - e.x) * i) / n, e.y + ((y - e.y) * i) / n);
+    o.sim.ilerle(33);
+  }
+}
+
+const sureBekle = (ol, s, hiz) => (Math.hypot(ol.x - ol.x0, ol.y - ol.y0) / (hiz * s)) * 1000;
+const masadaMi = (m, x, y) => x >= m.x && y >= m.y && x <= m.x + m.w && y <= m.y + m.h;
+
+test('karınca: kenardan yürüyerek girer, yalnız yürür, el yaklaşınca yürürken de kaçar, vurulmaz, kenardan çıkar', () => {
+  const o = kur(707, 60);
+  o.sim.ilerle(1500);
+  const hm = o.host.host;
+  hm.srnd = rastgeleUret(99);
+  const d = hm.durum;
+  const yb = d.yapboz;
+  const m = yb.masa;
+  const L = yb.s * 0.8;
+  for (const oda of [o.host, o.misafir]) {
+    oda.elEk.b = L;
+    oda.oturum.elBoyu = L;
+  }
+  // el uzakta dursun
+  o.host.oturum.elHareket(m.x + 1, m.y + 1);
+  const kayit = olayKaydi(hm);
+  hm.sinekGetir(true, 'karinca');
+  const gel = kayit.find((x) => x.tip === 'sinek');
+  assert.equal(gel.h, 'gel');
+  assert.equal(gel.tur, 'karinca');
+  assert.ok(!masadaMi(m, gel.x0, gel.y0), 'masanın içinden doğdu');
+  assert.ok(masadaMi(m, gel.x, gel.y), 'masanın dışına gitti');
+  const kenar = Math.min(Math.abs(gel.x0 - m.x), Math.abs(gel.x0 - m.x - m.w), Math.abs(gel.y0 - m.y), Math.abs(gel.y0 - m.y - m.h));
+  assert.ok(kenar <= yb.s, 'kenardan uzakta doğdu');
+  assert.ok(Math.abs(gel.sure - sureBekle(gel, yb.s, T.hiz)) <= 2, 'giriş süresi yürüme hızına uymuyor');
+  o.sim.ilerle(20000);
+  const s1 = kayit.filter((x) => x.tip === 'sinek');
+  assert.ok(s1.length >= 4, `yeterince yürümedi: ${s1.map((x) => x.h)}`);
+  for (const ol of s1.slice(1)) {
+    assert.equal(ol.h, 'yuru', `karınca yürümekten başka şey yaptı: ${ol.h}`);
+    assert.equal(ol.tur, 'karinca');
+    assert.ok(masadaMi(m, ol.x, ol.y));
+    assert.ok(Math.abs(ol.sure - sureBekle(ol, yb.s, T.hiz)) <= 2, 'yürüme süresi hıza uymuyor');
+  }
+  assert.deepEqual(o.misafir.durum.sinek, d.sinek, 'iki ekranda farklı');
+  // yürürken yaklaşan el: bulunduğu yerden kaçar
+  let kac = null;
+  for (let deneme = 0; deneme < 8 && !kac; deneme++) {
+    const sn = hm.sinek;
+    assert.ok(sn, 'karınca gitti');
+    // yürüyüşün ortasına kadar bekle
+    for (let i = 0; i < 200 && !(sn.hareket && sn.hareket.h === 'yuru' && hm.saat() < sn.hareketBitis - 300 && hm.saat() > sn.hareket.bas + 100); i++) o.sim.ilerle(20);
+    const yer = hm.sinekSimdi(sn, hm.saat());
+    o.host.oturum.elHareket(yer.x + 2 * L, yer.y);
+    o.sim.ilerle(60);
+    const n0 = kayit.length;
+    const yer2 = hm.sinekSimdi(sn, hm.saat());
+    eliGotur(o, o.host, yer2.x + 0.3 * L, yer2.y, 3 * L);
+    o.sim.ilerle(SN.tepki + 200);
+    kac = kayit.slice(n0).find((x) => x.tip === 'sinek' && x.h === 'kac');
+    if (kac) {
+      // kaçış, karıncanın o an bulunduğu yerden başlar (yürüdüğü yolun üstünde)
+      assert.ok(Math.abs(kac.sure - sureBekle(kac, yb.s, T.kacisHiz)) <= 2, 'kaçış hızı yanlış');
+      assert.ok(Math.hypot(kac.x - kac.x0, kac.y - kac.y0) > 1.5 * yb.s, 'yeterince uzaklaşmadı');
+    }
+  }
+  assert.ok(kac, 'el yaklaşınca kaçmadı');
+  // çok hızlı el: karınca vurulmaz
+  o.sim.ilerle(3000);
+  const h = hm.sinek;
+  if (h) {
+    o.host.oturum.elHareket(h.x + 1.6 * L, h.y);
+    o.sim.ilerle(40);
+    eliGotur(o, o.host, h.x - 0.5 * L, h.y, 14 * L);
+    o.sim.ilerle(300);
+  }
+  assert.ok(!kayit.some((x) => x.tip === 'sinek' && x.h === 'vuruldu'), 'karınca vuruldu');
+  // ömrü dolunca kenardan yürüyerek çıkar
+  o.sim.ilerle(SN.omur[1] + 10000);
+  const git = kayit.find((x) => x.tip === 'sinek' && x.h === 'git');
+  assert.ok(git, 'gitmedi');
+  assert.equal(git.tur, 'karinca');
+  assert.ok(!masadaMi(m, git.x, git.y), 'masadan çıkmadı');
+  assert.ok(Math.abs(git.sure - sureBekle(git, yb.s, T.hiz)) <= 2, 'çıkış süresi hıza uymuyor');
+  o.sim.ilerle(git.sure + 1000);
+  assert.equal(d.sinek, null);
+  assert.equal(o.misafir.durum.sinek, null);
+  ozetlerAyni(o, 'karıncadan sonra');
+});
+
+test('karışık: host her gelişte kelebek ya da karınca seçer, tür olayla iki ekrana gider', () => {
+  const o = kur(708, 60);
+  o.sim.ilerle(1500);
+  const hm = o.host.host;
+  hm.srnd = rastgeleUret(5);
+  const eski = SN.tur;
+  SN.tur = 'karisik';
+  try {
+    const kayit = olayKaydi(hm);
+    const turler = new Set();
+    for (let i = 0; i < 12; i++) {
+      hm.sinekGetir(true);
+      o.sim.ilerle(500);
+      hm.sinekGit();
+      o.sim.ilerle(4000);
+    }
+    for (const ol of kayit.filter((x) => x.tip === 'sinek' && x.h === 'gel')) turler.add(ol.tur);
+    assert.deepEqual([...turler].sort(), ['karinca', 'kelebek']);
+    assert.ok(kayit.filter((x) => x.tip === 'sinek').every((x) => x.tur), 'türü olmayan olay var');
+  } finally {
+    SN.tur = eski;
+  }
+});

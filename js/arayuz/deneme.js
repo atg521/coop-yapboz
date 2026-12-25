@@ -156,6 +156,14 @@ export class IkinciEl {
       } else ot.elHareket(ot.el.x + (dx / L) * yol, ot.el.y + (dy / L) * yol);
       this.sonHareket = simdi;
     }
+    // benimle aynı parçayı tutuyorsa elimi izler (ikimiz birlikte taşırız; ayrı yöne çekip koparmaz)
+    const bt = this.h.oturum.tutma;
+    if (ot.tutma && bt && bt.g === ot.tutma.g && !this.hedef) {
+      const e = this.benimElim();
+      if (!this.birlikte || this.birlikte.g !== bt.g) this.birlikte = { g: bt.g, dx: ot.el.x - e.x, dy: ot.el.y - e.y };
+      ot.elHareket(e.x + this.birlikte.dx, e.y + this.birlikte.dy);
+      this.sonHareket = simdi;
+    } else if (!ot.tutma) this.birlikte = null;
     // atış: bana yeterince yaklaşınca hızla giderken bırakır, sonra biraz daha gidip durur
     if (this.atis) {
       const e = this.benimElim();
@@ -196,6 +204,30 @@ export class IkinciEl {
     const yb = d.yapboz;
     const ot = this.m.oturum;
     if (!yb || ot.tutma) return false;
+    // ben bir parça tutuyorsam ikinci el olarak onu tutar (son parça iki elle oturur)
+    const benim = this.h.oturum.tutma;
+    if (benim) {
+      const yer = () => {
+        const g0 = this.m.durum.gruplar[benim.g];
+        if (!g0) return null;
+        // tutulan parçanın bu taraftaki durumdaki yeri eski kalır; tutanın eliyle ekrandaki yeri
+        const g = ot.grupKonumu(benim.g, (oid) => this.m.uzakEl(oid)) || g0;
+        if (g.p === undefined) g.p = g0.p;
+        const pid = g.p[g.p.length - 1];
+        const [px, py] = dondur(g.a || 0, (pid % yb.sutun) * yb.pw + yb.pw * 0.75, Math.floor(pid / yb.sutun) * yb.ph + yb.ph * 0.7);
+        return { x: px + g.x, y: py + g.y, k: { x: g.x, y: g.y } };
+      };
+      const y0 = yer();
+      if (!y0) return false;
+      this.git(y0.x, y0.y, 5, () => {
+        const y1 = yer();
+        if (!y1 || !this.h.oturum.tutma) return;
+        ot.elHareket(y1.x, y1.y);
+        // tutma noktası, parçanın şu an göründüğü yere göre (benim elimdeki yeri)
+        ot.tut(benim.g, y1.x, y1.y, y1.k);
+      });
+      return true;
+    }
     let enIyi = null;
     let L = Infinity;
     for (const [k, g] of Object.entries(d.gruplar)) {

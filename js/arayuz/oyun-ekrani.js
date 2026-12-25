@@ -637,14 +637,17 @@ export class OyunEkrani {
     const gen = this.alanGen || this.w;
     const yuk = this.h - UST;
     const taban = kameraHesapla(yb.masa, gen, yuk);
-    const zoom = Math.min((gen * B.doluluk) / yb.gen, (yuk * B.doluluk) / yb.yuk) / taban.k;
+    // altta "Bitti" yazısı ve masa düğmeleri için yer bırakılır; resim kalan alana sığar
+    const md = typeof document !== 'undefined' ? document.getElementById('masa-dugmeler') : null;
+    const alt = B.altBosluk + (md ? Math.max(0, md.getBoundingClientRect().height - 36) : 0);
+    const zoom = Math.min((gen * B.doluluk) / yb.gen, (Math.max(120, yuk - alt) * B.doluluk) / yb.yuk) / taban.k;
     const dt = Math.min(100, simdi - (this.bitisKamSon || simdi));
     this.bitisKamSon = simdi;
     const a = 1 - Math.exp(-dt / (B.kamera / 3));
     const g = this.gorus;
     g.cx += (yb.gen / 2 - g.cx) * a;
     // resim biraz yukarıda dursun: altta "Bitti" yazısına yer kalsın
-    g.cy += (yb.yuk / 2 + B.altPay / (taban.k * zoom) - g.cy) * a;
+    g.cy += (yb.yuk / 2 + alt / 2 / (taban.k * zoom) - g.cy) * a;
     g.zoom = Math.exp(Math.log(g.zoom) + (Math.log(zoom) - Math.log(g.zoom)) * a);
   }
 

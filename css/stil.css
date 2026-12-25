@@ -403,7 +403,8 @@ input[type='text'] {
 
 .kaplama.alt {
   align-items: flex-end;
-  padding-bottom: 24px;
+  /* masa düğmelerinin (sağ altta) üstünde dursun, dar pencerede de çakışmasın */
+  padding-bottom: 60px;
 }
 
 .kaplama .kart {

@@ -212,6 +212,18 @@ export function olayUygula(d, o) {
     case 'eleleBitti':
       d.elele = null;
       break;
+    case 'yerlestir':
+      // deneme modu: verilen gruplar yerine oturur (bitişi denemek için)
+      for (const k of o.gruplar) {
+        const g = d.gruplar[k];
+        if (!g) continue;
+        g.x = 0;
+        g.y = 0;
+        g.a = 0;
+        g.o = true;
+        g.r = false;
+      }
+      break;
     case 'sinek':
       d.sinek = o.h === 'git' ? null : { x: o.x, y: o.y };
       break;

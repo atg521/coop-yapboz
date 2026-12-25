@@ -1640,6 +1640,34 @@ export class HostMantik {
     }
   }
 
+  // Deneme modu: tek parça dışında hepsini yerine koyar; son parça gerçek kuralla (iki kişi bağlıysa
+  // iki elle) oturur. Kimse parça tutmuyorken çalışır. Kalan parça, oid verilirse onun eline en yakın
+  // gevşek parça olur (ekranda bulunsun). Kalan parçanın numarasını döndürür.
+  sonaGetir(oid = null) {
+    const d = this.durum;
+    if (d.asama !== 'oyun') return null;
+    const gs = Object.entries(d.gruplar);
+    if (gs.some(([, g]) => g.t !== null || g.t2 || g.s)) return null;
+    const bos = gs.filter(([, g]) => !g.o && g.p.length === 1 && !g.zr);
+    if (!bos.length) return null;
+    const el = oid ? this.elSon(oid) : null;
+    let kalan = Number(bos[Math.floor(this.srnd() * bos.length)][0]);
+    if (el) {
+      let enAz = Infinity;
+      for (const [k, g] of bos) {
+        const c = this.parcaOrtalari(g, g.x, g.y)[0];
+        const l = Math.hypot(c.x - el.x, c.y - el.y);
+        if (l < enAz) {
+          enAz = l;
+          kalan = Number(k);
+        }
+      }
+    }
+    const gruplar = gs.map(([k]) => Number(k)).filter((k) => k !== kalan && !d.gruplar[k].o);
+    this.olay({ tip: 'yerlestir', gruplar });
+    return kalan;
+  }
+
   // --- 3. paket: sinek ---
   sinekPlanla(ms) {
     const no = ++this.sinekNo;

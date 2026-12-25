@@ -126,6 +126,8 @@ export const M = {
   arkadasindanDustu: 'Arkadaşının avucundan bir parça düştü.',
   sinekGeldi: 'Masaya bir sinek kondu.',
   kelebekGeldi: 'Masaya bir kelebek kondu. Elini yaklaştırırsan kaçar.',
+  sonaGetirildi: 'Bir parça kaldı. Onu tut, 2 ile ikinci el de tutsun, yerine götürüp bırak.',
+  sonaGetirilemedi: 'Şu an olmuyor: elde parça varken ya da yapboz bitmişken çalışmaz.',
   karincaGeldi: 'Masada bir karınca dolaşıyor. Elini yaklaştırırsan kaçar.',
   sinekVurdun: 'Sineği vurdun.',
   sinekVurdu: 'Arkadaşın sineği vurdu.',

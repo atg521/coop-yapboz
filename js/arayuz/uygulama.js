@@ -317,15 +317,22 @@ class Oda {
     const karinca = () => this.oda.host && this.oda.host.sinekGetir(true, 'karinca');
     $('de-kelebek').onclick = kelebek;
     $('de-karinca').onclick = karinca;
+    const sonaGetir = () => {
+      const h = this.oda.host;
+      if (!h) return;
+      const kalan = h.sonaGetir(this.oyuncuId);
+      this.oyun.ipucu(kalan === null ? M.sonaGetirilemedi : M.sonaGetirildi, 3600);
+    };
+    $('de-son').onclick = sonaGetir;
     $('de-yeni').onclick = () => this.denemeYeni();
     // düğmelere giderken fare masadan çıkar; el, fare yola çıkmadan önce durduğu yerde kalsın
     $('deneme-paneli').addEventListener('pointerenter', () => this.oyun.eliDurduguYereGeriAl());
-    // aynı işler klavyeden (parça tutarken de): 1 yanıma gel, 2 parça tut, 3 bırak, 4 elime vur, 5 bana at, 6 kelebek çağır, 7 karınca çağır
+    // aynı işler klavyeden (parça tutarken de): 1 yanıma gel, 2 parça tut, 3 bırak, 4 elime vur, 5 bana at, 6 kelebek çağır, 7 karınca çağır, 8 son parçaya getir
     window.addEventListener('keydown', (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
       const t = e.target;
       if (t && (t.tagName === 'SELECT' || t.tagName === 'TEXTAREA' || (t.tagName === 'INPUT' && t.type !== 'range'))) return;
-      const is = { 1: () => el.yanimaGel(), 2: () => el.parcaTut(), 3: () => el.birak(), 4: () => el.elimeVur(), 5: () => el.banaAt(), 6: kelebek, 7: karinca }[e.key];
+      const is = { 1: () => el.yanimaGel(), 2: () => el.parcaTut(), 3: () => el.birak(), 4: () => el.elimeVur(), 5: () => el.banaAt(), 6: kelebek, 7: karinca, 8: sonaGetir }[e.key];
       if (is) is();
     });
     this.canliElKur();
@@ -525,6 +532,9 @@ class Oda {
     k.hidden = !goster;
     // bitti yazısı resmin üstünde değil, altında dursun
     k.classList.toggle('alt', d.asama === 'bitti');
+    // dar pencerede masa düğmeleri iki sıraya iner: yazı onların üstünde kalsın
+    const md = $('masa-dugmeler');
+    k.style.paddingBottom = d.asama === 'bitti' && md ? `${Math.round(md.getBoundingClientRect().height + 24)}px` : '';
   }
 
   // yapboz bu sekmede az önce bittiyse yazıyı bekletir; süre dolunca kaplamayı yeniden kurar

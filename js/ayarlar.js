@@ -203,7 +203,7 @@ export const AYARLAR = {
   // değerse vurulur, kelebek vurulmaz.
   // yapbozun bitiş anı: parça ekleri kaybolup resim tek parça görünür, bakış resmi çerçeveler,
   // "Bitti" yazısı resmin altında biraz sonra çıkar
-  bitis: { bekle: 600, sure: 1400, kamera: 1200, doluluk: 0.74, altPay: 46, yaziBekle: 2600 },
+  bitis: { bekle: 600, sure: 1400, kamera: 1200, doluluk: 0.88, altBosluk: 170, yaziBekle: 2600 },
   sinek: {
     acik: true,
     // her gelişte host 'cesit' listesinden birini seçer; tek tür istenirse adı yazılır ('kelebek', 'karinca', 'karasinek')

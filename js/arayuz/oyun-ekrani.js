@@ -778,6 +778,7 @@ export class OyunEkrani {
           enCok: this.temasBeklemesi(o.o[0], o.o[1], false),
           oynat: (an) => {
             for (const p of o.o) this.pozUst.set(p, { poz: 'beslik', bitis: an + 480 });
+            if (o.dx !== undefined) ses.cal('alkis', 0.85);
             this.parilti.push({ x: o.x, y: o.y, bas: an, buyuk: o.dx !== undefined });
             if (o.dx !== undefined) {
               const it = this.elBoyu * 0.42;
@@ -800,6 +801,7 @@ export class OyunEkrani {
           enCok: this.temasBeklemesi(o.o, o.h),
           oynat: (an) => {
             this.pozUst.set(o.h, { poz: 'irkilen', bitis: an + 280 });
+            ses.cal('dokunma', 0.5);
             this.sahne.elAnim(o.h).sarsinti = Math.max(this.sahne.elAnim(o.h).sarsinti, 0.45);
             const it = (this.elBoyu || 64) * 0.3;
             this.sahne.darbe(o.h, o.dx * it, o.dy * it);
@@ -817,6 +819,7 @@ export class OyunEkrani {
         this.sahne.kaymalar.delete(o.g);
         this.sahne.donusler.delete(o.g);
         this.pozUst.set(o.o, { poz: 'tutan', bitis: simdi + 260 });
+        ses.cal('dokunma', 0.7);
         if (k && k.x0 !== null) {
           const g = this.oda.durum.gruplar[o.g];
           const dx = g ? o.x - k.x0 : 0;
@@ -956,6 +959,8 @@ export class OyunEkrani {
     const B = AYARLAR.birlesme;
     if (o.firlat) {
       if (o.hedef === o.g) this.sahne.kaydir(o.g, o.firlat.sure, simdi);
+      // kayma sesi: uzun (sert) atış daha yüksek
+      ses.kayma(o.firlat.sure, Math.min(1, 0.35 + o.firlat.sure / 2600));
       this.pozUst.set(o.firlat.o, { poz: 'atan', bitis: simdi + 300 });
       if (o.firlat.o === this.ben) this.birKez('firlattin', M.firlattin, 2600);
       else this.birKez('firlatti', M.firlatti);
@@ -971,6 +976,10 @@ export class OyunEkrani {
       const f = () => this.sahne.birlesti(o.hedef, buyuk ? B.buyukSure : B.sure, guc, performance.now());
       if (bekle) setTimeout(f, bekle);
       else this.sahne.birlesti(o.hedef, buyuk ? B.buyukSure : B.sure, guc, simdi);
+      ses.cal('oturma', 0.65 + 0.35 * guc, bekle);
+    } else if (!o.firlat) {
+      // sıradan bırakış: kısık koyma sesi
+      ses.cal('oturma', 0.15);
     }
   }
 

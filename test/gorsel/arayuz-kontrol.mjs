@@ -50,7 +50,14 @@ const yokla = () => {
   const sorun = [];
   const W = innerWidth;
   const H = innerHeight;
-  const kutular = els.map((e) => ({ e, r: e.getBoundingClientRect() }));
+  // kaydırılabilir panelde kaydırma dışında kalan (görünmeyen) alanlar çakışma sayılmaz
+  const panelde = (e, r) => {
+    const kap = e.closest('.el-ayar-paneli');
+    if (!kap) return true;
+    const kr = kap.getBoundingClientRect();
+    return r.bottom <= kr.bottom + 1 && r.top >= kr.top - 1;
+  };
+  const kutular = els.map((e) => ({ e, r: e.getBoundingClientRect() })).filter(({ e, r }) => panelde(e, r));
   for (const { e, r } of kutular) {
     // kaydırılabilir panelin içindeki alan kaydırınca görünür: onu panelin kutusuyla yokla
     const kap = e.closest('.el-ayar-paneli');

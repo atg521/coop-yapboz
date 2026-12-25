@@ -188,7 +188,7 @@ class Oda {
   sesSecimKur() {
     const yer = $('de-sesler');
     yer.textContent = '';
-    const adlar = { saplak: 'Şaplak', kayma: 'Kayma' };
+    const adlar = { saplak: 'Çarpma', kayma: 'Kayma', oturma: 'Oturma', alkis: 'Beşlik', dokunma: 'Dokunma' };
     let var_ = false;
     for (const [tur, liste] of Object.entries(ses.liste)) {
       if (!liste.length) continue;
@@ -197,18 +197,26 @@ class Oda {
       etiket.textContent = (adlar[tur] || tur) + ' ';
       const secim = document.createElement('select');
       secim.id = 'de-ses-' + tur;
-      liste.forEach((k, i) => secim.append(new Option(String(i + 1), String(i))));
+      liste.forEach((k, i) => {
+        const se = document.createElement('option');
+        se.value = String(i);
+        se.textContent = k.ad || String(i + 1);
+        secim.append(se);
+      });
       secim.value = String(ses.secim[tur] ?? 0);
       secim.onchange = () => ses.sec(tur, Number(secim.value));
       const dinle = document.createElement('button');
       dinle.textContent = 'Dinle';
-      dinle.title = 'Seçili kaydı çalar';
+      dinle.title = 'Seçili sesi çalar';
       dinle.onclick = () => {
         ses.baglamAc();
         setTimeout(() => ses.cal(tur, 0.8, 0, tur === 'kayma' ? 700 : null, Number(secim.value)), 60);
       };
+      const kutu = document.createElement('span');
+      kutu.className = 'ses-secim';
       etiket.append(secim);
-      yer.append(etiket, dinle);
+      kutu.append(etiket, dinle);
+      yer.append(kutu);
     }
     yer.hidden = !var_;
   }
@@ -247,9 +255,18 @@ class Oda {
       liste.append(sat);
     }
     const durum = $('ea-durum');
+    // ayar paneli deneme panelinin üstünde biter (ikisi üst üste gelmesin)
+    const boyAyarla = () => {
+      if (panel.hidden) return;
+      const dp = document.querySelector('.deneme-paneli');
+      const alt = dp && !dp.hidden ? dp.getBoundingClientRect().top : window.innerHeight;
+      if (alt > 0) panel.style.maxHeight = `${Math.max(120, alt - panel.getBoundingClientRect().top - 10)}px`;
+    };
     $('de-ayar').onclick = () => {
       panel.hidden = !panel.hidden;
+      boyAyarla();
     };
+    if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('resize', boyAyarla);
     panel.addEventListener('pointerenter', () => this.oyun.eliDurduguYereGeriAl());
     $('ea-sifirla').onclick = () => {
       ayar = ayarDuzelt({});

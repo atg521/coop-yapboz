@@ -1,4 +1,6 @@
-// Sesler yalnız kayıtlardan çalar: liste boşsa hiç ses yok (kodla üretilen ses kalmadı).
+// Sesler yalnız kayıtlardan çalar (kodla üretilen ses yok). Her türün seçenekleri, her seçeneğin birkaç
+// kaydı var; her çalışta biri gelir, art arda aynısı gelmez. Listedeki her dosya gerçekten var ve
+// KAYNAKLAR.md'de adı geçiyor.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Ses, ses } from '../js/ses/ses.js';
@@ -6,14 +8,23 @@ import LISTE from '../assets/ses/sesler.js';
 import fs from 'node:fs';
 
 test('ses: kayıt listesi, seçim, çalma isteği', () => {
-  // şu an kayıt yok: ses yok, istek yine kaydedilir, hata vermez
-  assert.equal(ses.varMi(), Object.values(LISTE).some((l) => l.length > 0));
+  assert.equal(ses.varMi(), true);
+  for (const tur of ['kayma', 'oturma', 'saplak', 'alkis', 'dokunma']) assert.ok(ses.varMi(tur), tur);
   ses.saplak(0.8);
   ses.kayma(600, 0.5, 70);
   assert.deepEqual(ses.calinan.slice(-2), ['saplak', 'kayma']);
-  // listedeki her dosya gerçekten var
-  for (const l of Object.values(LISTE)) for (const k of l) assert.ok(fs.existsSync(new URL(`../assets/ses/${k.dosya}`, import.meta.url)), k.dosya);
-  const s = new Ses({ saplak: [{ dosya: 'a.ogg' }, { dosya: 'b.ogg' }], kayma: [] });
+  // listedeki her dosya var, KAYNAKLAR.md'de yazıyor, adı ve düzeyi var
+  const kaynak = fs.readFileSync(new URL('../KAYNAKLAR.md', import.meta.url), 'utf8');
+  for (const [tur, l] of Object.entries(LISTE))
+    for (const k of l) {
+      assert.ok(k.ad && k.dosyalar.length > 0, tur);
+      assert.ok(k.duzey > 0 && k.duzey <= 1, tur);
+      for (const d of k.dosyalar) {
+        assert.ok(fs.existsSync(new URL(`../assets/ses/${d}`, import.meta.url)), d);
+        assert.ok(kaynak.includes(d), `KAYNAKLAR.md'de yok: ${d}`);
+      }
+    }
+  const s = new Ses({ saplak: [{ ad: 'a', duzey: 1, dosyalar: ['a.mp3'] }, { ad: 'b', duzey: 1, dosyalar: ['b1.mp3', 'b2.mp3', 'b3.mp3'] }], kayma: [] });
   assert.equal(s.varMi(), true);
   assert.equal(s.varMi('saplak'), true);
   assert.equal(s.varMi('kayma'), false);
@@ -21,6 +32,17 @@ test('ses: kayıt listesi, seçim, çalma isteği', () => {
   assert.equal(s.secim.saplak, 1);
   s.cal('saplak');
   assert.equal(s.calinan.at(-1), 'saplak');
+  // art arda aynı kayıt gelmez, zamanla hepsi gelir
+  const gelen = new Set();
+  let onceki = null;
+  for (let i = 0; i < 60; i++) {
+    const d = s.dosyaSec('saplak', s.liste.saplak[1]);
+    assert.notEqual(d, onceki);
+    onceki = d;
+    gelen.add(d);
+  }
+  assert.equal(gelen.size, 3);
+  assert.equal(s.dosyaSec('saplak', s.liste.saplak[0]), 'a.mp3');
   // kodla ses üreten parça kalmadı
   const kod = fs.readFileSync(new URL('../js/ses/ses.js', import.meta.url), 'utf8');
   assert.ok(!/createOscillator|createBiquadFilter|getChannelData/.test(kod), 'kodla ses üretimi kalmış');

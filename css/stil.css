@@ -500,6 +500,31 @@ dialog form {
   padding: 4px 10px;
   font-size: 14px;
 }
+/* ses seçimi: her tür kendi kutusunda, satır bölünmez */
+#de-sesler:not([hidden]) {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  border-top: 1px solid var(--cizgi);
+  padding-top: 5px;
+}
+.ses-secim {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.ses-secim select {
+  padding: 2px 4px;
+  font-size: 13px;
+  min-width: 0;
+  width: auto;
+}
+.ses-secim button {
+  padding: 2px 8px;
+  font-size: 13px;
+}
 
 .el-ayar-paneli {
   position: absolute;

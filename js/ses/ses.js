@@ -1,8 +1,8 @@
 // Sesler: kaydedilmiş ses dosyaları (assets/ses/sesler.js listesi). Kodla üretilen ses yok.
 // Tarayıcılar ilk tıklamadan önce ses çalmaya izin vermez: ses bağlamı ilk tıklamada ya da tuşta açılır,
-// öncesinde istenen sesler çalınmaz. Ses kapatılabilir; seçim bu tarayıcıda saklanır. Her çalışta hız
-// ve ses düzeyi biraz değişir, hep aynı duyulmasın. Bir türün birden çok kaydı varsa hangisinin
-// çalacağı seçilebilir (deneme modunda).
+// öncesinde istenen sesler çalınmaz. Ses kapatılabilir; seçim bu tarayıcıda saklanır. Her türün birkaç
+// seçeneği var (deneme modunda seçilir); her seçenekte birkaç kayıt olabilir, her çalışta biri rastgele
+// gelir (art arda aynısı değil). Hız ve ses düzeyi de biraz değişir, hep aynı duyulmasın.
 
 import LISTE from '../../assets/ses/sesler.js';
 
@@ -36,6 +36,7 @@ export class Ses {
       this.secim = {};
     }
     this.tamponlar = new Map(); // dosya -> AudioBuffer
+    this.sonDosya = {}; // tür -> son çalan dosya (art arda aynısı gelmesin)
     this.calinan = []; // testler için: istenen seslerin adı
     this.dinleyiciKuruldu = false;
   }
@@ -69,16 +70,17 @@ export class Ses {
 
   // dosyaları bir kez indirip çöz
   yukle() {
-    for (const dosyalar of Object.values(this.liste))
-      for (const d of dosyalar) {
-        if (this.tamponlar.has(d.dosya)) continue;
-        this.tamponlar.set(d.dosya, null);
-        fetch(`assets/ses/${d.dosya}`)
-          .then((r) => r.arrayBuffer())
-          .then((b) => this.ctx.decodeAudioData(b))
-          .then((t) => this.tamponlar.set(d.dosya, t))
-          .catch(() => {});
-      }
+    for (const secenekler of Object.values(this.liste))
+      for (const k of secenekler)
+        for (const d of k.dosyalar) {
+          if (this.tamponlar.has(d)) continue;
+          this.tamponlar.set(d, null);
+          fetch(`assets/ses/${d}`)
+            .then((r) => r.arrayBuffer())
+            .then((b) => this.ctx.decodeAudioData(b))
+            .then((t) => this.tamponlar.set(d, t))
+            .catch(() => {});
+        }
   }
 
   ayarla(acik) {
@@ -86,7 +88,7 @@ export class Ses {
     depoYaz(ANAHTAR, acik ? 'acik' : 'kapali');
   }
 
-  // tür için seçilen kayıt (sıra numarası)
+  // tür için seçilen seçenek (sıra numarası)
   sec(tur, i) {
     this.secim[tur] = i;
     depoYaz(SECIM, JSON.stringify(this.secim));
@@ -102,7 +104,8 @@ export class Ses {
     if (!this.hazir() || !this.varMi(tur)) return;
     const l = this.liste[tur];
     const k = l[Math.min(l.length - 1, Math.max(0, i ?? this.secim[tur] ?? 0))];
-    const t = this.tamponlar.get(k.dosya);
+    const dosya = this.dosyaSec(tur, k);
+    const t = this.tamponlar.get(dosya);
     if (!t) return;
     const c = this.ctx;
     const bas = c.currentTime + Math.max(0, gecikme) / 1000;
@@ -120,6 +123,14 @@ export class Ses {
     }
     kaynak.connect(g).connect(c.destination);
     kaynak.start(bas);
+  }
+
+  // seçenekten bir kayıt: rastgele, son çalandan başka
+  dosyaSec(tur, k, rnd = Math.random) {
+    const d = k.dosyalar;
+    if (d.length === 1) return (this.sonDosya[tur] = d[0]);
+    const aday = d.filter((x) => x !== this.sonDosya[tur]);
+    return (this.sonDosya[tur] = aday[Math.floor(rnd() * aday.length)]);
   }
 
   // Şaplak: el ele çarpınca

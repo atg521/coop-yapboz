@@ -3,6 +3,8 @@
 // arka yüzler), el. Bilekte oyuncu renginde örgü manşet. Sonuç küçük bir tuvale çizilir, sonra
 // oyunun 2D tuvaline konur.
 
+import { YUZUKLER } from './yuzuk.js';
+
 const KS = `
 attribute vec3 aP; attribute vec3 aN; attribute vec4 aJ; attribute vec4 aW; attribute float aU;
 uniform mat4 uE[25]; uniform mat4 uM; uniform vec2 uBoy; uniform float uMod; uniform float uDis; uniform vec2 uGolge;
@@ -23,11 +25,21 @@ void main() {
 const PS = `
 precision highp float;
 varying vec3 vN; varying float vU;
-uniform float uMod; uniform vec3 uRenk; uniform vec3 uIsik; uniform float uSerit; uniform float uGolgeA;
+uniform float uMod; uniform vec3 uRenk; uniform vec3 uIsik; uniform float uSerit; uniform float uGolgeA; uniform vec3 uParlak;
 void main() {
   if (uMod < 0.5) { gl_FragColor = vec4(0.0, 0.0, 0.0, uGolgeA); return; }
   if (uMod < 1.5) { gl_FragColor = vec4(0.36, 0.2, 0.157, 1.0); return; }
   vec3 n = normalize(vN);
+  if (uMod > 2.5) {
+    // metal (yüzük): koyu taban, ışığa bakan yerde parlak bir leke, kenara doğru koyulaşır
+    vec3 h = normalize(uIsik + vec3(0.0, 0.0, 1.0));
+    float dif = max(0.0, dot(n, uIsik));
+    float sp = pow(max(0.0, dot(n, h)), 36.0);
+    float kenar = pow(1.0 - max(0.0, n.z), 2.0);
+    vec3 c = uRenk * (0.35 + 0.55 * dif) * (1.0 - 0.35 * kenar) + uParlak * sp * 0.9;
+    gl_FragColor = vec4(min(c, vec3(1.0)), 1.0);
+    return;
+  }
   float l = 0.42 + 0.58 * max(0.0, dot(n, uIsik) * 0.75 + 0.25);
   vec3 c = uRenk * l;
   if (uSerit > 0.5) c *= 0.84 + 0.16 * step(0.5, fract(vU * 14.0));
@@ -125,7 +137,7 @@ export function mansetYap(model) {
 }
 
 export class CanliElCizici {
-  constructor(model) {
+  constructor(model, yuzuk = null) {
     this.model = model;
     this.hazir = false;
     if (typeof document === 'undefined') return;
@@ -153,7 +165,7 @@ export class CanliElCizici {
     this.pr = pr;
     this.yer = {};
     for (const a of ['aP', 'aN', 'aJ', 'aW', 'aU']) this.yer[a] = gl.getAttribLocation(pr, a);
-    for (const u of ['uE', 'uM', 'uBoy', 'uMod', 'uDis', 'uGolge', 'uRenk', 'uIsik', 'uSerit', 'uGolgeA']) this.yer[u] = gl.getUniformLocation(pr, u);
+    for (const u of ['uE', 'uM', 'uBoy', 'uMod', 'uDis', 'uGolge', 'uRenk', 'uIsik', 'uSerit', 'uGolgeA', 'uParlak']) this.yer[u] = gl.getUniformLocation(pr, u);
     const nv = model.konum.length / 3;
     const ust = (veri) => {
       const b = gl.createBuffer();
@@ -178,6 +190,7 @@ export class CanliElCizici {
     };
     const m = mansetYap(model);
     this.manset = { P: ust(m.P), N: ust(m.N), J: ust(m.J), W: ust(m.W), U: ust(m.U), I: indis(m.I), n: m.I.length };
+    this.yuzuk = yuzuk ? { P: ust(yuzuk.P), N: ust(yuzuk.N), J: ust(yuzuk.J), W: ust(yuzuk.W), U: ust(yuzuk.U), I: indis(yuzuk.I), n: yuzuk.I.length } : null;
     this.hazir = !gl.isContextLost();
   }
 
@@ -197,7 +210,7 @@ export class CanliElCizici {
   }
 
   // ctx: oyunun 2D tuvali; d: elDonusumu sonucu; x, y: ucun ekrandaki yeri; u: el boyu
-  ciz(ctx, d, { x, y, u, renk, saydam = 1, golge = 1 }) {
+  ciz(ctx, d, { x, y, u, renk, saydam = 1, golge = 1, yuzuk = null }) {
     if (!this.hazir) return false;
     const gl = this.gl;
     const dpr = Math.min(2, (typeof devicePixelRatio === 'number' && devicePixelRatio) || 1);
@@ -215,6 +228,7 @@ export class CanliElCizici {
     gl.useProgram(this.pr);
     // ucun çevresindeki px -> bu tuvalin px'i
     const D = [k, 0, 0, 0, 0, k, 0, 0, 0, 0, k, 0, W / 2, W / 2, 0, 1];
+    const yz = yuzuk && this.yuzuk && YUZUKLER[yuzuk] ? YUZUKLER[yuzuk] : null;
     const uM = carp4(D, d.uM);
     gl.uniformMatrix4fv(this.yer.uM, false, new Float32Array(uM));
     const E = new Float32Array(25 * 16);
@@ -237,6 +251,10 @@ export class CanliElCizici {
       gl.drawElements(gl.TRIANGLES, this.el.n, gl.UNSIGNED_SHORT, 0);
       this.baglaOrgu(this.manset);
       gl.drawElements(gl.TRIANGLES, this.manset.n, gl.UNSIGNED_SHORT, 0);
+      if (yz) {
+        this.baglaOrgu(this.yuzuk);
+        gl.drawElements(gl.TRIANGLES, this.yuzuk.n, gl.UNSIGNED_SHORT, 0);
+      }
       gl.disable(gl.BLEND);
       gl.clear(gl.DEPTH_BUFFER_BIT);
     }
@@ -248,6 +266,10 @@ export class CanliElCizici {
     gl.drawElements(gl.TRIANGLES, this.el.n, gl.UNSIGNED_SHORT, 0);
     this.baglaOrgu(this.manset);
     gl.drawElements(gl.TRIANGLES, this.manset.n, gl.UNSIGNED_SHORT, 0);
+    if (yz) {
+      this.baglaOrgu(this.yuzuk);
+      gl.drawElements(gl.TRIANGLES, this.yuzuk.n, gl.UNSIGNED_SHORT, 0);
+    }
     // 3) el ve manşet
     gl.cullFace(CIZGI_AT === gl.FRONT ? gl.BACK : gl.FRONT);
     gl.uniform1f(this.yer.uMod, 2);
@@ -260,6 +282,14 @@ export class CanliElCizici {
     gl.uniform1f(this.yer.uSerit, 1);
     this.baglaOrgu(this.manset);
     gl.drawElements(gl.TRIANGLES, this.manset.n, gl.UNSIGNED_SHORT, 0);
+    if (yz) {
+      gl.uniform1f(this.yer.uMod, 3);
+      gl.uniform1f(this.yer.uSerit, 0);
+      gl.uniform3f(this.yer.uRenk, yz.taban[0], yz.taban[1], yz.taban[2]);
+      gl.uniform3f(this.yer.uParlak, yz.parlak[0], yz.parlak[1], yz.parlak[2]);
+      this.baglaOrgu(this.yuzuk);
+      gl.drawElements(gl.TRIANGLES, this.yuzuk.n, gl.UNSIGNED_SHORT, 0);
+    }
     ctx.save();
     ctx.globalAlpha *= saydam;
     ctx.drawImage(this.tuval, x - S / 2, y - S / 2, S, S);

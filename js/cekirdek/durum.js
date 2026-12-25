@@ -152,7 +152,11 @@ export function olayUygula(d, o) {
   switch (o.tip) {
     case 'oyuncu': {
       const v = d.oyuncular[o.o] || {};
-      d.oyuncular[o.o] = { renk: o.renk ?? v.renk, yer: o.yer ?? v.yer, bagli: o.bagli };
+      d.oyuncular[o.o] = { renk: o.renk ?? v.renk, yer: o.yer ?? v.yer, bagli: o.bagli, yuzuk: v.yuzuk ?? null };
+      break;
+    }
+    case 'yuzuk': {
+      if (d.oyuncular[o.o]) d.oyuncular[o.o].yuzuk = o.yuzuk === 'yok' ? null : o.yuzuk;
       break;
     }
     case 'yapboz': {

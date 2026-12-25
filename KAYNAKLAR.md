@@ -83,3 +83,6 @@ ARASTIRMA.md'de linkleriyle. Kod kopyalanmadı (Puzz GPL, diğerlerinin lisansı
 - Yaylı hareket (frekans, sönüm, tepki) için bakılanlar (kod alınmadı, formül kendi kodumuzda yazıldı): "Giving Personality to Procedural Animations using Math" videosunun anlatıldığı yazı (https://hackaday.com/2022/06/30/a-math-based-personality-for-games) ve aynı formülün örnek kodu (https://gist.github.com/Andicraft/ab605dda924a0321e755abf8f573ebd7).
 - Parmak hareketi: Wheatland ve ark., "State of the Art in Hand and Finger Modeling and Animation" (https://www.cs.ucdavis.edu/~neff/papers/Fingers_STAR_final.pdf): el ile parmak arasındaki 0,1 sn'lik gecikme fark ediliyor; uç eklem orta eklemin kabaca üçte ikisi kadar bükülür.
 - Kare kare kontrol için gerçek tarayıcı: puppeteer-core ve @sparticuz/chromium (ikisi de projeye eklenmedi, yalnız `test/gorsel/canli-el-dizi.mjs` bunları dışarıdan kullanır).
+
+## Yüzük
+- `assets/el/yuzuk-paul-wortmann.obj`: Paul Wortmann, "Ring" (https://opengameart.org/content/ring-0, CC0). zuujis-cc0/opengameart-3d-art-10 aynasındaki `ring_1/obj_export/ring_1_001.obj`. Paketin kendi `credits.txt` dosyası (aynı klasörde `yuzuk-paul-wortmann-credits.txt` olarak duruyor) dosyaların CC0 olduğunu yazıyor. Modelin dokuları kullanılmadı; biçimi parmağa oturtulur, rengi ve parlaması el ile aynı ışıkla çizilir (`js/cizim/canli-el/yuzuk.js`).

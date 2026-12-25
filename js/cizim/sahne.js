@@ -518,7 +518,7 @@ export class Sahne {
         const x = e.x + k.x + p.x;
         const y = e.y + k.y + p.y;
         const ileri = Math.atan2(y - capa.y, x - capa.x) + (e.poz === 'supuren' ? 0.7 : 0) + (e.elele ? (e.ben ? -0.32 : 0.32) : 0);
-        if (this.canli.ciz(ctx, e.oid, { x, y, ileri, poz: e.poz, u, renk: e.renk, saydam: e.saydam ?? 1, tutuyor: e.tutulan !== undefined, dt, yorgun: e.yorgun || 0, sakli: e.sakli || null })) continue;
+        if (this.canli.ciz(ctx, e.oid, { x, y, ileri, poz: e.poz, u, renk: e.renk, saydam: e.saydam ?? 1, tutuyor: e.tutulan !== undefined, dt, yorgun: e.yorgun || 0, sakli: e.sakli || null, yuzuk: e.yuzuk || null })) continue;
       }
       anim.ciz(ctx, { x: e.x + k.x + p.x + bx2, y: e.y + k.y + p.y + by2, capa, u, renk: e.renk, saydam: e.saydam ?? 1, yorgun: e.yorgun || 0, sakli: e.sakli || null, donme });
     }

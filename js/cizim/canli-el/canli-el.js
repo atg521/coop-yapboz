@@ -7,6 +7,7 @@ import { glbOku } from './model.js';
 import { CanliElHareketi, ayarDuzelt } from './hareket.js';
 import { elDonusumu } from './donusum.js';
 import { CanliElCizici } from './cizici.js';
+import { objOku, yuzukYap } from './yuzuk.js';
 
 export class CanliEller {
   constructor(model, cizici) {
@@ -21,7 +22,15 @@ export class CanliEller {
     const r = await fetch(url);
     if (!r.ok) throw new Error('el modeli yüklenemedi');
     const model = glbOku(await r.arrayBuffer());
-    const cizici = new CanliElCizici(model);
+    // yüzük modeli: yoksa yüzük çizilmez, el yine çalışır
+    let yuzuk = null;
+    try {
+      const ry = await fetch('assets/el/yuzuk-paul-wortmann.obj');
+      if (ry.ok) yuzuk = yuzukYap(model, objOku(await ry.text()));
+    } catch {
+      yuzuk = null;
+    }
+    const cizici = new CanliElCizici(model, yuzuk);
     if (!cizici.hazir) throw new Error('WebGL yok');
     return new CanliEller(model, cizici);
   }
@@ -106,7 +115,7 @@ export class CanliEller {
       g.sakli.ciz(ctx, px, py, hal.yaw + 0.6, u * 0.62);
     }
     ctx.restore();
-    const cizildi = this.cizici.ciz(ctx, d, { x: hal.x, y: hal.y, u, renk: g.renk, saydam });
+    const cizildi = this.cizici.ciz(ctx, d, { x: hal.x, y: hal.y, u, renk: g.renk, saydam, yuzuk: g.yuzuk });
     if (!cizildi) return false;
     ctx.save();
     ctx.globalAlpha = saydam;

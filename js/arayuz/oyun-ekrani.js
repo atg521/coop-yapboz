@@ -20,6 +20,24 @@ export function resimGenisligi(w) {
   return Math.min(220, Math.max(90, w * 0.22));
 }
 
+// yüzük seçimi: bu tarayıcıda saklanır
+const YUZUK_SIRA = ['yok', 'altin', 'gumus'];
+function yuzukSecimi() {
+  try {
+    const v = localStorage.getItem('cy:yuzuk');
+    return YUZUK_SIRA.includes(v) ? v : 'yok';
+  } catch {
+    return 'yok';
+  }
+}
+function yuzukKaydet(v) {
+  try {
+    localStorage.setItem('cy:yuzuk', v);
+  } catch {
+    /* depo kapalı */
+  }
+}
+
 export class OyunEkrani {
   constructor({ oda, oyuncuId, rol }) {
     this.oda = oda;
@@ -429,6 +447,18 @@ export class OyunEkrani {
     if ($('d-yakin')) $('d-yakin').onclick = () => this.yakinlastir(1.25);
     if ($('d-uzak')) $('d-uzak').onclick = () => this.yakinlastir(0.8);
     if ($('d-tumu')) $('d-tumu').onclick = () => this.gorusSifirla();
+    if ($('d-yuzuk')) {
+      // yüzük: yok -> altın -> gümüş; seçim bu tarayıcıda kalır, host'a gider, iki ekranda da görünür
+      this.yuzukYaz();
+      $('d-yuzuk').onclick = () => {
+        const sira = YUZUK_SIRA;
+        const v = sira[(sira.indexOf(yuzukSecimi()) + 1) % sira.length];
+        yuzukKaydet(v);
+        this.yuzukGonderildi = 0;
+        this.yuzukEsitle();
+        this.yuzukYaz();
+      };
+    }
     if ($('d-ses')) {
       const yaz = () => ($('d-ses').textContent = ses.acik ? M.sesAcik : M.sesKapali);
       yaz();
@@ -1154,7 +1184,7 @@ export class OyunEkrani {
         },
       };
     };
-    eller.push({ oid: this.ben, x: bx, y: by, poz: benimPoz, renk: benimRenk, ben: true, goreceliYer: 0, tutulan: tutulan.get(this.ben), yorgun: yorgunluk(this.ben), elele: eles(this.ben), sakli: sakliCiz(this.ben) });
+    eller.push({ oid: this.ben, yuzuk: (d.oyuncular[this.ben] && d.oyuncular[this.ben].yuzuk) || null, x: bx, y: by, poz: benimPoz, renk: benimRenk, ben: true, goreceliYer: 0, tutulan: tutulan.get(this.ben), yorgun: yorgunluk(this.ben), elele: eles(this.ben), sakli: sakliCiz(this.ben) });
     let sira = 1;
     const uzakKonum = new Map();
     for (const [oid, p] of Object.entries(d.oyuncular)) {
@@ -1169,7 +1199,7 @@ export class OyunEkrani {
       for (const c of this.cekismeler.values()) if (c.kapan === oid || c.sahip === oid) poz = 'cekisen';
       if (poz === 'gosteren') this.birKez('gosteriyor', M.gosteriyor, 2600);
       if (eles(oid) && !tutulan.has(oid)) poz = 'tutusan';
-      eller.push({ oid, x, y, poz, renk: p.renk, ben: false, goreceliYer: sira++, tutulan: tutulan.get(oid), yorgun: yorgunluk(oid), elele: eles(oid), sakli: sakliCiz(oid) });
+      eller.push({ oid, yuzuk: p.yuzuk || null, x, y, poz, renk: p.renk, ben: false, goreceliYer: sira++, tutulan: tutulan.get(oid), yorgun: yorgunluk(oid), elele: eles(oid), sakli: sakliCiz(oid) });
     }
     this.sonEller = eller;
     this.temaslariYokla(eller, simdi);
@@ -1198,8 +1228,26 @@ export class OyunEkrani {
       },
     });
     this.efektler(ctx, simdi);
+    this.yuzukEsitle();
     this.ipucuGuncelle(simdi);
     this.sayacGuncelle(d);
+  }
+
+  yuzukYaz() {
+    if ($('d-yuzuk')) $('d-yuzuk').textContent = M.yuzuk(yuzukSecimi());
+  }
+
+  // seçilen yüzük durumdakinden farklıysa host'a bildir (bağlantı kopup gelince de; en sık 1,5 sn'de bir)
+  yuzukEsitle() {
+    const d = this.oda.durum;
+    const ben = d && d.oyuncular && d.oyuncular[this.ben];
+    if (!ben) return;
+    const v = yuzukSecimi();
+    if ((ben.yuzuk || 'yok') === v) return;
+    const simdi = performance.now();
+    if (this.yuzukGonderildi && simdi - this.yuzukGonderildi < 1500) return;
+    this.yuzukGonderildi = simdi;
+    this.oda.oturum.istekGonder({ tur: 'yuzuk', yuzuk: v });
   }
 
   // üst çubukta: yerine oturan parça sayısı / toplam

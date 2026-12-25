@@ -470,6 +470,12 @@ export class HostMantik {
         if (['kapali', 'az', 'cok'].includes(ist.sakaSeviye)) this.olay({ tip: 'ayar', sakaSeviye: ist.sakaSeviye });
         break;
       }
+      case 'yuzuk': {
+        // oyuncunun elindeki yüzük (yalnız görünüş)
+        const v = ['yok', 'altin', 'gumus'].includes(ist.yuzuk) ? ist.yuzuk : null;
+        if (v && this.durum.oyuncular[oid] && (this.durum.oyuncular[oid].yuzuk || 'yok') !== v) this.olay({ tip: 'yuzuk', o: oid, yuzuk: v });
+        break;
+      }
       case 'dondur':
         if (!this.durduMu()) this.dondurIsle(oid, ist.g);
         break;

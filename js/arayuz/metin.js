@@ -105,6 +105,7 @@ export const M = {
   tamEkran: 'Tam ekran',
   tamEkrandanCik: 'Tam ekrandan çık',
   denemeDurum: 'Deneme',
+  yuzuk: (v) => `Yüzük: ${{ altin: 'altın', gumus: 'gümüş' }[v] || 'yok'}`,
   sesAcik: 'Ses: açık',
   sesKapali: 'Ses: kapalı',
   // 3. paket

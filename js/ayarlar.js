@@ -191,6 +191,10 @@ export const AYARLAR = {
   // Oturmuş, tutulan ve büyük kısımlar oynamaz.
   supurme: { yaricap: 0.62, enCokParca: 3, aralik: 90, sure: 140, aralikParca: 0.62 },
   // El ele: iki boş el yavaşça üst üste gelip bir süre kalınca tutuşur. Ayrılınca bırakır.
+  // Paylaşılmış parçalar (lobide seçilir): her tek parçayı yalnız sahibi tutar. Arkadaşının parçasına
+  // basınca parça iki ekranda kısa zıplar, yazı çıkar; aynı parçaya art arda basınca bu kadar bekler (ms).
+  // koyulastir: arkadaşının tek parçaları senin ekranında bu kadar koyu (0..1).
+  paylasim: { varsayilan: false, istemeBeklemesi: 1500, koyulastir: 0.28 },
   // Kapalı (25 Aralık): iki el yalnız üst üste biniyor, parmaklar iç içe geçmiyor; tutuşma okunmuyor. Kod duruyor.
   elele: { acik: false, mesafe: 0.42, hiz: 0.9, sure: 900, kopma: 1.25, bekleme: 2500 },
   // Parça saklama: tutulan tek parçayı ekranın alt kenarından dışarı çekip bırakınca koluna girer.

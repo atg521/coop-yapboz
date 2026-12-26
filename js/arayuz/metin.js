@@ -117,6 +117,11 @@ export const M = {
   arkadasSupurdu: 'Arkadaşın parçaları avucuyla itiyor.',
   elele: 'El ele tutuştunuz. Ellerinizi ayırınca bırakırsınız.',
   durdurdun: 'Kayan parçayı elinle durdurdun. Basıp tutabilirsin.',
+  durdurdunArkadasin: 'Kayan parçayı elinle durdurdun. Bu parça arkadaşının.',
+  // paylaşılmış parçalar
+  paylasimBasi: 'Koyu parçaları yalnız arkadaşın tutabilir. Birleşen parçaları ikiniz de tutarsınız.',
+  arkadasinParcasi: 'Bu parçayı yalnız arkadaşın tutabilir. Ondan iste.',
+  parcaniIstiyor: 'Arkadaşın bu parçayı istiyor. Sen tutabilirsin.',
   durdurdu: 'Arkadaşın kayan parçayı durdurdu.',
   sakladin: 'Parçayı avucuna sakladın. Elini sallarsan düşer.',
   saklanamaz: 'Şu an parça saklanamaz.',

@@ -354,6 +354,7 @@ class Oda {
     };
     $('de-son').onclick = sonaGetir;
     $('de-yeni').onclick = () => this.denemeYeni();
+    $('de-paylasim').onchange = () => this.denemeYeni();
     // düğmelere giderken fare masadan çıkar; el, fare yola çıkmadan önce durduğu yerde kalsın
     $('deneme-paneli').addEventListener('pointerenter', () => this.oyun.eliDurduguYereGeriAl());
     // aynı işler klavyeden (parça tutarken de): 1 yanıma gel, 2 parça tut, 3 bırak, 4 elime vur, 5 bana at, 6 kelebek çağır, 7 karınca çağır, 8 son parçaya getir
@@ -381,7 +382,7 @@ class Oda {
     const dz = parcaDuzeni(tuval.width, tuval.height, adet);
     if (this.deneme.el.m.oturum.tutma) this.deneme.el.birak();
     this.oyun.gorselAyarla(`deneme-${tohum}`, tuval);
-    this.oda.host.yeniYapboz({ tohum, sutun: dz.sutun, satir: dz.satir, gen: tuval.width, yuk: tuval.height, gorselHash: null, adet: dz.adet, donuk: true });
+    this.oda.host.yeniYapboz({ tohum, sutun: dz.sutun, satir: dz.satir, gen: tuval.width, yuk: tuval.height, gorselHash: null, adet: dz.adet, donuk: true, paylasim: $('de-paylasim').value === '1' });
     // ikinci el, durum ona ulaşınca masanın sağ altında başlar
     setTimeout(() => this.deneme.el.baslangic(), 200);
     this.lobiAcik = false;
@@ -431,7 +432,7 @@ class Oda {
     this.ekranSec();
   }
 
-  basla({ gorsel, adet, saka, donuk, tohum, duzen }) {
+  basla({ gorsel, adet, saka, donuk, paylasim, tohum, duzen }) {
     const d = this.oda.durum;
     if (d.yapboz && d.asama === 'oyun' && !confirm(M.yeniGorselOnay)) return;
     if (AYARLAR.saka.tuslarAcik && saka !== d.sakaSeviye) this.oda.oturum.istekGonder({ tur: 'ayar', sakaSeviye: saka });
@@ -440,7 +441,7 @@ class Oda {
     this.oyun.gorselAyarla(gorsel.hash, gorsel.tuval);
     this.aktarimOrani = 0;
     this.lobiAcik = false;
-    this.oda.host.yeniYapboz({ tohum, sutun: duzen.sutun, satir: duzen.satir, gen: gorsel.gen, yuk: gorsel.yuk, gorselHash: gorsel.hash, adet: duzen.adet, donuk: donuk !== false });
+    this.oda.host.yeniYapboz({ tohum, sutun: duzen.sutun, satir: duzen.satir, gen: gorsel.gen, yuk: gorsel.yuk, gorselHash: gorsel.hash, adet: duzen.adet, donuk: donuk !== false, paylasim: !!paylasim });
     this.ekranSec();
   }
 

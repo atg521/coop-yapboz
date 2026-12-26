@@ -17,6 +17,7 @@ export class Lobi {
     this.adet = AYARLAR.yapboz.varsayilanParca;
     this.saka = sakaSeviye || AYARLAR.saka.varsayilan;
     this.donuk = AYARLAR.yapboz.donukVarsayilan;
+    this.paylasim = AYARLAR.paylasim.varsayilan;
     this.tohum = yeniTohum();
     this.arkadasBagli = false;
     this.onBasla = onBasla;
@@ -71,9 +72,15 @@ export class Lobi {
         this.guncelle();
       };
     }
+    for (const b of $('paylasim-secim').querySelectorAll('button')) {
+      b.onclick = () => {
+        this.paylasim = b.dataset.p === '1';
+        this.guncelle();
+      };
+    }
     $('basla').onclick = () => {
       if (!this.gorsel || !this.arkadasBagli) return;
-      this.onBasla({ gorsel: this.gorsel, adet: this.adet, saka: this.saka, donuk: this.donuk, tohum: this.tohum, duzen: this.duzen });
+      this.onBasla({ gorsel: this.gorsel, adet: this.adet, saka: this.saka, donuk: this.donuk, paylasim: this.paylasim, tohum: this.tohum, duzen: this.duzen });
       this.tohum = yeniTohum();
     };
     $('lobi-baglanti').onclick = onBaglantiTesti;
@@ -147,6 +154,7 @@ export class Lobi {
   guncelle() {
     for (const b of $('parca-secim').querySelectorAll('button')) b.classList.toggle('secili', Number(b.dataset.n) === this.adet);
     for (const b of $('donme-secim').querySelectorAll('button')) b.classList.toggle('secili', (b.dataset.d === '1') === this.donuk);
+    for (const b of $('paylasim-secim').querySelectorAll('button')) b.classList.toggle('secili', (b.dataset.p === '1') === this.paylasim);
     const g = this.gorsel;
     const on = $('onizleme');
     if (g) {

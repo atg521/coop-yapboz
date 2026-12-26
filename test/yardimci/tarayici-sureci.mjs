@@ -533,18 +533,18 @@ process.on('message', async (m) => {
         olay(t, 'pointerdown', { clientX: sx, clientY: sy });
         olay(t, 'pointermove', { clientX: sx + 6, clientY: sy });
         await bekleMs(m.bekle ?? 400);
-        // yol saate göre: yük altında zamanlayıcı geç kalsa da el istenen sürede gider (adım sayısı azalır,
-        // hız aynı kalır). Son adımdan sonra beklenmez: hareket ederken bırakılır.
+        // her adım saatteki yerini bekler (yük altında geride kalan adımlar hemen ardından gelir, ortalama hız
+        // istenen gibi kalır). Son adımdan sonra beklenmez: hareket ederken bırakılır.
+        const adim = Math.max(2, Math.round(m.sure / 8));
         let x = sx + 6;
         let y = sy;
         const t0 = win.performance.now();
-        for (;;) {
-          const f = Math.min(1, (win.performance.now() - t0) / m.sure);
-          x = sx + 6 + m.dx * f;
-          y = sy + m.dy * f;
+        for (let i = 1; i <= adim; i++) {
+          const kalan = t0 + (m.sure * i) / adim - win.performance.now();
+          if (kalan > 0) await bekleMs(kalan);
+          x = sx + 6 + (m.dx * i) / adim;
+          y = sy + (m.dy * i) / adim;
           olay(t, 'pointermove', { clientX: x, clientY: y });
-          if (f >= 1) break;
-          await bekleMs(Math.min(8, Math.max(1, m.sure * (1 - f))));
         }
         if (m.dur) await bekleMs(m.dur);
         const el = { ...app.oda.oturum.el };
@@ -683,17 +683,18 @@ process.on('message', async (m) => {
         break;
       }
       case 'imlecYolu': {
-        // imleci a'dan b'ye sure ms'de götür (gerçek zaman, ~8 ms adımlar; yol saate göre, yük altında
-        // zamanlayıcı geç kalsa da hız istenen gibi kalır)
+        // imleci a'dan b'ye sure ms'de götür (gerçek zaman, 8 ms adımlar). Her adım gönderilir (ara nokta
+        // atlanmaz); her adım saatteki yerini bekler, yük altında zamanlayıcı geç kalırsa geride kalan adımlar
+        // hemen ardından gelir (ortalama hız istenen gibi kalır)
         const t = $('tuval');
+        const adim = Math.max(1, Math.round(m.sure / 8));
         const t0 = win.performance.now();
-        for (;;) {
-          const f = Math.min(1, (win.performance.now() - t0) / Math.max(1, m.sure));
-          olay(t, 'pointermove', { clientX: m.a[0] + (m.b[0] - m.a[0]) * f, clientY: m.a[1] + (m.b[1] - m.a[1]) * f });
-          if (f >= 1) break;
-          await bekleMs(8);
+        for (let i = 0; i <= adim; i++) {
+          const kalan = t0 + (m.sure * i) / adim - win.performance.now();
+          if (kalan > 0) await bekleMs(kalan);
+          olay(t, 'pointermove', { clientX: m.a[0] + ((m.b[0] - m.a[0]) * i) / adim, clientY: m.a[1] + ((m.b[1] - m.a[1]) * i) / adim });
         }
-        await bekleMs(8);
+        await bekleMs(m.sure / adim);
         break;
       }
       case 'imlec':

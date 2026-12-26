@@ -5,7 +5,7 @@
 import { AYARLAR } from '../ayarlar.js';
 import { HostOda, MisafirOda } from '../ag/oda.js';
 import { bellekKanalCifti } from '../ag/bellek-kanal.js';
-import { dondur, grupOrtasi } from '../cekirdek/durum.js';
+import { dondur, grupOrtasi, sahipKilidi } from '../cekirdek/durum.js';
 import { rastgeleUret } from '../cekirdek/rastgele.js';
 
 export const IKINCI_EL = 'deneme-el';
@@ -232,6 +232,8 @@ export class IkinciEl {
     let L = Infinity;
     for (const [k, g] of Object.entries(d.gruplar)) {
       if (g.t !== null || g.o || g.s || g.zr) continue;
+      // paylaşılmış parçalarda ikinci el yalnız kendi parçasını ya da birleşmiş kısımları tutar
+      if (sahipKilidi(d, this.m.oturum.oyuncuId, Number(k))) continue;
       const pid = g.p[0];
       const [px, py] = dondur(g.a || 0, (pid % yb.sutun) * yb.pw + yb.pw / 2, Math.floor(pid / yb.sutun) * yb.ph + yb.ph / 2);
       const x = px + g.x;

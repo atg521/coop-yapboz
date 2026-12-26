@@ -1,6 +1,6 @@
 // Host: tek karar verici. İstekleri sırayla işler, numaralı olay üretir.
 
-import { olayUygula, birakmaSonucu, hepsiOturdu, yapbozKur, kopya, RENKLER, yuvarla, dondur, grupOrtasi, bosSure, gecenSure } from './durum.js';
+import { olayUygula, birakmaSonucu, hepsiOturdu, yapbozKur, kopya, RENKLER, yuvarla, dondur, grupOrtasi, bosSure, gecenSure, sahipKilidi } from './durum.js';
 import { AYARLAR } from '../ayarlar.js';
 
 const E = AYARLAR.eller;
@@ -52,6 +52,7 @@ export class HostMantik {
     this.tutYasak = new Map(); // "oid:gid" -> bitiş (çekiştirmede kaybeden)
     // 3. aşama, 1. paket
     this.beslikZamani = new Map(); // "a|b" -> son beşlik
+    this.istemeZamani = new Map(); // oid -> { g, t } arkadaşının parçasını son isteme
     this.durtmeZamani = new Map(); // "a|b" -> son dürtme
     this.sarsintiZamani = -Infinity;
     this.ikiElBaslangic = new Map(); // gid -> ikinci elin tutunduğu an (host saati)
@@ -237,6 +238,16 @@ export class HostMantik {
     return null;
   }
 
+  // arkadaşının parçasını tutmaya çalıştı: iki ekranda o parça kısa zıplar, ikisine de yazı çıkar.
+  // Aynı oyuncu için ara ara (art arda basınca yazı ve zıplama yığılmasın).
+  istedi(oid, gid) {
+    const simdi = this.saat();
+    const son = this.istemeZamani.get(oid);
+    if (son && son.g === gid && simdi - son.t < AYARLAR.paylasim.istemeBeklemesi) return;
+    this.istemeZamani.set(oid, { g: gid, t: simdi });
+    this.olay({ tip: 'istedi', g: gid, o: oid });
+  }
+
   tutmaYasakli(oid, gid) {
     const b = this.tutYasak.get(`${oid}:${gid}`);
     return b !== undefined && this.saat() < b;
@@ -400,6 +411,12 @@ export class HostMantik {
           this.zorlaFirlat(ist.g, 'degdi', oid);
           break;
         }
+        // paylaşılmış parçalar: arkadaşının tek parçasını tutamaz (istedi olayı iki ekranda parçayı gösterir)
+        if (g && sahipKilidi(d, oid, ist.g)) {
+          this.ozel(oid, { t: 'ret', no: ist.no, g: ist.g, neden: 'sahip' });
+          this.istedi(oid, ist.g);
+          break;
+        }
         // başkasının tuttuğu gruba ikinci el olarak tutun
         if (g && g.t !== null && g.t !== oid) {
           if (this.ikinciElUygun(oid, ist.g, ist)) this.olay({ tip: 'tutuldu2', g: ist.g, o: oid, no: ist.no, ox: yuvarla(ist.ox), oy: yuvarla(ist.oy) });
@@ -490,6 +507,9 @@ export class HostMantik {
       case 'sakla':
         this.sakla(oid, ist);
         break;
+      case 'iste':
+        if (d.asama === 'oyun' && d.gruplar[ist.g] && sahipKilidi(d, oid, ist.g)) this.istedi(oid, ist.g);
+        break;
       case 'devam':
         this.devam(oid);
         break;
@@ -514,7 +534,7 @@ export class HostMantik {
     for (const t of liste) {
       const g = this.durum.gruplar[gid];
       const gecerli =
-        !verildi && this.durum.asama === 'oyun' && g && g.t === null && !g.o && this.durum.oyuncular[t.oid]?.bagli && this.tuttugu(t.oid) === null;
+        !verildi && this.durum.asama === 'oyun' && g && g.t === null && !g.o && this.durum.oyuncular[t.oid]?.bagli && this.tuttugu(t.oid) === null && !sahipKilidi(this.durum, t.oid, gid);
       if (gecerli) {
         this.tutVer(t);
         verildi = true;
@@ -1650,7 +1670,10 @@ export class HostMantik {
     if (d.asama !== 'oyun') return null;
     const gs = Object.entries(d.gruplar);
     if (gs.some(([, g]) => g.t !== null || g.t2 || g.s)) return null;
-    const bos = gs.filter(([, g]) => !g.o && g.p.length === 1 && !g.zr);
+    // paylaşılmış parçalarda isteyenin kendi tutabileceği bir parça kalır
+    const tum = gs.filter(([, g]) => !g.o && g.p.length === 1 && !g.zr);
+    const kendi = oid ? tum.filter(([k]) => !sahipKilidi(d, oid, Number(k))) : tum;
+    const bos = kendi.length ? kendi : tum;
     if (!bos.length) return null;
     const el = oid ? this.elSon(oid) : null;
     let kalan = Number(bos[Math.floor(this.srnd() * bos.length)][0]);
@@ -1907,8 +1930,8 @@ export class HostMantik {
     });
   }
 
-  yeniYapboz({ tohum, sutun, satir, gen, yuk, gorselHash, adet, donuk }) {
-    const kur = yapbozKur({ tohum, sutun, satir, gen, yuk, gorselHash, adet, donuk });
+  yeniYapboz({ tohum, sutun, satir, gen, yuk, gorselHash, adet, donuk, paylasim }) {
+    const kur = yapbozKur({ tohum, sutun, satir, gen, yuk, gorselHash, adet, donuk, paylasim });
     this.gorselHazir = {};
     this.bekleyenTut.clear();
     this.ayrilma.clear();

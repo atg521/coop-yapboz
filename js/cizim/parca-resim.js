@@ -94,7 +94,7 @@ export function parcaResimleri({ kesim, gorsel, olcek, canvasOlustur, yollar }) 
     gc.fillStyle = '#1e140c';
     gc.fill(yol);
 
-    sonuc.push({ on, arka: ark, golge: gol, kx: p.kutu.x, ky: p.kutu.y, olcek: k, pay: 2, golgeK });
+    sonuc.push({ on, arka: ark, golge: gol, kx: p.kutu.x, ky: p.kutu.y, olcek: k, pay: 2, golgeK, tuvalYap: canvasOlustur });
   }
   return sonuc;
 }

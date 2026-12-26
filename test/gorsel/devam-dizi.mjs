@@ -1,6 +1,7 @@
 // Kaldığın yerden devam ve baştan sona bitirme, gerçek tarayıcıda iki ayrı profille (yerel sinyal sunucusu).
 // Oda kuranın tarayıcısı tamamen kapatılıp aynı profille yeniden açılır; "Yarım kalana dön". Çıktı: test/cikti/devam-*.png
 // Çalıştırma: CHROMIUM_MODULLERI=/yol/node_modules node test/gorsel/devam-dizi.mjs
+// PAYLASIM=1: lobide "Paylaşılmış parçalar" açık; her adımda sahiplik yoklanır (çıktı: test/cikti/paylasim-iki-*.png)
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -153,6 +154,43 @@ const bekleKosul = async (fn, ms, ad) => {
   return null;
 };
 const sonuc = {};
+// paylaşılmış parçalar: oda kuran arkadaşının bir tek parçasını tutmaya çalışır (olmamalı), arkadaşı tutar ve bırakır
+async function paylasimYokla(ad) {
+  if (!process.env.PAYLASIM) return;
+  const gid = await M.p.evaluate(() => {
+    const d = window.__yapboz.oda.durum;
+    const e = Object.entries(d.gruplar).find(([, g]) => !g.o && g.t === null && g.p.length === 1 && d.yapboz.sahip && d.yapboz.sahip[g.p[0]] === 1);
+    return e ? Number(e[0]) : null;
+  });
+  const dene = (p, g) =>
+    p.evaluate((g) => {
+      const app = window.__yapboz;
+      const d = app.oda.durum;
+      const ot = app.oda.oturum;
+      const gr = d.gruplar[g];
+      const yb = d.yapboz;
+      const pid = gr.p[0];
+      const x = gr.x + (pid % yb.sutun) * yb.pw + yb.pw / 2;
+      const y = gr.y + Math.floor(pid / yb.sutun) * yb.ph + yb.ph / 2;
+      ot.elHareket(x, y);
+      return ot.tut(g, x, y);
+    }, g);
+  const r = { gid, sahipVar: await H.p.evaluate(() => !!window.__yapboz.oda.durum.yapboz.sahip) };
+  if (gid === null) return (sonuc['paylasim-' + ad] = r);
+  r.hostTuttu = await dene(H.p, gid);
+  await bekle(900);
+  r.hostYazi = await H.p.evaluate(() => document.getElementById('ipucu').textContent);
+  r.misafirYazi = await M.p.evaluate(() => document.getElementById('ipucu').textContent);
+  r.hostTutan = await H.p.evaluate((g) => window.__yapboz.oda.durum.gruplar[g].t, gid);
+  await H.p.screenshot({ path: path.join(cikti, `paylasim-iki-${ad}-host.png`) });
+  await M.p.screenshot({ path: path.join(cikti, `paylasim-iki-${ad}-misafir.png`) });
+  r.misafirTuttu = await dene(M.p, gid);
+  await bekle(900);
+  r.misafirTutan = await M.p.evaluate((g) => { const t = window.__yapboz.oda.durum.gruplar[g].t; return t && t === window.__yapboz.oyuncuId; }, gid);
+  await M.p.evaluate(() => window.__yapboz.oda.oturum.birak());
+  await bekle(700);
+  sonuc['paylasim-' + ad] = r;
+}
 
 // 1) oda kur, misafir bağlansın, resim seç, başla
 let H = await ac('host', PH);
@@ -165,6 +203,7 @@ await M.p.goto(link);
 await H.p.waitForFunction(() => /bağlandı|katıldı|hazır/i.test(document.getElementById('lobi-arkadas').textContent), { timeout: 30000 });
 await (await H.p.$('#dosya')).uploadFile(resim);
 await H.p.click('#parca-secim [data-n="60"]');
+if (process.env.PAYLASIM) await H.p.click('#paylasim-secim [data-p="1"]');
 await H.p.waitForFunction(() => !document.getElementById('basla').disabled, { timeout: 20000 });
 await H.p.click('#basla');
 await oyundaMi(H.p);
@@ -179,6 +218,7 @@ sonuc.yerlesenM = await yerlestir(M.p, 2);
 await bekle(3000);
 sonuc.once = { h: await bilgi(H.p), m: await bilgi(M.p) };
 await H.p.screenshot({ path: path.join(cikti, 'devam-1-once.png') });
+await paylasimYokla('1-baslangic');
 
 if (!process.env.SADECE_BITIR) {
 // 2) host tarayıcısını tamamen kapat; misafir açık bekler
@@ -203,6 +243,7 @@ if (sonuc.giris.gorunur) {
   await bekle(2000);
   sonuc.sonra = { h: await bilgi(H.p), m: await bilgi(M.p) };
   await H.p.screenshot({ path: path.join(cikti, 'devam-4-host-dondu.png') });
+  await paylasimYokla('2-host-dondu');
   await M.p.screenshot({ path: path.join(cikti, 'devam-4-misafir.png') });
 }
 // 3) misafir eski linki yeniden açar (yenile)
@@ -238,6 +279,7 @@ if (sonuc.giris2.gorunur) {
   await bekle(2000);
   sonuc.sonra2 = { h: await bilgi(H.p), m: await bilgi(M.p) };
   await H.p.screenshot({ path: path.join(cikti, 'devam-5-ikisi-host.png') });
+  await paylasimYokla('3-ikisi-dondu');
   await M.p.screenshot({ path: path.join(cikti, 'devam-5-ikisi-misafir.png') });
 }
 
@@ -269,9 +311,13 @@ if (!process.env.BITIRME_YOK) {
       return ot.tut(g, x, y, k);
     }, g);
   await H.p.evaluate(() => { window.__ol = []; window.__yapboz.oda.dinle((o) => { if (['tutuldu','tutuldu2','elCekti','birakildi','serbest','cekismeSonu','asama'].includes(o.tip)) window.__ol.push([Math.round(performance.now()), o.tip, o.o, o.t, o.cekisme, o.sonParca, o.oturdu, o.hx, o.hy]); }); });
-  sonuc.hTuttu = await tutOrta(H.p, son);
+  // paylaşılmış parçalarda son parçayı önce sahibi tutar, öbürü ikinci el olarak tutunur
+  const sonSahip = await H.p.evaluate((g) => { const d = window.__yapboz.oda.durum; return d.yapboz.sahip ? d.yapboz.sahip[d.gruplar[g].p[0]] : 0; }, son);
+  sonuc.sonSahip = sonSahip;
+  const [ilk, ikinci] = sonSahip === 1 ? [M.p, H.p] : [H.p, M.p];
+  sonuc.hTuttu = await tutOrta(ilk, son);
   await bekle(800);
-  sonuc.mTuttu = await tutOrta(M.p, son);
+  sonuc.mTuttu = await tutOrta(ikinci, son);
   await bekle(1200);
   for (const p of [H.p, M.p]) await p.evaluate(() => { const ot = window.__yapboz.oda.oturum; if (ot.tutma) ot.elHareket(ot.tutma.ox, ot.tutma.oy); });
   await bekle(800);

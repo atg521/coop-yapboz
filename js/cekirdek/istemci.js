@@ -1,7 +1,7 @@
 // Oyuncunun kendi tarafı (host da bir oyuncudur).
 // Host'tan gelen olayları uygular, kendi tutmasını iyimser gösterir.
 
-import { bosDurum, olayUygula, kopya, dondur, gecenSure } from './durum.js';
+import { bosDurum, olayUygula, kopya, dondur, gecenSure, sahipKilidi } from './durum.js';
 import { AYARLAR } from '../ayarlar.js';
 
 export class Oturum {
@@ -193,6 +193,11 @@ export class Oturum {
     // eğreti duran parça tutulmaz: değen el onu fırlatır (host karar verir)
     if (g.zr) {
       this.gonder({ t: 'istek', ist: { tur: 'tut', g: gid, no: ++this.istekNo, ox: hx - g.x, oy: hy - g.y, ts: Math.round(this.zamanDamgasi()), yn: d.yapbozNo } });
+      return false;
+    }
+    // paylaşılmış parçalar: arkadaşının parçası tutulmaz; host'a "istedim" denir (iki ekranda gösterilir)
+    if (sahipKilidi(d, this.oyuncuId, gid)) {
+      this.istekGonder({ tur: 'iste', g: gid });
       return false;
     }
     // başkası tutuyorsa ikinci el olarak tutunulur (yer yoksa olmaz)

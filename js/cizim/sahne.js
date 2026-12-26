@@ -2,7 +2,7 @@
 
 import { ElAnimasyon, KolCapasi } from './el.js';
 import { AYARLAR } from '../ayarlar.js';
-import { dondur, grupOrtasi } from '../cekirdek/durum.js';
+import { dondur, grupOrtasi, sahipKilidi } from '../cekirdek/durum.js';
 import { yayAyari, yayAdimi, egim } from '../cekirdek/agirlik.js';
 
 export function kameraHesapla(masa, w, h) {
@@ -20,6 +20,22 @@ export function dunyaya(kam, sx, sy) {
 
 const MASA = '#c99c6c';
 const TAHTA = '#b4865a';
+
+// parça resminin koyu kopyası (bir kez hazırlanır): aynı resim, üstüne yarı saydam koyu renk, yalnız
+// parçanın içinde (kenarı ve gölgesi değişmez)
+function koyuResim(r) {
+  if (r.koyu) return r.koyu;
+  const k = AYARLAR.paylasim.koyulastir;
+  if (!r.tuvalYap) return r.on;
+  const c = r.tuvalYap(r.on.width, r.on.height);
+  const x = c.getContext('2d');
+  x.drawImage(r.on, 0, 0);
+  x.globalCompositeOperation = 'source-atop';
+  x.fillStyle = `rgba(28,22,16,${k})`;
+  x.fillRect(0, 0, c.width, c.height);
+  r.koyu = c;
+  return c;
+}
 
 export class Sahne {
   constructor() {
@@ -317,9 +333,12 @@ export class Sahne {
       herParca(gid, (r, gr, sx, sy, sw, sh, pay, a) => resim(r.golge, sx + uzak, sy + uzak * 1.25, sw, sh, pay, a));
       ctx.globalAlpha = 1;
     };
+    // paylaşılmış parçalar: arkadaşının tek parçaları bu ekranda biraz koyu (tutamayacağın belli olsun)
+    const ben = o.oturum && o.oturum.oyuncuId;
     const parca = (gid, kalkik, b = 1, dy = 0) => {
+      const koyu = !!(d.yapboz && d.yapboz.sahip && ben && sahipKilidi(d, ben, gid));
       herParca(gid, (r, gr, sx, sy, sw, sh, pay, a) => {
-        const kaynak = gr.r ? r.arka : r.on;
+        const kaynak = gr.r ? r.arka : koyu ? koyuResim(r) : r.on;
         if (kalkik) resim(kaynak, sx, sy, sw, sh, pay, a, 1.03, -2);
         else resim(kaynak, sx, sy, sw, sh, pay, a, b, dy);
       });

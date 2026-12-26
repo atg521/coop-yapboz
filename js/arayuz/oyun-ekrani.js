@@ -6,7 +6,7 @@ import { AYARLAR } from '../ayarlar.js';
 import { M } from './metin.js';
 import { Sahne, kameraHesapla, ekrana, dunyaya } from '../cizim/sahne.js';
 import { kesimOlustur } from '../cekirdek/kesim.js';
-import { dondur } from '../cekirdek/durum.js';
+import { dondur, sahipKilidi } from '../cekirdek/durum.js';
 import { agirlik } from '../cekirdek/agirlik.js';
 import { parcaResimleri, parcaYollari } from '../cizim/parca-resim.js';
 import { tuvalOlustur } from './tarayici.js';
@@ -922,10 +922,17 @@ export class OyunEkrani {
           const u = this.elBoyu || 64;
           this.sahne.darbe(o.o, (dx / L) * u * 0.25, (dy / L) * u * 0.25, 160);
         }
-        if (o.o === this.ben) this.birKez('durdurdun', M.durdurdun, 2400);
+        if (o.o === this.ben && sahipKilidi(this.oda.durum, this.ben, o.g)) this.birKez('durdurdunArkadasin', M.durdurdunArkadasin, 2400);
+        else if (o.o === this.ben) this.birKez('durdurdun', M.durdurdun, 2400);
         else this.birKez('durdurdu', M.durdurdu, 2400);
         break;
       }
+      case 'istedi':
+        // paylaşılmış parçalar: arkadaşının parçasına basıldı; parça iki ekranda "olmuyor" diye titrer
+        this.sahne.titret(o.g, 380, simdi);
+        if (o.o === this.ben) this.ipucu(M.arkadasinParcasi, 2600);
+        else this.ipucu(M.parcaniIstiyor, 2600);
+        break;
       case 'bastirma':
         // uymayan yere arka arkaya bırakılan parça "olmuyor" diye titrer
         this.sahne.titret(o.g, 380, simdi);
@@ -1189,6 +1196,7 @@ export class OyunEkrani {
       this.ipucuGuncelle(simdi);
       return;
     }
+    if (d.yapboz && d.yapboz.sahip && d.asama === 'oyun') this.birKez(`paylasim${d.yapbozNo}`, M.paylasimBasi, 5000);
     const kam = this.kam;
     // el boyu: normal görünümde sabit; yakınlaşınca parçalardan yavaş büyür
     const yakinlik = this.gorus ? this.gorus.zoom : 1;

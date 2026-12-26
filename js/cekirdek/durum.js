@@ -76,7 +76,35 @@ export function kopya(d) {
 
 // Masayı ve ilk dağılımı hesapla. Sadece host çağırır; sonuç olayla gider.
 // Grup dönüşümü: dünya noktası = dondur(a, doğru yerdeki nokta) + (x, y). a = 0 iken eski öteleme.
-export function yapbozKur({ tohum, sutun, satir, gen, yuk, gorselHash, adet, donuk }) {
+// Paylaşılmış parçalar: yapboz.sahip[pid] = 0 (oda kuranın tarafı) ya da 1 (arkadaşın tarafı).
+// Tek duran parçayı yalnız kendi tarafındaki oyuncu tutar; başka parçayla birleşen grup herkese açık.
+// Taraf oyuncunun yerinden gelir (oda kuran yer 0): arkadaş yeniden girip yeni kimlik alsa da tarafı aynı.
+export function oyuncuTarafi(d, oid) {
+  const p = d.oyuncular[oid];
+  return p && p.yer === 0 ? 0 : 1;
+}
+
+export function grupSahibi(d, gid) {
+  const yb = d.yapboz;
+  const g = d.gruplar[gid];
+  if (!yb || !yb.sahip || !g || g.p.length !== 1) return null;
+  const s = yb.sahip[g.p[0]];
+  return s === 0 || s === 1 ? s : null;
+}
+
+// oid bu grubu ilk el olarak tutamaz mı (başkasının parçası). Tutulan gruba ikinci el olarak tutunmak
+// serbest (sahibi elinde tutarken arkadaşı yardım eder, son parça iki elle oturur). Sahibinin tarafında
+// bağlı kimse yoksa parça herkese açılır: arkadaş kopunca oyun kilitlenmez.
+export function sahipKilidi(d, oid, gid) {
+  const s = grupSahibi(d, gid);
+  if (s === null) return false;
+  const g = d.gruplar[gid];
+  if (g.t !== null) return false;
+  if (oyuncuTarafi(d, oid) === s) return false;
+  return Object.entries(d.oyuncular).some(([k, p]) => p.bagli && oyuncuTarafi(d, k) === s);
+}
+
+export function yapbozKur({ tohum, sutun, satir, gen, yuk, gorselHash, adet, donuk, paylasim }) {
   const pw = gen / sutun;
   const ph = yuk / satir;
   const s = Math.min(pw, ph);
@@ -110,6 +138,23 @@ export function yapbozKur({ tohum, sutun, satir, gen, yuk, gorselHash, adet, don
     H *= 1.06;
   }
   karistir(hucreler, rnd);
+  // paylaşılmış parçalar: yarısı oda kuranın, yarısı arkadaşın; oda kuranınkiler masanın solunda,
+  // arkadaşınkiler sağında başlar (kullanılan hücreler soldan sağa sıralanıp ikiye bölünür)
+  let sahip = null;
+  if (paylasim) {
+    const sira = [...Array(adet).keys()];
+    karistir(sira, rnd);
+    sahip = new Array(adet).fill(1);
+    for (let i = 0; i < Math.ceil(adet / 2); i++) sahip[sira[i]] = 0;
+    const kullanilan = hucreler.slice(0, adet).sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+    const sol = kullanilan.slice(0, Math.ceil(adet / 2));
+    const sag = kullanilan.slice(Math.ceil(adet / 2));
+    karistir(sol, rnd);
+    karistir(sag, rnd);
+    const yeni = [];
+    for (let id = 0; id < adet; id++) yeni.push(sahip[id] === 0 ? sol.pop() : sag.pop());
+    hucreler = yeni;
+  }
   const gruplar = {};
   const parcaGrup = [];
   for (let id = 0; id < adet; id++) {
@@ -137,7 +182,7 @@ export function yapbozKur({ tohum, sutun, satir, gen, yuk, gorselHash, adet, don
     parcaGrup.push(id);
   }
   return {
-    yapboz: { tohum, sutun, satir, gen, yuk, pw, ph, s, gorselHash, adet, masa, donuk: !!donuk },
+    yapboz: { tohum, sutun, satir, gen, yuk, pw, ph, s, gorselHash, adet, masa, donuk: !!donuk, ...(sahip ? { sahip } : {}) },
     gruplar,
     parcaGrup,
   };

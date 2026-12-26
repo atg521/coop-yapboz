@@ -7,7 +7,8 @@ import { M } from './metin.js';
 import { oyunBaglantisiKur, SON_ODA, kaliciAnahtar } from '../ag/oyun-baglantisi.js';
 import { GorselGonderici, GorselAlici, base64tenBaytlar, baytlardanBase64 } from '../ag/gorsel-aktarim.js';
 import { oturumDeposu, kaliciDepo, gorselDeposu, rastgeleKimlik } from './depo.js';
-import { Lobi } from './lobi.js';
+import { Lobi, fotoHazirla } from './lobi.js';
+import { FotoAlici, FotoGonderici } from '../ag/foto-havuzu.js';
 import { OyunEkrani } from './oyun-ekrani.js';
 import { blobdanGorsel, tuvalOlustur } from './tarayici.js';
 import { denemeKur, denemeResmi } from './deneme.js';
@@ -41,6 +42,8 @@ function durumYaz(el, sinif, metin) {
 }
 
 // görseli tuvale çiz (piksel boyutu belli, tekrar tekrar çizilebilir)
+const HAVUZ = 'cy:havuz'; // rastgele fotoğraf: son odanın lobi seçimi ve çıkmış fotoğrafları
+
 async function kayittanTuval(kayit) {
   const blob = new Blob([kayit.baytlar], { type: kayit.mime });
   const g = await blobdanGorsel(blob);
@@ -221,6 +224,8 @@ class Oda {
     let var_ = false;
     for (const [tur, liste] of Object.entries(ses.liste)) {
       if (!liste.length) continue;
+      // beşlik kapalı: sesi seçilecek bir şey yok
+      if (tur === 'alkis' && !AYARLAR.eller.beslikAcik) continue;
       var_ = true;
       const etiket = document.createElement('label');
       etiket.textContent = (adlar[tur] || tur) + ' ';
@@ -355,6 +360,7 @@ class Oda {
     $('de-son').onclick = sonaGetir;
     $('de-yeni').onclick = () => this.denemeYeni();
     $('de-paylasim').onchange = () => this.denemeYeni();
+    $('de-rastgele').onchange = () => this.denemeYeni();
     // düğmelere giderken fare masadan çıkar; el, fare yola çıkmadan önce durduğu yerde kalsın
     $('deneme-paneli').addEventListener('pointerenter', () => this.oyun.eliDurduguYereGeriAl());
     // aynı işler klavyeden (parça tutarken de): 1 yanıma gel, 2 parça tut, 3 bırak, 4 elime vur, 5 bana at, 6 kelebek çağır, 7 karınca çağır, 8 son parçaya getir
@@ -382,7 +388,7 @@ class Oda {
     const dz = parcaDuzeni(tuval.width, tuval.height, adet);
     if (this.deneme.el.m.oturum.tutma) this.deneme.el.birak();
     this.oyun.gorselAyarla(`deneme-${tohum}`, tuval);
-    this.oda.host.yeniYapboz({ tohum, sutun: dz.sutun, satir: dz.satir, gen: tuval.width, yuk: tuval.height, gorselHash: null, adet: dz.adet, donuk: true, paylasim: $('de-paylasim').value === '1' });
+    this.oda.host.yeniYapboz({ tohum, sutun: dz.sutun, satir: dz.satir, gen: tuval.width, yuk: tuval.height, gorselHash: null, adet: dz.adet, donuk: true, paylasim: $('de-paylasim').value === '1', gizli: $('de-rastgele').value === '1' });
     // ikinci el, durum ona ulaşınca masanın sağ altında başlar
     setTimeout(() => this.deneme.el.baslangic(), 200);
     this.lobiAcik = false;
@@ -407,7 +413,23 @@ class Oda {
         this.lobiAcik = false;
         this.ekranSec();
       },
+      onHavuz: () => this.havuzGuncelle(),
     });
+    // rastgele fotoğraf: arkadaşın fotoğrafları buraya gelir; çıkmış olanlar (bu sekmede) bir daha seçilmez
+    this.kullanilan = new Set();
+    // tarayıcı kapanıp yarım kalana dönülünce: lobideki seçim ve çıkmış fotoğraflar kalır (fotoğrafların
+    // kendisi kalmaz: oda kuran kendininkileri yeniden ekler, arkadaşınkiler kendiliğinden yeniden gelir)
+    try {
+      const h = JSON.parse(kaliciDepo.al(HAVUZ) || 'null');
+      if (h && h.odaId === this.odaId) {
+        this.lobi.rastgele = !!h.rastgele;
+        this.kullanilan = new Set(h.kullanilan || []);
+      }
+    } catch (e) {
+      /* bozuk kayıt: boş başla */
+    }
+    this.fotoAlici = new FotoAlici(this.oda, { degisti: () => this.havuzGuncelle() });
+    this.havuzGuncelle();
     const yb = this.oda.durum.yapboz;
     if (this.baglanti.geriYuklendi && yb && yb.gorselHash) {
       // sayfa yenilendi: görseli bu tarayıcının deposundan al
@@ -419,8 +441,11 @@ class Oda {
         // host'un "görsel bende hazır" kaydı bellekteydi, yenilenince/geri açılınca silindi: yeniden bildir,
         // yoksa host kendi masasında parça tutamaz
         this.oda.oturum.istekGonder({ tur: 'gorselHazir', hash: k.hash });
-        this.lobi.gorselKoy({ ...k, baytlar: new Uint8Array(k.baytlar), tuval, b64: null });
-        this.lobi.gorsel.b64 = baytlardanBase64(this.lobi.gorsel.baytlar);
+        // rastgele fotoğrafta seçilen resim lobiye konmaz (önizlemesinden belli olurdu)
+        if (!yb.gizli) {
+          this.lobi.gorselKoy({ ...k, baytlar: new Uint8Array(k.baytlar), tuval, b64: null });
+          this.lobi.gorsel.b64 = baytlardanBase64(this.lobi.gorsel.baytlar);
+        }
       } else {
         this.lobiAcik = true;
         this.lobi.mesaj(M.gorselBulunamadi);
@@ -432,7 +457,48 @@ class Oda {
     this.ekranSec();
   }
 
-  basla({ gorsel, adet, saka, donuk, paylasim, tohum, duzen }) {
+  // rastgele fotoğraf: lobideki sayılar ve arkadaşa giden durum
+  havuzGuncelle() {
+    if (!this.lobi || !this.fotoAlici) return;
+    const tum = [...this.lobi.havuz.map((g) => g.hash), ...this.fotoAlici.liste().map((f) => f.hash)];
+    const kalan = tum.filter((h) => !this.kullanilan.has(h)).length;
+    this.lobi.havuzSayilari(this.fotoAlici.liste().length, kalan);
+    this.fotoAlici.ayarla({ rastgele: this.lobi.rastgele, acik: this.lobi.rastgele && !!this.lobi.acik, hostEkledi: this.lobi.havuz.length });
+    if (this.lobi.rastgele || this.kullanilan.size) kaliciDepo.koy(HAVUZ, JSON.stringify({ odaId: this.odaId, rastgele: this.lobi.rastgele, kullanilan: [...this.kullanilan] }));
+  }
+
+  // havuzdan gizlice bir fotoğraf seç (ikisinin fotoğrafları eşit şansla; çıkmışlar bir daha çıkmaz)
+  async rastgeleSec() {
+    const aday = [...this.lobi.havuz.map((g) => ({ kendi: g })), ...this.fotoAlici.liste().map((f) => ({ arkadas: f }))];
+    let liste = aday.filter((a) => !this.kullanilan.has((a.kendi || a.arkadas).hash));
+    if (!liste.length) {
+      this.kullanilan.clear();
+      liste = aday;
+    }
+    if (!liste.length) return null;
+    const r = new Uint32Array(1);
+    crypto.getRandomValues(r);
+    const a = liste[r[0] % liste.length];
+    if (a.kendi) return a.kendi;
+    const f = a.arkadas;
+    const tuval = await kayittanTuval(f);
+    return { hash: f.hash, mime: f.mime, baytlar: f.baytlar, gen: tuval.width, yuk: tuval.height, tuval, b64: baytlardanBase64(f.baytlar) };
+  }
+
+  async basla(s) {
+    if (s.rastgele) {
+      const gorsel = await this.rastgeleSec();
+      if (!gorsel) return;
+      this.kullanilan.add(gorsel.hash);
+      const duzen = parcaDuzeni(gorsel.gen, gorsel.yuk, s.adet);
+      this.baslaGorselle({ ...s, gorsel, duzen, gizli: true });
+      this.havuzGuncelle();
+      return;
+    }
+    this.baslaGorselle(s);
+  }
+
+  baslaGorselle({ gorsel, adet, saka, donuk, paylasim, tohum, duzen, gizli }) {
     const d = this.oda.durum;
     if (d.yapboz && d.asama === 'oyun' && !confirm(M.yeniGorselOnay)) return;
     if (AYARLAR.saka.tuslarAcik && saka !== d.sakaSeviye) this.oda.oturum.istekGonder({ tur: 'ayar', sakaSeviye: saka });
@@ -441,13 +507,45 @@ class Oda {
     this.oyun.gorselAyarla(gorsel.hash, gorsel.tuval);
     this.aktarimOrani = 0;
     this.lobiAcik = false;
-    this.oda.host.yeniYapboz({ tohum, sutun: duzen.sutun, satir: duzen.satir, gen: gorsel.gen, yuk: gorsel.yuk, gorselHash: gorsel.hash, adet: duzen.adet, donuk: donuk !== false, paylasim: !!paylasim });
+    this.oda.host.yeniYapboz({ tohum, sutun: duzen.sutun, satir: duzen.satir, gen: gorsel.gen, yuk: gorsel.yuk, gorselHash: gorsel.hash, adet: duzen.adet, donuk: donuk !== false, paylasim: !!paylasim, gizli: !!gizli });
     this.ekranSec();
+  }
+
+  fotoPaneli() {
+    const g = this.fotoGonderici;
+    if (!g) return;
+    const acik = g.durum.rastgele && g.durum.acik;
+    const p = $('foto-paneli');
+    p.hidden = !acik;
+    if (!acik) return;
+    // bekleme ekranında kartın içinde, oyun ekranında (bitti, yeni görsel seçiliyor) üstte ayrı kutu
+    const kart = !$('ekran-bekleme').hidden && $('ekran-bekleme').querySelector('.kart');
+    const yer = kart || document.body;
+    if (p.parentElement !== yer) yer.appendChild(p);
+    p.classList.toggle('icinde', !!kart);
+    const { eklenen, ulasan } = g.sayilar();
+    $('foto-durum').textContent = M.fotoPaneliDurum(eklenen, eklenen - ulasan, g.durum.hostEkledi);
+    $('foto-sil').hidden = !eklenen;
   }
 
   // ---------- misafir ----------
   async misafirKur() {
     ekranGoster('bekleme');
+    // rastgele fotoğraf: oda kuran lobide "Rastgele fotoğraf" seçince fotoğraf ekleme kutusu açılır
+    this.fotoGonderici = new FotoGonderici(this.oda, { degisti: () => this.fotoPaneli() });
+    $('foto-ekle').onclick = () => $('foto-dosya').click();
+    $('foto-dosya').onchange = async (e) => {
+      const fs = [...(e.target.files || [])];
+      e.target.value = '';
+      for (const f of fs) {
+        try {
+          this.fotoGonderici.ekle(await fotoHazirla(f));
+        } catch (err) {
+          $('foto-durum').textContent = M.gorselOkunamadi;
+        }
+      }
+    };
+    $('foto-sil').onclick = () => this.fotoGonderici.hepsiniSil();
     new GorselAlici(this.oda, {
       bildir: (b) => {
         if (b.oran !== undefined) this.aktarimOrani = b.oran;
@@ -518,6 +616,7 @@ class Oda {
       ekranGoster('oyun');
       this.oyun.basla();
     }
+    if (this.rol === 'misafir') this.fotoPaneli();
     this.kaplamaGuncelle();
   }
 
@@ -567,7 +666,10 @@ class Oda {
     k.classList.toggle('alt', d.asama === 'bitti');
     // dar pencerede masa düğmeleri iki sıraya iner: yazı onların üstünde kalsın
     const md = $('masa-dugmeler');
-    k.style.paddingBottom = d.asama === 'bitti' && md ? `${Math.round(md.getBoundingClientRect().height + 24)}px` : '';
+    // deneme modunda sol alttaki panel de (masa düğmelerinden yüksekse)
+    const dp = $('deneme-paneli');
+    const alt = Math.max(md ? md.getBoundingClientRect().height : 0, dp && !dp.hidden ? dp.getBoundingClientRect().height : 0);
+    k.style.paddingBottom = d.asama === 'bitti' && alt ? `${Math.round(alt + 24)}px` : '';
   }
 
   // yapboz bu sekmede az önce bittiyse yazıyı bekletir; süre dolunca kaplamayı yeniden kurar

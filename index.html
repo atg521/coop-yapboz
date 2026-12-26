@@ -36,6 +36,11 @@
 
         <div class="kart">
           <h2>Görsel</h2>
+          <div id="gorsel-tur" class="secim">
+            <button data-r="0">Tek görsel</button>
+            <button data-r="1">Rastgele fotoğraf</button>
+          </div>
+          <p id="rastgele-aciklama" class="kucuk" hidden>İkiniz de birkaç fotoğraf eklersiniz. Oyun birini gizlice seçer, resim bitince görünür.</p>
           <div id="birakma-alani" class="birakma">
             <canvas id="onizleme" hidden></canvas>
             <p id="birakma-yazi">Görseli buraya sürükle ya da Ctrl+V ile yapıştır.</p>
@@ -43,6 +48,7 @@
             <input id="dosya" type="file" accept="image/*" hidden />
           </div>
           <p id="gorsel-durum" class="kucuk"></p>
+          <button id="havuz-sil" class="ikincil" hidden>Fotoğraflarımı sil</button>
         </div>
 
         <div class="kart">
@@ -77,6 +83,17 @@
         </div>
       </div>
     </section>
+
+    <div id="foto-paneli" class="foto-paneli" hidden>
+      <p><b>Rastgele fotoğraf</b></p>
+      <p class="kucuk">Oyun ikinizin eklediği fotoğraflardan birini gizlice seçer. Resim bitince görünür.</p>
+      <p id="foto-durum" class="kucuk"></p>
+      <div class="satir">
+        <button id="foto-ekle">Fotoğraf ekle</button>
+        <button id="foto-sil" class="ikincil" hidden>Fotoğraflarımı sil</button>
+      </div>
+      <input id="foto-dosya" type="file" accept="image/*" multiple hidden />
+    </div>
 
     <section id="ekran-bekleme" class="ekran ortala" hidden>
       <div class="kart giris">
@@ -134,6 +151,7 @@
         <button id="de-karinca" title="Masaya hemen bir karınca gelir (oyunda birkaç dakikada bir kendiliğinden gelir)">7 Karınca çağır</button>
         <button id="de-son" title="Bir parça dışında hepsini yerine koyar; son parçayı sen tut, 2 ile ikinci el de tutsun, birlikte yerine götürün">8 Son parçaya getir</button>
         <p class="ayrac"></p>
+        <label>Rastgele <select id="de-rastgele"><option value="0">Kapalı</option><option value="1">Açık</option></select></label>
         <label>Paylaşılmış <select id="de-paylasim"><option value="0">Kapalı</option><option value="1">Açık</option></select></label>
         <label>Parça <select id="de-adet"><option value="60">60</option><option value="100">100</option><option value="150">150</option></select></label>
         <button id="de-yeni" title="Yeni resimle baştan başlar">Baştan başlat</button>

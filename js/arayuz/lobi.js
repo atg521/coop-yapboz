@@ -11,13 +11,31 @@ import { tuvalOlustur, kodla, blobdanGorsel, boyut } from './tarayici.js';
 
 const $ = (id) => document.getElementById(id);
 
+// dosyayı oyunun görsel biçimine getir (boyut sınırı, JPEG/PNG, özet): { baytlar, mime, gen, yuk, tuval, hash, b64 }
+export async function fotoHazirla(dosya) {
+  const kaynak = await blobdanGorsel(dosya);
+  const { w, h } = boyut(kaynak);
+  if (!w || !h) throw new Error('boş');
+  const g = await gorselHazirla(kaynak, w, h, { canvasOlustur: tuvalOlustur, kodla });
+  g.hash = await sha256(g.baytlar);
+  g.b64 = baytlardanBase64(g.baytlar);
+  if (kaynak.close) kaynak.close();
+  return g;
+}
+
 export class Lobi {
-  constructor({ odaLinki, sakaSeviye, onBasla, onBaglantiTesti, onGeri }) {
+  constructor({ odaLinki, sakaSeviye, onBasla, onBaglantiTesti, onGeri, onHavuz }) {
     this.gorsel = null; // { baytlar, mime, gen, yuk, hash, b64, tuval }
     this.adet = AYARLAR.yapboz.varsayilanParca;
     this.saka = sakaSeviye || AYARLAR.saka.varsayilan;
     this.donuk = AYARLAR.yapboz.donukVarsayilan;
     this.paylasim = AYARLAR.paylasim.varsayilan;
+    // rastgele fotoğraf: oda kuranın eklediği fotoğraflar (hazırlanmış, gorsel ile aynı biçim) ve arkadaşınkiler
+    this.rastgele = AYARLAR.rastgele.varsayilan;
+    this.havuz = [];
+    this.arkadasFoto = 0;
+    this.kalan = 0;
+    this.onHavuz = onHavuz || (() => {});
     this.tohum = yeniTohum();
     this.arkadasBagli = false;
     this.onBasla = onBasla;
@@ -27,9 +45,22 @@ export class Lobi {
     $('link-kopyala').onclick = () => this.kopyala();
     $('gorsel-sec').onclick = () => $('dosya').click();
     $('dosya').onchange = (e) => {
-      const f = e.target.files && e.target.files[0];
-      if (f) this.dosyaAl(f);
+      const fs = [...((e.target.files && e.target.files) || [])];
       e.target.value = '';
+      if (this.rastgele) this.fotolarAl(fs);
+      else if (fs[0]) this.dosyaAl(fs[0]);
+    };
+    for (const b of $('gorsel-tur').querySelectorAll('button')) {
+      b.onclick = () => {
+        this.rastgele = b.dataset.r === '1';
+        this.guncelle();
+        this.onHavuz();
+      };
+    }
+    $('havuz-sil').onclick = () => {
+      this.havuz = [];
+      this.guncelle();
+      this.onHavuz();
     };
     const alan = $('birakma-alani');
     alan.addEventListener('dragover', (e) => {
@@ -40,7 +71,9 @@ export class Lobi {
     alan.addEventListener('drop', (e) => {
       e.preventDefault();
       alan.classList.remove('uzerinde');
-      const f = [...(e.dataTransfer.files || [])].find((x) => x.type.startsWith('image/')) || (e.dataTransfer.files || [])[0];
+      const fs = [...(e.dataTransfer.files || [])].filter((x) => x.type.startsWith('image/'));
+      if (this.rastgele) return this.fotolarAl(fs.length ? fs : [...(e.dataTransfer.files || [])]);
+      const f = fs[0] || (e.dataTransfer.files || [])[0];
       if (f) this.dosyaAl(f);
     });
     // sayfanın herhangi bir yerine bırakılan dosya da kabul
@@ -48,6 +81,7 @@ export class Lobi {
     window.addEventListener('drop', (e) => {
       if (!this.acik || alan.contains(e.target)) return;
       e.preventDefault();
+      if (this.rastgele) return this.fotolarAl([...(e.dataTransfer.files || [])]);
       const f = (e.dataTransfer.files || [])[0];
       if (f) this.dosyaAl(f);
     });
@@ -57,7 +91,8 @@ export class Lobi {
       const it = items.find((i) => i.kind === 'file' && i.type.startsWith('image/'));
       if (it) {
         e.preventDefault();
-        this.dosyaAl(it.getAsFile());
+        if (this.rastgele) this.fotolarAl([it.getAsFile()]);
+        else this.dosyaAl(it.getAsFile());
       }
     });
     for (const b of $('parca-secim').querySelectorAll('button')) {
@@ -79,6 +114,12 @@ export class Lobi {
       };
     }
     $('basla').onclick = () => {
+      if (this.rastgele) {
+        if (!this.rastgeleHazir() || !this.arkadasBagli) return;
+        this.onBasla({ rastgele: true, adet: this.adet, saka: this.saka, donuk: this.donuk, paylasim: this.paylasim, tohum: this.tohum });
+        this.tohum = yeniTohum();
+        return;
+      }
       if (!this.gorsel || !this.arkadasBagli) return;
       this.onBasla({ gorsel: this.gorsel, adet: this.adet, saka: this.saka, donuk: this.donuk, paylasim: this.paylasim, tohum: this.tohum, duzen: this.duzen });
       this.tohum = yeniTohum();
@@ -89,12 +130,47 @@ export class Lobi {
   }
 
   goster(geriDonulebilir) {
+    const once = this.acik;
     this.acik = true;
     $('lobi-geri').hidden = !geriDonulebilir;
+    if (!once) this.onHavuz();
   }
 
   gizle() {
+    const once = this.acik;
     this.acik = false;
+    if (once) this.onHavuz();
+  }
+
+  // arkadaşın oda kurana ulaşmış fotoğraf sayısı ve havuzda henüz çıkmamış fotoğraf sayısı (ikisinin toplamı)
+  havuzSayilari(arkadas, kalan) {
+    this.arkadasFoto = arkadas;
+    this.kalan = kalan;
+    this.guncelle();
+  }
+
+  rastgeleHazir() {
+    return this.havuz.length + this.arkadasFoto >= AYARLAR.rastgele.enAz && this.kalan >= 1;
+  }
+
+  async fotolarAl(dosyalar) {
+    if (this.hazirlaniyor) return;
+    this.hazirlaniyor = true;
+    let hata = false;
+    for (const dosya of dosyalar) {
+      if (this.havuz.length >= AYARLAR.rastgele.enCokFoto) break;
+      this.mesaj(M.gorselHazirlaniyor);
+      try {
+        const g = await fotoHazirla(dosya);
+        if (!this.havuz.some((x) => x.hash === g.hash)) this.havuz.push(g);
+      } catch (e) {
+        hata = true;
+      }
+    }
+    this.hazirlaniyor = false;
+    this.guncelle();
+    if (hata) this.mesaj(M.gorselOkunamadi);
+    this.onHavuz();
   }
 
   async kopyala() {
@@ -120,6 +196,7 @@ export class Lobi {
   }
 
   mesaj(m) {
+    this._sonMesajHavuz = this.rastgele;
     $('gorsel-durum').textContent = m || '';
   }
 
@@ -128,13 +205,7 @@ export class Lobi {
     this.hazirlaniyor = true;
     this.mesaj(M.gorselHazirlaniyor);
     try {
-      const kaynak = await blobdanGorsel(dosya);
-      const { w, h } = boyut(kaynak);
-      if (!w || !h) throw new Error('boş');
-      const g = await gorselHazirla(kaynak, w, h, { canvasOlustur: tuvalOlustur, kodla });
-      g.hash = await sha256(g.baytlar);
-      g.b64 = baytlardanBase64(g.baytlar);
-      if (kaynak.close) kaynak.close();
+      const g = await fotoHazirla(dosya);
       this.gorsel = g;
       this.tohum = yeniTohum();
       this.mesaj(`${g.gen} × ${g.yuk}`);
@@ -152,6 +223,29 @@ export class Lobi {
   }
 
   guncelle() {
+    const r = this.rastgele;
+    for (const b of $('gorsel-tur').querySelectorAll('button')) b.classList.toggle('secili', (b.dataset.r === '1') === r);
+    $('rastgele-aciklama').hidden = !r;
+    $('dosya').multiple = r;
+    $('gorsel-sec').textContent = r ? M.fotografEkle : M.gorselSec;
+    $('birakma-yazi').textContent = r ? M.fotografBirak : M.gorselBirak;
+    $('havuz-sil').hidden = !r || !this.havuz.length;
+    if (r) {
+      // seçilen görsel gizli kalsın: önizleme ve kesim bilgisi yok, yalnız sayılar
+      $('parca-bilgi').textContent = '';
+      $('onizleme').hidden = true;
+      $('birakma-yazi').hidden = false;
+      if (!this.hazirlaniyor) this.mesaj(M.havuzDurum(this.havuz.length, this.arkadasFoto, this.kalan));
+      for (const b of $('parca-secim').querySelectorAll('button')) b.classList.toggle('secili', Number(b.dataset.n) === this.adet);
+      for (const b of $('donme-secim').querySelectorAll('button')) b.classList.toggle('secili', (b.dataset.d === '1') === this.donuk);
+      for (const b of $('paylasim-secim').querySelectorAll('button')) b.classList.toggle('secili', (b.dataset.p === '1') === this.paylasim);
+      const hazir = this.rastgeleHazir();
+      $('basla').disabled = !hazir || !this.arkadasBagli;
+      $('basla-ipucu').textContent = !hazir ? M.baslaFotoYok(AYARLAR.rastgele.enAz) : !this.arkadasBagli ? M.baslaIpucu : '';
+      return;
+    }
+    // rastgele fotoğraftan tek görsele dönüldü: havuz yazısı kalmasın
+    if (this._sonMesajHavuz && !this.hazirlaniyor) this.mesaj(this.gorsel ? `${this.gorsel.gen} × ${this.gorsel.yuk}` : '');
     for (const b of $('parca-secim').querySelectorAll('button')) b.classList.toggle('secili', Number(b.dataset.n) === this.adet);
     for (const b of $('donme-secim').querySelectorAll('button')) b.classList.toggle('secili', (b.dataset.d === '1') === this.donuk);
     for (const b of $('paylasim-secim').querySelectorAll('button')) b.classList.toggle('secili', (b.dataset.p === '1') === this.paylasim);

@@ -104,7 +104,7 @@ export function sahipKilidi(d, oid, gid) {
   return Object.entries(d.oyuncular).some(([k, p]) => p.bagli && oyuncuTarafi(d, k) === s);
 }
 
-export function yapbozKur({ tohum, sutun, satir, gen, yuk, gorselHash, adet, donuk, paylasim }) {
+export function yapbozKur({ tohum, sutun, satir, gen, yuk, gorselHash, adet, donuk, paylasim, gizli }) {
   const pw = gen / sutun;
   const ph = yuk / satir;
   const s = Math.min(pw, ph);
@@ -182,7 +182,7 @@ export function yapbozKur({ tohum, sutun, satir, gen, yuk, gorselHash, adet, don
     parcaGrup.push(id);
   }
   return {
-    yapboz: { tohum, sutun, satir, gen, yuk, pw, ph, s, gorselHash, adet, masa, donuk: !!donuk, ...(sahip ? { sahip } : {}) },
+    yapboz: { tohum, sutun, satir, gen, yuk, pw, ph, s, gorselHash, adet, masa, donuk: !!donuk, ...(sahip ? { sahip } : {}), ...(gizli ? { gizli: true } : {}) },
     gruplar,
     parcaGrup,
   };

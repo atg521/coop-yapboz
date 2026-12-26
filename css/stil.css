@@ -599,3 +599,38 @@ dialog form {
   padding-bottom: 14px;
   margin-bottom: 14px;
 }
+
+/* rastgele fotoğraf: misafirin fotoğraf ekleme kutusu (oda kuran lobideyken, her ekranın üstünde) */
+.foto-paneli {
+  position: fixed;
+  left: 50%;
+  top: 64px;
+  transform: translateX(-50%);
+  z-index: 30;
+  width: min(380px, calc(100vw - 24px));
+  background: var(--kart);
+  border: 1px solid var(--cizgi);
+  border-radius: 12px;
+  padding: 12px 16px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18);
+  text-align: center;
+}
+.foto-paneli p {
+  margin: 0 0 6px;
+}
+.foto-paneli .satir {
+  justify-content: center;
+  gap: 8px;
+}
+.foto-paneli.icinde {
+  position: static;
+  transform: none;
+  width: auto;
+  margin-top: 14px;
+  padding: 12px 0 0;
+  border: 0;
+  border-top: 1px solid var(--cizgi);
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+}

@@ -68,11 +68,12 @@ export const gorselDeposu = {
       await new Promise((coz, red) => {
         const tx = db.transaction('gorseller', 'readwrite');
         const st = tx.objectStore('gorseller');
-        // en çok 6 görsel tut
-        const tumu = st.getAllKeys();
+        // en çok 6 görsel tut: en eski konulanlar silinir (anahtar sırasıyla değil; yoksa yarım kalan
+        // yapbozun görseli silinebiliyordu)
+        const tumu = st.getAll();
         tumu.onsuccess = () => {
-          const anahtarlar = tumu.result.filter((k) => k !== kayit.hash);
-          for (const k of anahtarlar.slice(0, Math.max(0, anahtarlar.length - 5))) st.delete(k);
+          const eskiler = tumu.result.filter((k) => k.hash !== kayit.hash).sort((a, b) => (a.zaman || 0) - (b.zaman || 0));
+          for (const k of eskiler.slice(0, Math.max(0, eskiler.length - 5))) st.delete(k.hash);
           st.put({ ...kayit, zaman: Date.now() });
         };
         tx.oncomplete = coz;

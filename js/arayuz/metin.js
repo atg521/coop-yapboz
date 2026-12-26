@@ -12,6 +12,13 @@ export const M = {
   arkadasKoptu: 'Arkadaşının bağlantısı koptu',
   gorsel: 'Görsel',
   gorselSec: 'Görsel seç',
+  gorselBirak: 'Görseli buraya sürükle ya da Ctrl+V ile yapıştır.',
+  // rastgele fotoğraf
+  fotografEkle: 'Fotoğraf ekle',
+  fotografBirak: 'Fotoğrafları buraya sürükle ya da Ctrl+V ile yapıştır. Birden çok seçebilirsin.',
+  havuzDurum: (sen, arkadas, kalan) => `Sen ${sen}, arkadaşın ${arkadas} fotoğraf ekledi. Çıkmamış fotoğraf: ${kalan}.`,
+  baslaFotoYok: (n) => `İkinizin toplam en az ${n} fotoğrafı olmalı.`,
+  fotoPaneliDurum: (sen, giden, host) => `Sen ${sen} fotoğraf ekledin${giden ? ` (${giden} tanesi gidiyor)` : ''}. Oda kuran ${host} fotoğraf ekledi.`,
   gorselIpucu: 'Görseli buraya sürükle ya da Ctrl+V ile yapıştır.',
   gorselOkunamadi: 'Bu dosya açılamadı. Başka bir görsel dene.',
   gorselHazirlaniyor: 'Görsel hazırlanıyor…',

@@ -262,6 +262,9 @@ export class OyunEkrani {
     this.gorsel = { hash, kaynak };
     this.resimler = null;
     const img = $('resim-onizleme');
+    // gizli (rastgele fotoğraf) olabilir: bir sonraki karede yapboza bakılıp gösterilir, bir kare bile görünmez
+    img.hidden = true;
+    this.resimGizli = undefined;
     try {
       const c = tuvalOlustur(Math.min(720, kaynak.width), Math.round((Math.min(720, kaynak.width) * kaynak.height) / kaynak.width));
       c.getContext('2d').drawImage(kaynak, 0, 0, c.width, c.height);
@@ -1197,6 +1200,15 @@ export class OyunEkrani {
       return;
     }
     if (d.yapboz && d.yapboz.sahip && d.asama === 'oyun') this.birKez(`paylasim${d.yapbozNo}`, M.paylasimBasi, 5000);
+    // rastgele fotoğraf: resim bitene kadar gösterilmez (sağ üstteki küçük resim ve büyütme düğmesi)
+    const gizli = !!(d.yapboz && d.yapboz.gizli && d.asama !== 'bitti');
+    if (gizli !== this.resimGizli) {
+      this.resimGizli = gizli;
+      $('resim-onizleme').hidden = gizli;
+      $('resim-onizleme').classList.remove('buyuk');
+      $('d-resim').hidden = gizli;
+      $('d-resim').textContent = M.resmiBuyut;
+    }
     const kam = this.kam;
     // el boyu: normal görünümde sabit; yakınlaşınca parçalardan yavaş büyür
     const yakinlik = this.gorus ? this.gorus.zoom : 1;

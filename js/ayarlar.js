@@ -195,6 +195,10 @@ export const AYARLAR = {
   // basınca parça iki ekranda kısa zıplar, yazı çıkar; aynı parçaya art arda basınca bu kadar bekler (ms).
   // koyulastir: arkadaşının tek parçaları senin ekranında bu kadar koyu (0..1).
   paylasim: { varsayilan: false, istemeBeklemesi: 1500, koyulastir: 0.28 },
+  // Rastgele fotoğraf (lobide seçilir): ikisi de fotoğraf ekler, oyun birini gizlice seçer; resim bitene kadar
+  // gösterilmez. enAz: başlamak için havuzdaki en az fotoğraf; enCokFoto: bir kişinin en çok fotoğrafı;
+  // enCokParca: bir fotoğrafın en çok aktarım parçası (gorselParcaBoyu ile, ~24 MB).
+  rastgele: { varsayilan: false, enAz: 2, enCokFoto: 8, enCokParca: 2000 },
   // Kapalı (25 Aralık): iki el yalnız üst üste biniyor, parmaklar iç içe geçmiyor; tutuşma okunmuyor. Kod duruyor.
   elele: { acik: false, mesafe: 0.42, hiz: 0.9, sure: 900, kopma: 1.25, bekleme: 2500 },
   // Parça saklama: tutulan tek parçayı ekranın alt kenarından dışarı çekip bırakınca koluna girer.

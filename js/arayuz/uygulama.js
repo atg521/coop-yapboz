@@ -13,6 +13,7 @@ import { OyunEkrani } from './oyun-ekrani.js';
 import { blobdanGorsel, tuvalOlustur } from './tarayici.js';
 import { denemeKur, denemeResmi } from './deneme.js';
 import { parcaDuzeni } from '../cekirdek/kesim.js';
+import { VideoKaynak } from '../cizim/video-kaynak.js';
 
 
 const $ = (id) => document.getElementById(id);
@@ -361,6 +362,18 @@ class Oda {
     $('de-yeni').onclick = () => this.denemeYeni();
     $('de-paylasim').onchange = () => this.denemeYeni();
     $('de-rastgele').onchange = () => this.denemeYeni();
+    // hareketli yapboz: örnek video ya da kendi videon
+    $('de-video').onchange = () => {
+      const v = $('de-video').value;
+      if (v === 'kendi') return $('de-video-dosya').click();
+      this.denemeVideoAc(v === 'ornek' ? 'ornek' : null);
+    };
+    $('de-video-dosya').onchange = (e) => {
+      const f = e.target.files && e.target.files[0];
+      e.target.value = '';
+      if (f) this.denemeVideoAc(f);
+      else $('de-video').value = this.denemeVideo ? $('de-video').value : '';
+    };
     // düğmelere giderken fare masadan çıkar; el, fare yola çıkmadan önce durduğu yerde kalsın
     $('deneme-paneli').addEventListener('pointerenter', () => this.oyun.eliDurduguYereGeriAl());
     // aynı işler klavyeden (parça tutarken de): 1 yanıma gel, 2 parça tut, 3 bırak, 4 elime vur, 5 bana at, 6 kelebek çağır, 7 karınca çağır, 8 son parçaya getir
@@ -381,12 +394,35 @@ class Oda {
     setInterval(() => this.durumGuncelle(), 500);
   }
 
+  // deneme modunda resim yerine video (null: fotoğrafa dön)
+  async denemeVideoAc(kaynak) {
+    let vk = null;
+    if (kaynak) {
+      this.oyun.ipucu(M.videoAciliyor, 4000);
+      try {
+        if (kaynak === 'ornek') {
+          const probe = document.createElement('video');
+          const adres = AYARLAR.video.ornek.find((a) => probe.canPlayType(a.endsWith('.webm') ? 'video/webm' : 'video/mp4')) || AYARLAR.video.ornek[0];
+          vk = await VideoKaynak.ac(adres, tuvalOlustur);
+        } else vk = await VideoKaynak.ac(kaynak, tuvalOlustur);
+      } catch (e) {
+        this.oyun.ipucu(M.videoAcilmadi, 4000);
+        $('de-video').value = this.denemeVideo ? $('de-video').value : '';
+        return;
+      }
+    }
+    if (this.denemeVideo && this.denemeVideo !== vk) this.denemeVideo.kapat();
+    this.denemeVideo = vk;
+    this.denemeYeni();
+  }
+
   denemeYeni() {
     const adet = Number($('de-adet').value) || 60;
     const tohum = (this.denemeTohum = (this.denemeTohum * 7919 + 13) % 100000);
-    const tuval = denemeResmi(tuvalOlustur, tohum);
+    const tuval = this.denemeVideo ? this.denemeVideo.kare : denemeResmi(tuvalOlustur, tohum);
     const dz = parcaDuzeni(tuval.width, tuval.height, adet);
     if (this.deneme.el.m.oturum.tutma) this.deneme.el.birak();
+    this.oyun.videoAyarla(this.denemeVideo || null);
     this.oyun.gorselAyarla(`deneme-${tohum}`, tuval);
     this.oda.host.yeniYapboz({ tohum, sutun: dz.sutun, satir: dz.satir, gen: tuval.width, yuk: tuval.height, gorselHash: null, adet: dz.adet, donuk: true, paylasim: $('de-paylasim').value === '1', gizli: $('de-rastgele').value === '1' });
     // ikinci el, durum ona ulaşınca masanın sağ altında başlar
@@ -691,6 +727,10 @@ class Oda {
   // üst çubuk, lobi ve bekleme ekranındaki durum yazıları
   durumGuncelle() {
     if (this.denemeMi) {
+      // hareketli yapboz: bu makinede ekran saniyede kaç kare çiziyor
+      const ol = this.oyun.video && this.oyun.videoOlcum();
+      $('de-video-olcum').hidden = !ol || !ol.kare;
+      if (ol && ol.kare) $('de-video-olcum').textContent = M.videoOlcum(Math.round(1000 / ol.kare.ort));
       durumYaz($('oyun-durum'), 'iyi', M.denemeDurum);
       $('uyari').hidden = true;
       this.kaplamaGuncelle();
@@ -785,6 +825,7 @@ class Oda {
       $('tuslar').hidden = true;
       const r = $('resim-onizleme');
       r.classList.toggle('buyuk');
+      $('resim-canli').classList.toggle('buyuk', r.classList.contains('buyuk'));
       $('d-resim').textContent = r.classList.contains('buyuk') ? M.resmiKucult : M.resmiBuyut;
     };
     $('d-tuslar').onclick = () => {

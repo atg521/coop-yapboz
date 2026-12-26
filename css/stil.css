@@ -293,7 +293,8 @@ input[type='text'] {
 
 /* referans resim: hep sağ üstte, küçük. Masa bu genişliğin solundaki alana sığdırılır
    (oyun-ekrani.js resimGenisligi ile aynı ölçü). */
-#resim-onizleme {
+#resim-onizleme,
+#resim-canli {
   position: absolute;
   right: 12px;
   top: 60px;
@@ -308,7 +309,8 @@ input[type='text'] {
   pointer-events: none;
 }
 
-#resim-onizleme.buyuk {
+#resim-onizleme.buyuk,
+#resim-canli.buyuk {
   width: min(60vw, 560px);
   max-height: 70vh;
   z-index: 3;

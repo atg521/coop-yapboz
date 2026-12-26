@@ -13,6 +13,10 @@ export const M = {
   gorsel: 'Görsel',
   gorselSec: 'Görsel seç',
   gorselBirak: 'Görseli buraya sürükle ya da Ctrl+V ile yapıştır.',
+  // hareketli yapboz
+  videoAciliyor: 'Video açılıyor…',
+  videoOlcum: (n) => `Saniyede ${n} kare`,
+  videoAcilmadi: 'Video açılamadı. Bu tarayıcı bu biçimi oynatmıyor olabilir.',
   // rastgele fotoğraf
   fotografEkle: 'Fotoğraf ekle',
   fotografBirak: 'Fotoğrafları buraya sürükle ya da Ctrl+V ile yapıştır. Birden çok seçebilirsin.',

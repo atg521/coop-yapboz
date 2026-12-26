@@ -199,6 +199,13 @@ export const AYARLAR = {
   // gösterilmez. enAz: başlamak için havuzdaki en az fotoğraf; enCokFoto: bir kişinin en çok fotoğrafı;
   // enCokParca: bir fotoğrafın en çok aktarım parçası (gorselParcaBoyu ile, ~24 MB).
   rastgele: { varsayilan: false, enAz: 2, enCokFoto: 8, enCokParca: 2000 },
+  // Hareketli yapboz (şimdilik yalnız deneme modunda): resim yerine sessiz video, her parçada videonun kendi
+  // kısmı oynar. enUzun: saniye, sonra başa sarar; enBuyuk: videonun en uzun kenarı (piksel);
+  // kucukResim: sağ üstteki küçük videonun yenilenme aralığı (ms); parcaAralik: parçalar en sık bu aralıkla
+  // güncellenir (ms, 0: her yeni video karesinde). uyum: ekran karesi ortalaması hedef ms'yi geçerse
+  // (makine yetişmiyor) parçalar seyrek güncellenir (adım adım, en çok enCok ms arayla), rahat'ın altına inince
+  // yeniden sıklaşır; böylece el ve parça tutma yavaşlamaz, yalnız video kareleri seyrekleşir. Örnek: gerçek çekim, CC0 (KAYNAKLAR.md).
+  video: { enUzun: 10, enBuyuk: 1280, acilmaSuresi: 15000, kucukResim: 100, parcaAralik: 0, uyum: { hedef: 24, rahat: 18, adim: 16, enCok: 66 }, ornek: ['assets/video/cicek.webm', 'assets/video/cicek.mp4'] },
   // Kapalı (25 Aralık): iki el yalnız üst üste biniyor, parmaklar iç içe geçmiyor; tutuşma okunmuyor. Kod duruyor.
   elele: { acik: false, mesafe: 0.42, hiz: 0.9, sure: 900, kopma: 1.25, bekleme: 2500 },
   // Parça saklama: tutulan tek parçayı ekranın alt kenarından dışarı çekip bırakınca koluna girer.

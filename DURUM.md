@@ -37,11 +37,15 @@ Son güncelleme: 2026-12-24 ~18:30 (TR)
 - **Canlı el (24 Aralık):** el modeli her karede WebGL ile çiziliyor, yaylı bilek, sırayla kapanan parmaklar, savrulma, kolsuz manşet; normal oyunda da. Ayar çubukları deneme modunda. WebGL yoksa eller basit resimle çizilir. KARARLAR 83-95.
 - Testler: `npm test` (112 test). Çarpma görüntüleri: `node test/gorsel/carpma-dizi.mjs`. Gerçek tarayıcı gereken kontroller: `node test/gorsel/canli-el-dizi.mjs` (deneme modunda el kareleri), `node test/gorsel/arayuz-kontrol.mjs` (düğmeler, dört ekran boyu), `ADET=60 node test/gorsel/iki-oyuncu-dizi.mjs` (iki oyunculu oyun, iki ekran). Görüntü dizileri: `node test/gorsel/paket1-dizi.mjs`, `paket2-dizi.mjs`, `paket3-dizi.mjs`.
 
+- Hareketli yapboz, 1. adım (yalnız deneme modu): örnek video (çiçek) ya da kendi videon; KARARLAR 126-129.
+
 ## Sıradaki
+- Hareketli yapboz 2. adım (arkadaşa gönderme, iki ekranda aynı anda oynama, kaldığın yerden devam, bitiş anı, paylaşılmış parçalar ve rastgele fotoğrafla birlikte) denemeyi beğenmesine bağlı.
 - 1., 2. ve 3. paketin gerçek tarayıcıda iki kişiyle denenmesi.
 - 3. aşamanın 4. paketi (PLAN-3; yerel taslak) ayrı onay bekler.
 
 ## Bilinen sorunlar ve riskler
+- Hareketli yapboz gerçek ekran kartında denenmedi (ölçüm ekran kartı olmayan ortamda: 60 parçada saniyede 19 kare, 150'de 11). Telefon videolarının bazı biçimleri (iPhone HEVC) Chrome'da açılmayabilir; açılmazsa "Video açılamadı" yazar.
 - Bu ortamda tarayıcı yok: DOM akışı happy-dom ile, çizim napi-rs/canvas ile denendi. Gerçek tarayıcıda bağlantı, el boyu ve senkron denendi (iyi).
 - Dokunmatik (iki parmak, ikinci parmakla döndürme) gerçek cihazda denenmedi.
 - Parça sayısı görselin en-boy oranına göre yakın bir ızgara olur (4:3'te 60 → 63).

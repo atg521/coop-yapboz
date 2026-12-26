@@ -121,6 +121,7 @@
         <button id="d-yeni" class="sadece-host">Yeni görsel</button>
       </div>
       <img id="resim-onizleme" alt="Yapbozun resmi" />
+      <canvas id="resim-canli" hidden></canvas>
       <div id="tuslar" class="tuslar" hidden>
         <p><b>Basılı tut ve sürükle</b>: parçayı taşı</p>
         <p><b>Parçaya tıkla</b> ya da tutarken <b>R</b> veya <b>sağ tık</b>: 90° döndür</p>
@@ -151,6 +152,9 @@
         <button id="de-karinca" title="Masaya hemen bir karınca gelir (oyunda birkaç dakikada bir kendiliğinden gelir)">7 Karınca çağır</button>
         <button id="de-son" title="Bir parça dışında hepsini yerine koyar; son parçayı sen tut, 2 ile ikinci el de tutsun, birlikte yerine götürün">8 Son parçaya getir</button>
         <p class="ayrac"></p>
+        <label>Resim <select id="de-video"><option value="">Fotoğraf</option><option value="ornek">Video: çiçek açıyor</option><option value="kendi">Video: kendi videon…</option></select></label>
+        <input id="de-video-dosya" type="file" accept="video/*" hidden />
+        <span id="de-video-olcum" class="kucuk" hidden></span>
         <label>Rastgele <select id="de-rastgele"><option value="0">Kapalı</option><option value="1">Açık</option></select></label>
         <label>Paylaşılmış <select id="de-paylasim"><option value="0">Kapalı</option><option value="1">Açık</option></select></label>
         <label>Parça <select id="de-adet"><option value="60">60</option><option value="100">100</option><option value="150">150</option></select></label>

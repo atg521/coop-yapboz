@@ -21,7 +21,7 @@ const chromium = (await import(gerek.resolve('@sparticuz/chromium'))).default;
 const cikti = path.join(kok, 'test/cikti');
 fs.mkdirSync(cikti, { recursive: true });
 
-const tip = { '.js': 'text/javascript', '.html': 'text/html', '.css': 'text/css', '.png': 'image/png', '.glb': 'model/gltf-binary', '.json': 'application/json', '.svg': 'image/svg+xml' };
+const tip = { '.js': 'text/javascript', '.html': 'text/html', '.css': 'text/css', '.png': 'image/png', '.glb': 'model/gltf-binary', '.json': 'application/json', '.svg': 'image/svg+xml', '.webm': 'video/webm', '.mp4': 'video/mp4' };
 const sunucu = http.createServer((q, r) => {
   let p = decodeURIComponent(q.url.split('?')[0]);
   if (p === '/') p = '/index.html';
@@ -103,7 +103,7 @@ async function surukle(a, b, sure) {
     await bekle(8);
   }
 }
-const yaz = async (ad, url) => fs.writeFileSync(path.join(cikti, `rastgele-deneme-${ad}.png`), Buffer.from(url.split(',')[1], 'base64'));
+const yaz = async (ad, url) => fs.writeFileSync(path.join(cikti, `${process.env.VIDEO ? 'video' : 'rastgele'}-deneme-${ad}.png`), Buffer.from(url.split(',')[1], 'base64'));
 const ben = await sayfa.evaluate(() => window.__yapboz.oyuncuId);
 const AY = (yol, deger) =>
   sayfa.evaluate(
@@ -118,14 +118,19 @@ const AY = (yol, deger) =>
     deger,
   );
 const sonuc = {};
-const gor = () => sayfa.evaluate(() => ({ resim: !document.getElementById('resim-onizleme').hidden, buyut: !document.getElementById('d-resim').hidden, asama: window.__yapboz.oda.durum.asama, gizli: !!window.__yapboz.oda.durum.yapboz.gizli }));
+const gor = () => sayfa.evaluate(() => ({ canli: !document.getElementById('resim-canli').hidden, resim: !document.getElementById('resim-onizleme').hidden, buyut: !document.getElementById('d-resim').hidden, asama: window.__yapboz.oda.durum.asama, gizli: !!window.__yapboz.oda.durum.yapboz.gizli }));
+// VIDEO=1: resim yerine örnek video (hareketli yapboz); küçük video da bitene kadar gizli kalmalı
+if (process.env.VIDEO) {
+  await sayfa.select('#de-video', 'ornek');
+  await bekle(4000);
+}
 sonuc.once = await gor();
 await sayfa.select('#de-rastgele', '1');
 await bekle(1500);
 sonuc.acik = await gor();
 await sayfa.mouse.move(600, 700);
 await bekle(500);
-await sayfa.screenshot({ path: path.join(cikti, 'rastgele-deneme-1-gizli.png') });
+await sayfa.screenshot({ path: path.join(cikti, (process.env.VIDEO ? 'video' : 'rastgele') + '-deneme-1-gizli.png') });
 await sayfa.evaluate(() => document.getElementById('de-son').click());
 await bekle(1500);
 // son parçayı ben tutarım, ikinci el de tutunur; ikimiz doğru yere, ben bırakırım
@@ -153,7 +158,7 @@ await sayfa.evaluate(() => window.__yapboz.oda.oturum.birak());
 await bekle(1200);
 sonuc.bitti = await gor();
 await bekle(3000);
-await sayfa.screenshot({ path: path.join(cikti, 'rastgele-deneme-2-bitti.png') });
+await sayfa.screenshot({ path: path.join(cikti, (process.env.VIDEO ? 'video' : 'rastgele') + '-deneme-2-bitti.png') });
 console.log('sonuc', JSON.stringify(sonuc));
 console.log('hatalar:', hatalar.length ? hatalar : 'yok');
 await tarayici.close();

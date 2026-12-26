@@ -24,16 +24,21 @@ const TAHTA = '#b4865a';
 // parça resminin koyu kopyası (bir kez hazırlanır): aynı resim, üstüne yarı saydam koyu renk, yalnız
 // parçanın içinde (kenarı ve gölgesi değişmez)
 function koyuResim(r) {
-  if (r.koyu) return r.koyu;
+  // hareketli yapbozda parça resmi her karede değişir: koyu kopya da yeniden hazırlanır
+  if (r.koyu && r.koyuSurum === r.surum) return r.koyu;
   const k = AYARLAR.paylasim.koyulastir;
   if (!r.tuvalYap) return r.on;
-  const c = r.tuvalYap(r.on.width, r.on.height);
+  const c = r.koyu || r.tuvalYap(r.on.width, r.on.height);
   const x = c.getContext('2d');
-  x.drawImage(r.on, 0, 0);
+  x.globalCompositeOperation = 'copy';
+  if (r.atlas) x.drawImage(r.atlas.c, r.atlas.x, r.atlas.y, r.atlas.w, r.atlas.h, 0, 0, r.atlas.w, r.atlas.h);
+  else x.drawImage(r.on, 0, 0);
   x.globalCompositeOperation = 'source-atop';
   x.fillStyle = `rgba(28,22,16,${k})`;
   x.fillRect(0, 0, c.width, c.height);
+  x.globalCompositeOperation = 'source-over';
   r.koyu = c;
+  r.koyuSurum = r.surum;
   return c;
 }
 
@@ -315,17 +320,21 @@ export class Sahne {
       }
     };
     // resmi (sx, sy) köşesinden aci radyan döndürerek çiz; b: büyütme (kalkık parça)
+    // kaynak: tuval ya da atlastaki yeri { c, x, y, w, h } (hareketli yapboz)
     const resim = (kaynak, sx, sy, sw, sh, pay, aci, b = 1, dy = 0) => {
       const x0 = -pay - (sw * (b - 1)) / 2;
       const y0 = -pay - (sh * (b - 1)) / 2;
+      const at = kaynak.c;
       if (!aci) {
-        ctx.drawImage(kaynak, sx + x0, sy + y0 + dy, sw * b, sh * b);
+        if (at) ctx.drawImage(at, kaynak.x, kaynak.y, kaynak.w, kaynak.h, sx + x0, sy + y0 + dy, sw * b, sh * b);
+        else ctx.drawImage(kaynak, sx + x0, sy + y0 + dy, sw * b, sh * b);
         return;
       }
       ctx.save();
       ctx.translate(sx, sy + dy);
       ctx.rotate(aci);
-      ctx.drawImage(kaynak, x0, y0, sw * b, sh * b);
+      if (at) ctx.drawImage(at, kaynak.x, kaynak.y, kaynak.w, kaynak.h, x0, y0, sw * b, sh * b);
+      else ctx.drawImage(kaynak, x0, y0, sw * b, sh * b);
       ctx.restore();
     };
     const golge = (gid, uzak, alfa) => {
@@ -338,7 +347,7 @@ export class Sahne {
     const parca = (gid, kalkik, b = 1, dy = 0) => {
       const koyu = !!(d.yapboz && d.yapboz.sahip && ben && sahipKilidi(d, ben, gid));
       herParca(gid, (r, gr, sx, sy, sw, sh, pay, a) => {
-        const kaynak = gr.r ? r.arka : koyu ? koyuResim(r) : r.on;
+        const kaynak = gr.r ? r.arka : koyu ? koyuResim(r) : r.atlas || r.on;
         if (kalkik) resim(kaynak, sx, sy, sw, sh, pay, a, 1.03, -2);
         else resim(kaynak, sx, sy, sw, sh, pay, a, b, dy);
       });

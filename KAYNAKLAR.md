@@ -96,3 +96,6 @@ ARASTIRMA.md'de linkleriyle. Kod kopyalanmadı (Puzz GPL, diğerlerinin lisansı
 ## Bakılıp konmayanlar (25 Aralık)
 - Kedi: Quaternius "Animal Pack Vol.2" kedisi (CC0; nrknithin/html-anime deposundaki kopyası) yukarıdan bakınca bacaksız gri bir çubuk gibi görünüyor, eğik bakınca da kaba köşeli. Drummyfish "Simple Cat" (CC0) dokusu bozuk. "Cat pilot" (gözlüklü, başlıklı), "Toon cat humanoid" (insan gibi ayakta) şaka gibi duruyor. Hiçbiri konmadı.
 - Arı: MarshReaper "Bee" (CC0) ve Quaternius arısı (CC0) çizgi film karakteri (yüz, kol, diş). Eşekarısı modelleri (MikeMoon, Gary Monsey; CC0) ya hareketsiz ya köşeli, üstelik masaya gelen eşekarısı korkutucu. miziziziz "Butterfly mesh" iki dörtgenlik, çok kaba. Konmadı.
+
+## Hareketli yapboz (örnek video)
+- `assets/video/cicek.webm`, `assets/video/cicek.mp4`: açan bir çiçeğin gerçek hızlandırılmış çekimi. MDN'in örnek deposundan (mdn/interactive-examples, `live-examples/media/cc0-videos/flower.webm` ve `flower.mp4`; https://github.com/mdn/interactive-examples/tree/main/live-examples/media/cc0-videos). Klasör yalnız CC0 videoları tutar; deponun lisansı CC0 1.0 Universal. Ses izi çıkarıldı, görüntüye dokunulmadı.

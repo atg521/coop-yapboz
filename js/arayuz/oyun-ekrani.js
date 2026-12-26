@@ -9,6 +9,7 @@ import { kesimOlustur } from '../cekirdek/kesim.js';
 import { dondur, sahipKilidi } from '../cekirdek/durum.js';
 import { agirlik } from '../cekirdek/agirlik.js';
 import { parcaResimleri, parcaYollari } from '../cizim/parca-resim.js';
+import { VideoParcalar } from '../cizim/video-parca.js';
 import { tuvalOlustur } from './tarayici.js';
 import { SinekGorunumu } from '../cizim/sinek.js';
 import { KelebekGorunumu } from '../cizim/kelebek.js';
@@ -256,6 +257,42 @@ export class OyunEkrani {
     }
     if (gecen >= B.tikirdatma) return 'tikirdatan';
     return null;
+  }
+
+  // hareketli yapboz: video (VideoKaynak) ya da null. Görsel olarak videonun kare tuvali verilir (gorselAyarla).
+  videoAyarla(vk) {
+    if (this.video && this.video !== vk) this.video.kapat();
+    this.video = vk || null;
+    this.videoParca = null;
+    this.videoOlcumu = { kare: [], parca: [], son: 0 };
+    this.videoAralik = undefined;
+    $('resim-canli').hidden = true;
+  }
+
+  // makine yetişmiyorsa parçaları seyrek güncelle (saniyede bir bakılır)
+  videoUyum(simdi) {
+    const U = AYARLAR.video.uyum;
+    if (this.videoAralik === undefined) this.videoAralik = AYARLAR.video.parcaAralik;
+    if (simdi - (this.videoUyumSon || 0) < 1000) return;
+    this.videoUyumSon = simdi;
+    const a = this.videoOlcumu.kare.slice(-30);
+    if (a.length < 10) return;
+    const ort = a.reduce((t, v) => t + v, 0) / a.length;
+    if (ort > U.hedef) this.videoAralik = Math.min(U.enCok, this.videoAralik + U.adim);
+    else if (ort < U.rahat) this.videoAralik = Math.max(AYARLAR.video.parcaAralik, this.videoAralik - U.adim);
+  }
+
+  // son karelerin süreleri (ms): kare = iki ekran karesi arası, parca = parçaları güncelleme
+  videoOlcum() {
+    const o = this.videoOlcumu;
+    if (!o) return null;
+    const ozet = (a) => {
+      if (!a.length) return null;
+      const s = [...a].sort((x, y) => x - y);
+      const q = (p) => s[Math.min(s.length - 1, Math.floor(p * s.length))];
+      return { n: s.length, ort: s.reduce((t, v) => t + v, 0) / s.length, p50: q(0.5), p95: q(0.95), enCok: s[s.length - 1] };
+    };
+    return { kare: ozet(o.kare), parca: ozet(o.parca), videoKare: this.video ? this.video.kareSayisi : 0, aralik: this.videoAralik };
   }
 
   gorselAyarla(hash, kaynak) {
@@ -1152,11 +1189,47 @@ export class OyunEkrani {
     // her parça için üç resim (ön, arka, gölge), her biri yaklaşık (kutu * ölçek)^2 piksel
     const p0 = this.kesim.parcalar[0].kutu;
     const enCok = Math.sqrt(AYARLAR.kamera.resimButcesi / (3 * this.kesim.parcalar.length * p0.w * p0.h));
-    const olcek = Math.min(enCok, Math.pow(1.5, Math.ceil(Math.log(istenen) / Math.log(1.5))));
+    // hareketli yapbozda parça resimleri her karede yeniden çizilir: basamaklar sık (ekrandakinden en çok %20 büyük)
+    const basamak = this.video ? 1.2 : 1.5;
+    const olcek = Math.min(enCok, Math.pow(basamak, Math.ceil(Math.log(istenen) / Math.log(basamak))));
     if (this.gorselHazirMi() && (!this.resimler || Math.abs(olcek / this.resimOlcek - 1) > 0.01)) {
       this.resimler = parcaResimleri({ kesim: this.kesim, gorsel: this.gorsel.kaynak, olcek, canvasOlustur: tuvalOlustur, yollar: this.yollar });
       this.resimOlcek = olcek;
     }
+    // hareketli yapboz: parça resimleri her yeni video karesinde güncellenir
+    if (this.video && this.resimler && (!this.videoParca || this.videoParca.resimler !== this.resimler)) {
+      this.videoParca = new VideoParcalar({ kesim: this.kesim, resimler: this.resimler, yollar: this.yollar });
+      this.videoParca.guncelle(this.video.kare);
+    }
+    if (this.video && this.videoParca) {
+      const simdi = performance.now();
+      this.videoUyum(simdi);
+      if (simdi - (this.videoParcaSon || 0) >= this.videoAralik && this.video.guncelle()) {
+        this.videoParcaSon = simdi;
+        this.videoParca.guncelle(this.video.kare);
+        const o = this.videoOlcumu;
+        o.parca.push(this.videoParca.sure);
+        if (o.parca.length > 600) o.parca.shift();
+      }
+      this.kucukVideo();
+    }
+  }
+
+  // sağ üstteki küçük resim yerine oynayan video (küçük bir tuvale ara ara çizilir)
+  kucukVideo() {
+    const c = $('resim-canli');
+    const simdi = performance.now();
+    if (this.resimGizli) return;
+    if (c.hidden) {
+      const k = this.video.kare;
+      const g = Math.min(440, k.width);
+      c.width = g;
+      c.height = Math.round((g * k.height) / k.width);
+      c.hidden = false;
+    }
+    if (simdi - (this.kucukSon || 0) < AYARLAR.video.kucukResim) return;
+    this.kucukSon = simdi;
+    c.getContext('2d').drawImage(this.video.kare, 0, 0, c.width, c.height);
   }
 
   benimPozum(simdi) {
@@ -1188,6 +1261,12 @@ export class OyunEkrani {
 
   kare() {
     const simdi = performance.now();
+    if (this.video && this.videoOlcumu) {
+      const o = this.videoOlcumu;
+      if (o.son) o.kare.push(simdi - o.son);
+      if (o.kare.length > 600) o.kare.shift();
+      o.son = simdi;
+    }
     this.boyutla();
     this.hazirla();
     const ctx = this.ctx;
@@ -1204,8 +1283,11 @@ export class OyunEkrani {
     const gizli = !!(d.yapboz && d.yapboz.gizli && d.asama !== 'bitti');
     if (gizli !== this.resimGizli) {
       this.resimGizli = gizli;
-      $('resim-onizleme').hidden = gizli;
+      // hareketli yapbozda küçük resim yerine oynayan video (resim-canli) durur
+      $('resim-onizleme').hidden = gizli || !!this.video;
       $('resim-onizleme').classList.remove('buyuk');
+      $('resim-canli').classList.remove('buyuk');
+      if (gizli) $('resim-canli').hidden = true;
       $('d-resim').hidden = gizli;
       $('d-resim').textContent = M.resmiBuyut;
     }

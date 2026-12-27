@@ -207,6 +207,11 @@ export const AYARLAR = {
   // yeniden sıklaşır; böylece el ve parça tutma yavaşlamaz, yalnız video kareleri seyrekleşir. Örnek: gerçek çekim, CC0 (KAYNAKLAR.md).
   video: { enUzun: 10, enBuyuk: 1280, acilmaSuresi: 15000, kucukResim: 100, parcaAralik: 0, uyum: { hedef: 24, rahat: 18, adim: 16, enCok: 66 }, ornek: ['assets/video/cicek.webm', 'assets/video/cicek.mp4'] },
   // Kapalı (25 Aralık): iki el yalnız üst üste biniyor, parmaklar iç içe geçmiyor; tutuşma okunmuyor. Kod duruyor.
+  // "Bak ne buldum": parça tutarken boşluk tuşuna (telefonda ikinci parmağa) basılı tutunca el parçayı
+  // kaldırır; iki ekranda da el ve parça büyür (buyut kat), bırakınca iner. Yalnız görüntü: parça
+  // tutulduğu yerde kalır. Şimdilik yalnız deneme modunda açık. sure: kalkma ve inme (ms); parmak: ikinci
+  // parmak bu kadar ms basılı kalırsa kaldırma sayılır (daha kısa dokunuş eskisi gibi döndürür).
+  bak: { acik: false, buyut: 0.5, sure: 220, parmak: 280 },
   elele: {
     acik: false, mesafe: 0.42, hiz: 0.9, sure: 900, kopma: 1.25, bekleme: 2500,
     // avuç açma (yeni el ele): boş yere iki kez basıp basılı tutunca el döner, avuç yukarı bakar. Öteki boş el

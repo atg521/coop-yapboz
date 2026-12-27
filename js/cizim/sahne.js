@@ -422,11 +422,58 @@ export class Sahne {
     }
     // sinek: parçaların üstünde, ellerin altında
     if (o.sinekCiz) o.sinekCiz(ctx);
-    for (const g of sira.tutulan) golge(g, 10, 0.25);
-    for (const g of sira.tutulan) parca(g, true);
+    // bak ne buldum: kaldıran elin parçası elin çevresinde büyür, gölgesi uzaklaşır (masadan kalktı)
+    const kaldir = this.kaldirmaGuncelle(o, dt);
+    const buyukler = [];
+    for (const g of sira.tutulan) {
+      const kp = konumlar.get(g);
+      const kd = kp && kp.tutan !== null && !kp.ikiEl ? kaldir.get(kp.tutan) : null;
+      if (kd && kd.k > 0.001) {
+        buyukler.push([g, kd]);
+        continue;
+      }
+      golge(g, 10, 0.25);
+      parca(g, true);
+    }
+    for (const [g, kd] of buyukler) {
+      const s = 1 + AYARLAR.bak.buyut * kd.k;
+      ctx.save();
+      ctx.translate(kd.x, kd.y);
+      ctx.scale(s, s);
+      ctx.translate(-kd.x, -kd.y);
+      golge(g, 10 + 22 * kd.k, 0.25 - 0.08 * kd.k);
+      parca(g, true);
+      ctx.restore();
+    }
     ctx.restore();
     this.konumlar = konumlar;
     this.elleriCiz(ctx, o, dt);
+  }
+
+  // bak ne buldum: her oyuncu için kalkma (0..1) ve elin ekrandaki yeri. Kaldıran el 'kaldiran' pozunda.
+  kaldirmaGuncelle(o, dt) {
+    if (!this.kaldirma) this.kaldirma = new Map();
+    const T = AYARLAR.bak.sure;
+    const gorulen = new Set();
+    for (const e of o.eller || []) {
+      gorulen.add(e.oid);
+      let kd = this.kaldirma.get(e.oid);
+      const hedef = e.poz === 'kaldiran' && e.tutulan !== undefined ? 1 : 0;
+      if (!kd) {
+        if (!hedef) continue;
+        kd = { t: 0 };
+        this.kaldirma.set(e.oid, kd);
+      }
+      kd.t = Math.max(0, Math.min(1, kd.t + (hedef ? 1 : -1) * (dt / T)));
+      kd.k = kd.t * kd.t * (3 - 2 * kd.t);
+      // parça elin çizildiği yerin çevresinde büyür (el uca göre çizilir; uç imleçte)
+      const el = this.canli && this.canli.uc(e.oid);
+      kd.x = el ? el.x : e.x;
+      kd.y = el ? el.y : e.y;
+      if (!hedef && kd.t === 0) this.kaldirma.delete(e.oid);
+    }
+    for (const k of [...this.kaldirma.keys()]) if (!gorulen.has(k)) this.kaldirma.delete(k);
+    return this.kaldirma;
   }
 
   // imleçten kola doğru yürüyüp grubun dışına çıkılan noktayı bul; parmaklar kenarı biraz örtsün
@@ -572,7 +619,9 @@ export class Sahne {
           ciftG.set(e.oid, { x, y, ileri, poz: e.poz, u, renk: e.renk, saydam: e.saydam ?? 1, tutuyor: false, ayri: false, dt, yorgun: 0, sakli: null, yuzuk: e.yuzuk || null });
           continue;
         }
-        if (this.canli.ciz(ctx, e.oid, { x, y, ileri, poz: e.poz, u, renk: e.renk, saydam: e.saydam ?? 1, tutuyor: e.tutulan !== undefined, ayri: e.tutulan === undefined && e.elele === undefined && !(avucCifti && sirali.some((x2) => x2.poz === 'avuc')), dt, yorgun: e.yorgun || 0, sakli: e.sakli || null, yuzuk: e.yuzuk || null })) continue;
+        const kd = this.kaldirma && this.kaldirma.get(e.oid);
+        const ub = kd && kd.k ? u * (1 + AYARLAR.bak.buyut * kd.k) : u;
+        if (this.canli.ciz(ctx, e.oid, { x, y, ileri, poz: e.poz, u: ub, renk: e.renk, saydam: e.saydam ?? 1, tutuyor: e.tutulan !== undefined, ayri: e.tutulan === undefined && e.elele === undefined && !(avucCifti && sirali.some((x2) => x2.poz === 'avuc')), dt, yorgun: e.yorgun || 0, sakli: e.sakli || null, yuzuk: e.yuzuk || null })) continue;
       }
       anim.ciz(ctx, { x: e.x + k.x + p.x + bx2, y: e.y + k.y + p.y + by2, capa, u, renk: e.renk, saydam: e.saydam ?? 1, yorgun: e.yorgun || 0, sakli: e.sakli || null, donme });
     }

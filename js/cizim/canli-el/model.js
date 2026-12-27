@@ -323,6 +323,7 @@ export const OYUN_POZU = {
   avuc: 'avuc',
   tutusAcan: 'tutusAcan',
   tutusGelen: 'tutusGelen',
+  kaldiran: 'tutan',
 };
 // poz -> elin masadan yüksekliği (el boyu cinsinden)
 export const YUKSEKLIK = {
@@ -346,4 +347,5 @@ export const YUKSEKLIK = {
   avuc: 0.02,
   tutusAcan: 0,
   tutusGelen: 0.03,
+  kaldiran: 0.55,
 };

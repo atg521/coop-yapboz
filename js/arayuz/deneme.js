@@ -195,7 +195,9 @@ export class IkinciEl {
     } else if (!tutusuk) this.ele = null;
     // poz: tutuyorsa tutan, boşta uzun kalınca tıkırdatır, sonra uyur; avuç açma
     const gecen = simdi - this.sonHareket;
-    if (this.avuc && !ot.tutma) this.m.elEk.p = tutusuk ? 'tutusAcan' : 'avuc';
+    if (!ot.tutma) this.kaldir = false;
+    if (this.kaldir && ot.tutma) this.m.elEk.p = 'kaldiran';
+    else if (this.avuc && !ot.tutma) this.m.elEk.p = tutusuk ? 'tutusAcan' : 'avuc';
     else if (tutusuk && !ot.tutma) this.m.elEk.p = 'tutusGelen';
     else this.m.elEk.p = ot.tutma ? 'tutan' : gecen >= B.uyku ? 'uyuyan' : gecen >= B.tikirdatma ? 'tikirdatan' : this.hedef ? 'acik' : 'acik';
     if (this.avuc) this.sonHareket = simdi;
@@ -210,6 +212,13 @@ export class IkinciEl {
     if (this.m.oturum.tutma) return false;
     this.avuc = !this.avuc;
     return this.avuc;
+  }
+
+  // bak ne buldum: ikinci el tuttuğu parçayı kaldırır ya da indirir
+  kaldirAc() {
+    if (!this.m.oturum.tutma) return false;
+    this.kaldir = !this.kaldir;
+    return this.kaldir;
   }
 
   // ikinci el benim elime gelir (avucum açıksa tutuşuruz)

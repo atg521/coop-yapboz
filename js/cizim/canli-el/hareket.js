@@ -253,6 +253,19 @@ export class CanliElHareketi {
       o[p] = P.acilar.map((y) => Math.max(-1.3, Math.min(0.15, y.y)));
       o.yay[p] = Math.max(-0.35, Math.min(0.35, P.yay.y));
     }
+    // işaret ile orta parmak arasındaki fark en çok gösterme pozundaki kadar olur: yaylar sert harekette
+    // hedefi aşınca (biri açılırken öbürü kıvrılırken) aradaki deri daha çok gerilmesin
+    const GOS = POZ.gosteren;
+    for (let k = 1; k <= 3; k++) {
+      const sinirF = Math.abs(GOS.index[k] - GOS.middle[k]) + 0.04;
+      const f = o.index[k] - o.middle[k];
+      const fazla = Math.abs(f) - sinirF;
+      if (fazla > 0) {
+        const d = (Math.sign(f) * fazla) / 2;
+        o.index[k] -= d;
+        o.middle[k] += d;
+      }
+    }
     // serçe en çok gösterme pozundaki kadar kıvrılır (daha derinde avuç altındaki deri gerilir)
     o.pinky = o.pinky.map((v) => Math.max(-1.2, v));
     // yüzük ve serçe komşusuna doğru az yaklaşabilir

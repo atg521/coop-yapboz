@@ -370,6 +370,15 @@ class Oda {
       $('de-avuc').textContent = M.denemeAvucAc;
     };
     $('de-avuc').onclick = avuc;
+    // bak ne buldum şimdilik yalnız deneme modunda
+    AYARLAR.bak.acik = true;
+    $('de-kaldir').onclick = () => {
+      const k = el.kaldirAc();
+      $('de-kaldir').textContent = k ? M.denemeIndir : M.denemeKaldir;
+    };
+    setInterval(() => {
+      if (!el.kaldir && $('de-kaldir').textContent !== M.denemeKaldir) $('de-kaldir').textContent = M.denemeKaldir;
+    }, 500);
     $('de-elimi').onclick = elimi;
     $('de-yeni').onclick = () => this.denemeYeni();
     $('de-paylasim').onchange = () => this.denemeYeni();

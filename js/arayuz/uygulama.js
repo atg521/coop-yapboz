@@ -649,7 +649,10 @@ class Oda {
           const eski = this.oyun.video;
           acilan = eski && !eski.kapandi && this.oyun.gorsel && this.oyun.gorsel.hash === hash ? { tuval: eski.kare, vk: eski } : await kayittanAc(k);
         } catch (e) {
-          this.oyun.ipucu(M.videoOkunamadi, 6000);
+          // açılamadı: bu ekranda ve oda kuranda yazsın (sessizce beklemesin)
+          this.videoHata = hash;
+          this.oda.oturum.istekGonder({ tur: 'gorselHata', hash });
+          this.ekranSec();
           return;
         }
         gorselDeposu.koy({ hash, mime, baytlar });
@@ -731,7 +734,18 @@ class Oda {
     dugme.hidden = true;
     cubuk.hidden = true;
     $('kaplama-devam').hidden = true;
-    if (d.yapboz && d.asama === 'aktarim') {
+    const hataVar = d.yapboz && ((this.rol !== 'host' && this.videoHata === d.yapboz.gorselHash) || (this.rol === 'host' && d.gorselHata && d.gorselHata.hash === d.yapboz.gorselHash));
+    if (hataVar && (d.asama === 'aktarim' || !this.oyun.gorselHazirMi())) {
+      goster = true;
+      yazi.textContent = this.rol === 'host' ? M.videoArkadastaAcilmadi : M.videoBuradaAcilmadi;
+      if (this.rol === 'host') {
+        dugme.hidden = false;
+        dugme.onclick = () => {
+          this.lobiAcik = true;
+          this.ekranSec();
+        };
+      }
+    } else if (d.yapboz && d.asama === 'aktarim') {
       goster = true;
       const oran = Math.round((this.aktarimOrani || 0) * 100);
       if (this.rol === 'host') {

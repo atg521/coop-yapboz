@@ -3,6 +3,7 @@
 // beslenir (fotoğraflı oyunda görselin durduğu yerde bu tuval durur).
 
 import { AYARLAR } from '../ayarlar.js';
+import { ilkKareyiBekle } from './video-kaydi.js';
 
 export class VideoKaynak {
   // kaynak: adres (örnek video) ya da Blob/File (kendi videon). tuvalOlustur(w, h)
@@ -18,11 +19,7 @@ export class VideoKaynak {
     v.crossOrigin = 'anonymous';
     const adres = typeof kaynak === 'string' ? kaynak : URL.createObjectURL(kaynak);
     v.src = adres;
-    await new Promise((ok, red) => {
-      const zaman = setTimeout(() => red(new Error('video açılmadı')), AYARLAR.video.acilmaSuresi);
-      v.addEventListener('loadeddata', () => (clearTimeout(zaman), ok()), { once: true });
-      v.addEventListener('error', () => (clearTimeout(zaman), red(new Error('video okunamadı'))), { once: true });
-    });
+    await ilkKareyiBekle(v, AYARLAR.video.acilmaSuresi);
     if (!v.videoWidth || !v.videoHeight) throw new Error('video boş');
     const k = Math.min(1, AYARLAR.video.enBuyuk / Math.max(v.videoWidth, v.videoHeight));
     const gen = Math.round(v.videoWidth * k);

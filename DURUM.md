@@ -53,7 +53,7 @@ Son güncelleme: 2026-12-24 ~18:30 (TR)
 - Kararsız testler (27 Aralık): tam çalıştırmada arada "deneme modu ... elime vurur", "1. paket arayüzde" ve "rastgele fotoğraf: bir kişinin en çok fotoğrafı sınırlı" düşüyor; tek başına hep geçiyorlar, tam çalıştırma da çoğu kez geçiyor (158/158). Yük altında zamanlamaya bağlı görünüyor; nedeni bulunmadı.
 - Ortak şarkı gerçek YouTube oynatıcısıyla hiç denenmedi (bu ortamdan YouTube açılmıyor); sahte oynatıcıyla denendi (KARARLAR 146).
 - Sahte parçalar gerçek telefonda ve iki ayrı ağda denenmedi; iki profilli denemede atışlar sayfanın içinden işaretçi olaylarıyla yapıldı (tek başına denemede gerçek fare ve dokunma olaylarıyla oldu).
-- Hareketli yapboz gerçek ekran kartında ve gerçek telefonda denenmedi (ekran kartı olmayan ortamda iki tarayıcıyla 60-150 parçada saniyede 8-10 kare, fotoğrafla 16-20). İki ekranda videolar aynı karede değil, her biri kendi başına döner. Telefon videolarının bazı biçimleri (iPhone HEVC) Chrome'da açılmayabilir; açılmazsa "Video açılamadı" yazar.
+- Hareketli yapboz gerçek ekran kartında ve gerçek telefonda denenmedi (ekran kartı olmayan ortamda iki tarayıcıyla 60-150 parçada saniyede 8-10 kare, fotoğrafla 16-20). İki ekranda videolar aynı karede değil, her biri kendi başına döner. Telefonda video için KARARLAR 152-154: MP4 kayıt ve iPhone'da oynatarak açma; gerçek telefonda denenmedi. Açılamazsa iki tarafa da yazı çıkar.
 - Bu ortamda tarayıcı yok: DOM akışı happy-dom ile, çizim napi-rs/canvas ile denendi. Gerçek tarayıcıda bağlantı, el boyu ve senkron denendi (iyi).
 - Dokunmatik (iki parmak, ikinci parmakla döndürme) gerçek cihazda denenmedi.
 - Parça sayısı görselin en-boy oranına göre yakın bir ızgara olur (4:3'te 60 → 63).

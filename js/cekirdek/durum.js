@@ -237,6 +237,7 @@ export function olayUygula(d, o) {
       d.elele = null;
       d.eleleAcan = null;
       d.sinek = null;
+      d.gorselHata = null;
       break;
     }
     case 'sure':
@@ -276,6 +277,9 @@ export function olayUygula(d, o) {
     }
     case 'sarki':
       d.sarki = o.sarki ? { ...o.sarki } : null;
+      break;
+    case 'gorselHata':
+      d.gorselHata = { o: o.o, hash: o.hash };
       break;
     case 'sahteCikti': {
       // sahte parça masadan düştü: oyundan çıkar

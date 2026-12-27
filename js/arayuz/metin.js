@@ -17,6 +17,8 @@ export const M = {
   videoOkunamadi: 'Video açılamadı. Bu tarayıcı bu biçimi oynatmıyor olabilir.',
   videoBuyuk: 'Video çok büyük. Daha kısa ya da daha küçük bir video seç.',
   videoBilgi: (g, y) => `${g} × ${y}, video (en çok 10 sn, sessiz)`,
+  videoBuradaAcilmadi: 'Bu cihaz bu videoyu açamadı. Oda kurandan başka bir video ya da fotoğraf seçmesini iste.',
+  videoArkadastaAcilmadi: 'Arkadaşının cihazı bu videoyu açamadı. "Yeni görsel" ile başka bir video ya da fotoğraf seç.',
   videoGeliyor: (y) => `Video geliyor: %${y}`,
   videoGidiyor: (y) => `Video gönderiliyor: %${y}`,
   hareketAcik: 'Hareket: açık',

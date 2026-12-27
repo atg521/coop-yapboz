@@ -131,6 +131,13 @@ const adim = (a) => console.log('adim', a);
 process.on('exit', () => console.log('SONUC', JSON.stringify(sonuc), '\nHATALAR', hatalar.join(' | ')));
 const H = await ac('host', PH);
 const M = await ac('misafir', PM, true);
+// VIDEO_HATA=1: arkadaşın tarayıcısı videoyu açamıyormuş gibi (gelen her blob video hata verir)
+if (process.env.VIDEO_HATA) {
+  await M.p.evaluateOnNewDocument(() => {
+    const d = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'src');
+    Object.defineProperty(HTMLMediaElement.prototype, 'src', { configurable: true, get() { return d.get.call(this); }, set(v) { d.set.call(this, String(v).startsWith('blob:') ? 'data:video/mp4;base64,AAAA' : v); } });
+  });
+}
 H.p.on('dialog', (d) => d.accept());
 await H.p.goto(`http://127.0.0.1:${port}/`);
 await H.p.click('#oda-kur');
@@ -147,7 +154,7 @@ await bekle(1500);
 sonuc.hazirlanirken = await H.p.evaluate(() => document.getElementById('gorsel-durum').textContent);
 await H.p.waitForFunction(() => !document.getElementById('basla').disabled, { timeout: 60000 });
 sonuc.hazirlamaSn = Math.round((Date.now() - t0) / 100) / 10;
-sonuc.lobi = await H.p.evaluate(() => ({ yazi: document.getElementById('gorsel-durum').textContent, bilgi: document.getElementById('parca-bilgi').textContent }));
+sonuc.lobi = await H.p.evaluate(() => ({ mime: window.__yapboz.lobi && window.__yapboz.lobi.gorsel ? window.__yapboz.lobi.gorsel.mime : '?', yazi: document.getElementById('gorsel-durum').textContent, bilgi: document.getElementById('parca-bilgi').textContent }));
 await H.p.screenshot({ path: path.join(cikti, 'video-iki-0-lobi.png') });
 adim("await H.p.click('#ba");
 await H.p.click('#basla');
@@ -159,13 +166,25 @@ for (let i = 0; i < 40 && !aktarim; i++) {
   await bekle(150);
 }
 sonuc.aktarimYazisi = aktarim;
+if (process.env.VIDEO_HATA) {
+  await bekle(15000);
+  const kap = (p) => p.evaluate(() => (!document.getElementById('kaplama').hidden ? document.getElementById('kaplama-yazi').textContent + ' | düğme: ' + (document.getElementById('kaplama-dugme').hidden ? '-' : document.getElementById('kaplama-dugme').textContent) : 'kaplama yok'));
+  sonuc.hata = { host: await kap(H.p), misafir: await kap(M.p) };
+  await M.p.screenshot({ path: path.join(cikti, 'video-hata-misafir.png') });
+  await H.p.screenshot({ path: path.join(cikti, 'video-hata-host.png') });
+  await H.b.close();
+  await M.b.close();
+  sunucu.close();
+  ps.kill();
+  process.exit(0);
+}
 await oyundaMi(H.p);
 await oyundaMi(M.p);
 await bekle(2500);
 const bilgiV = (p) => p.evaluate(() => {
   const o = window.__yapboz.oyun;
   const yb = o.oda.durum.yapboz;
-  return { video: !!o.video, oynuyor: !!(o.video && !o.video.video.paused), videoKare: o.video ? o.video.kareSayisi : 0, yb: { adet: yb.adet, video: !!yb.video, sahte: (yb.sahte || []).length, paylasim: !!yb.sahip }, dugme: document.getElementById('d-hareket').hidden ? null : document.getElementById('d-hareket').textContent, ust: document.getElementById('oyun-durum').textContent, no: o.oda.durum.yapbozNo, asama: o.oda.durum.asama, ct: o.video ? Math.round(o.video.video.currentTime * 10) / 10 : null, rs: o.video ? o.video.video.readyState : null, yeniden: o.video ? o.video.yeniden || 0 : 0 };
+  return { video: !!o.video, oynuyor: !!(o.video && !o.video.video.paused), videoKare: o.video ? o.video.kareSayisi : 0, yb: { adet: yb.adet, video: !!yb.video, sahte: (yb.sahte || []).length, paylasim: !!yb.sahip }, dugme: document.getElementById('d-hareket').hidden ? null : document.getElementById('d-hareket').textContent, ust: document.getElementById('oyun-durum').textContent, no: o.oda.durum.yapbozNo, asama: o.oda.durum.asama, mime: o.video && o.video.video.currentSrc ? (window.__sonMime || '') : '', ct: o.video ? Math.round(o.video.video.currentTime * 10) / 10 : null, rs: o.video ? o.video.video.readyState : null, yeniden: o.video ? o.video.yeniden || 0 : 0 };
 });
 adim('sonuc.oyun60 =');
 sonuc.oyun60 = await Promise.all([H.p, M.p].map(bilgiV));

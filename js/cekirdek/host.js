@@ -397,7 +397,7 @@ export class HostMantik {
     const d = this.durum;
     if (!d.oyuncular[oid] || !d.oyuncular[oid].bagli) return;
     // eski yapboza ait istek (yeni yapboz başlamadan yola çıkmış): yok say
-    if (ist.yn !== undefined && ist.yn !== d.yapbozNo && ist.tur !== 'gorselHazir' && ist.tur !== 'ayar' && !String(ist.tur).startsWith('sarki')) {
+    if (ist.yn !== undefined && ist.yn !== d.yapbozNo && ist.tur !== 'gorselHazir' && ist.tur !== 'gorselHata' && ist.tur !== 'ayar' && !String(ist.tur).startsWith('sarki')) {
       if (ist.tur === 'tut') this.ozel(oid, { t: 'ret', no: ist.no, g: ist.g });
       return;
     }
@@ -496,6 +496,10 @@ export class HostMantik {
         if (['kapali', 'az', 'cok'].includes(ist.sakaSeviye)) this.olay({ tip: 'ayar', sakaSeviye: ist.sakaSeviye });
         break;
       }
+      case 'gorselHata':
+        // arkadaşın cihazı görseli (videoyu) açamadı: iki ekranda da yazsın
+        if (d.yapboz && ist.hash === d.yapboz.gorselHash && !(d.gorselHata && d.gorselHata.o === oid)) this.olay({ tip: 'gorselHata', o: oid, hash: ist.hash });
+        break;
       case 'sarkiAc': {
         // ortak şarkı: yalnız oda seçeneği açıksa; kimlik YouTube'un 11 karakterlik video kimliği
         if (!d.yapboz || !d.yapboz.sarki || typeof ist.id !== 'string' || !/^[A-Za-z0-9_-]{11}$/.test(ist.id)) break;

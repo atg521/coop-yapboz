@@ -281,6 +281,23 @@ export class SarkiPaneli {
     };
     kutu.onkeyup = (e) => e.stopPropagation();
     $('sarki-kaldir').onclick = () => this.gonder({ tur: 'sarkiKapat' });
+    // Gizle: yalnız bu ekranda. Oynatıcı kaldırılır (şarkı burada susar, odanın şarkısı sürer); Göster deyince
+    // oynatıcı yeniden açılır ve odanın şu anki yerinden çalar.
+    this.gizli = false;
+    $('sarki-gizle').onclick = () => this.gizle(true);
+    $('sarki-goster').onclick = () => this.gizle(false);
+  }
+
+  gizle(g) {
+    this.gizli = g;
+    if (g) this.oynaticiKaldir(true);
+    this.goruntu();
+    if (!g && this.es.s && this.apiHataNo !== this.es.s.no) this.oynaticiHazirla(this.es.s.no);
+  }
+
+  goruntu() {
+    this.$('sarki-paneli').hidden = !this.acik || this.gizli;
+    this.$('sarki-goster').hidden = !this.acik || !this.gizli;
   }
 
   yaz(metin) {
@@ -306,7 +323,8 @@ export class SarkiPaneli {
     const panel = this.$('sarki-paneli');
     if (acik !== this.acik) {
       this.acik = acik;
-      panel.hidden = !acik;
+      void panel;
+      this.goruntu();
       if (acik && !this.zamanlayici) this.zamanlayici = setInterval(() => this.es.denetle(), AYARLAR.sarki.denetim);
       if (!acik && this.zamanlayici) {
         clearInterval(this.zamanlayici);
@@ -316,8 +334,8 @@ export class SarkiPaneli {
     const s = acik ? d.sarki || null : null;
     const eski = this.es.s;
     if (s && (!eski || eski.no !== s.no || eski.oynuyor !== s.oynuyor || eski.konum !== s.konum || eski.an !== s.an)) {
-      // YouTube açılamadıysa aynı şarkı için yeniden denenmez (yeni bağlantıda yeniden)
-      if (this.apiHataNo !== s.no) this.oynaticiHazirla(s.no);
+      // YouTube açılamadıysa aynı şarkı için yeniden denenmez (yeni bağlantıda yeniden); gizliyse açılmaz
+      if (this.apiHataNo !== s.no && !this.gizli) this.oynaticiHazirla(s.no);
       this.es.uygula(s);
     } else if (!s && eski) {
       this.es.uygula(null);
@@ -360,12 +378,13 @@ export class SarkiPaneli {
     );
   }
 
-  oynaticiKaldir() {
+  // gizle: odanın durumu (es.s) kalır, yalnız oynatıcı gider
+  oynaticiKaldir(gizle = false) {
     const p = this.es.oynatici;
     this.es.oynaticiBagla(null);
     this.oynaticiVar = false;
     if (p && p.destroy) p.destroy();
     this.$('sarki-yer').innerHTML = '';
-    this.yaz('');
+    if (!gizle) this.yaz('');
   }
 }

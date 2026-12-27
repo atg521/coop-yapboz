@@ -197,6 +197,14 @@ sonuc.sarildi = await oyn();
 await H.p.evaluate(() => window.__sahteOynatici.basOynat());
 await bekle(3000);
 sonuc.yeniden = await oyn();
+// katılan oynatıcıyı gizler: onda susar (oynatıcı kalkar), oda kuranda çalmaya devam eder; gösterince yetişir
+await M.p.click('#sarki-gizle');
+await bekle(3000);
+sonuc.gizli = await ikisi(() => ({ oynatici: !!document.querySelector('#sarki-yer iframe'), panel: !document.getElementById('sarki-paneli').hidden, goster: !document.getElementById('sarki-goster').hidden, oda: window.__yapboz.oda.durum.sarki && window.__yapboz.oda.durum.sarki.oynuyor, yer: window.__sahteOynatici ? Math.round(window.__sahteOynatici.getCurrentTime() * 10) / 10 : null }));
+await M.p.screenshot({ path: path.join(cikti, 'sarki-7-gizli.png') });
+await M.p.click('#sarki-goster');
+await bekle(3000);
+sonuc.gosterince = await oyn();
 // oynatıcı en az 200 × 200, ortasında başka bir şey yok; resim büyütülünce de
 const yerBak = () => ikisi(() => {
   const f = document.querySelector('#sarki-yer iframe');

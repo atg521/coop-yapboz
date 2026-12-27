@@ -688,11 +688,44 @@ dialog form {
 .sarki-kaldir {
   font-size: 13px;
 }
+/* gizlenince yerinde küçük bir düğme kalır */
+.sarki-goster {
+  position: absolute;
+  right: 12px;
+  bottom: 64px;
+  z-index: 40;
+  font-size: 13px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+}
 @media (max-width: 700px) {
+  /* telefonda YouTube'un izin verdiği en küçük boy: 200 × 200 */
   .sarki-paneli {
     right: auto;
-    left: 8px;
+    left: 6px;
     bottom: auto;
-    top: 56px;
+    top: 52px;
+    width: 208px;
+    padding: 3px;
+    gap: 3px;
+  }
+  .sarki-satir input {
+    font-size: 13px;
+    padding: 4px 6px;
+  }
+  .sarki-satir button {
+    padding: 4px 8px;
+    font-size: 13px;
+  }
+  .sarki-yer,
+  .sarki-yer iframe {
+    width: 200px;
+    min-height: 200px;
+    height: 200px;
+  }
+  .sarki-goster {
+    right: auto;
+    left: 6px;
+    bottom: auto;
+    top: 52px;
   }
 }

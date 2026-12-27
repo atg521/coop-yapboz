@@ -8,6 +8,8 @@ import { yolMetni } from '../cizim/parca-resim.js';
 import { yeniTohum } from '../cekirdek/rastgele.js';
 import { sha256, baytlardanBase64 } from '../ag/gorsel-aktarim.js';
 import { tuvalOlustur, kodla, blobdanGorsel, boyut } from './tarayici.js';
+import { videoHazirla } from '../cizim/video-kaydi.js';
+import { VideoKaynak } from '../cizim/video-kaynak.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -47,6 +49,12 @@ export class Lobi {
     $('oda-linki').value = odaLinki;
     $('link-kopyala').onclick = () => this.kopyala();
     $('gorsel-sec').onclick = () => $('dosya').click();
+    $('video-sec').onclick = () => $('video-dosya').click();
+    $('video-dosya').onchange = (e) => {
+      const f = e.target.files && e.target.files[0];
+      e.target.value = '';
+      if (f && !this.rastgele) this.videoAl(f);
+    };
     $('dosya').onchange = (e) => {
       const fs = [...((e.target.files && e.target.files) || [])];
       e.target.value = '';
@@ -74,6 +82,8 @@ export class Lobi {
     alan.addEventListener('drop', (e) => {
       e.preventDefault();
       alan.classList.remove('uzerinde');
+      const vs = [...(e.dataTransfer.files || [])].filter((x) => x.type.startsWith('video/'));
+      if (!this.rastgele && vs.length) return this.videoAl(vs[0]);
       const fs = [...(e.dataTransfer.files || [])].filter((x) => x.type.startsWith('image/'));
       if (this.rastgele) return this.fotolarAl(fs.length ? fs : [...(e.dataTransfer.files || [])]);
       const f = fs[0] || (e.dataTransfer.files || [])[0];
@@ -227,6 +237,7 @@ export class Lobi {
     this.mesaj(M.gorselHazirlaniyor);
     try {
       const g = await fotoHazirla(dosya);
+      this.gorselBirak();
       this.gorsel = g;
       this.tohum = yeniTohum();
       this.mesaj(`${g.gen} × ${g.yuk}`);
@@ -235,6 +246,37 @@ export class Lobi {
     }
     this.hazirlaniyor = false;
     this.guncelle();
+  }
+
+  // görsel yerine video: yeniden kaydedilir (en çok 10 sn, sessiz, küçük), sonra oynatılır
+  async videoAl(dosya) {
+    if (this.hazirlaniyor) return;
+    this.hazirlaniyor = true;
+    this.mesaj(M.videoHazirlaniyor(0, AYARLAR.video.enUzun));
+    try {
+      const g = await videoHazirla(dosya, { tuvalOlustur, ilerleme: (s, t) => this.mesaj(M.videoHazirlaniyor(Math.floor(s), Math.round(t))) });
+      g.hash = await sha256(g.baytlar);
+      g.b64 = baytlardanBase64(g.baytlar);
+      g.video = true;
+      g.vk = await VideoKaynak.ac(new Blob([g.baytlar], { type: g.mime }), tuvalOlustur);
+      g.tuval = g.vk.kare;
+      g.gen = g.tuval.width;
+      g.yuk = g.tuval.height;
+      this.gorselBirak();
+      this.gorsel = g;
+      this.tohum = yeniTohum();
+      this.mesaj(M.videoBilgi(g.gen, g.yuk));
+    } catch (e) {
+      this.mesaj(e && e.message === 'büyük' ? M.videoBuyuk : M.videoOkunamadi);
+    }
+    this.hazirlaniyor = false;
+    this.guncelle();
+  }
+
+  // eski görsel videoysa (oyunda kullanılmıyorsa) kapat
+  gorselBirak() {
+    const g = this.gorsel;
+    if (g && g.vk && !g.oyunda) g.vk.kapat();
   }
 
   // sayfa yenilenince elde kalan görseli geri koy
@@ -249,6 +291,7 @@ export class Lobi {
     $('rastgele-aciklama').hidden = !r;
     $('dosya').multiple = r;
     $('gorsel-sec').textContent = r ? M.fotografEkle : M.gorselSec;
+    $('video-sec').hidden = r;
     $('birakma-yazi').textContent = r ? M.fotografBirak : M.gorselBirak;
     $('havuz-sil').hidden = !r || !this.havuz.length;
     if (r) {
@@ -262,7 +305,6 @@ export class Lobi {
       for (const b of $('paylasim-secim').querySelectorAll('button')) b.classList.toggle('secili', (b.dataset.p === '1') === this.paylasim);
       for (const b of $('karanlik-secim').querySelectorAll('button')) b.classList.toggle('secili', (b.dataset.k === '1') === this.karanlik);
       for (const b of $('sahte-secim').querySelectorAll('button')) b.classList.toggle('secili', (b.dataset.s === '1') === this.sahte);
-    for (const b of $('sarki-secim').querySelectorAll('button')) b.classList.toggle('secili', (b.dataset.m === '1') === this.sarki);
       for (const b of $('sarki-secim').querySelectorAll('button')) b.classList.toggle('secili', (b.dataset.m === '1') === this.sarki);
       const hazir = this.rastgeleHazir();
       $('basla').disabled = !hazir || !this.arkadasBagli;
@@ -270,7 +312,7 @@ export class Lobi {
       return;
     }
     // rastgele fotoğraftan tek görsele dönüldü: havuz yazısı kalmasın
-    if (this._sonMesajHavuz && !this.hazirlaniyor) this.mesaj(this.gorsel ? `${this.gorsel.gen} × ${this.gorsel.yuk}` : '');
+    if (this._sonMesajHavuz && !this.hazirlaniyor) this.mesaj(this.gorsel ? (this.gorsel.video ? M.videoBilgi(this.gorsel.gen, this.gorsel.yuk) : `${this.gorsel.gen} × ${this.gorsel.yuk}`) : '');
     for (const b of $('parca-secim').querySelectorAll('button')) b.classList.toggle('secili', Number(b.dataset.n) === this.adet);
     for (const b of $('donme-secim').querySelectorAll('button')) b.classList.toggle('secili', (b.dataset.d === '1') === this.donuk);
     for (const b of $('paylasim-secim').querySelectorAll('button')) b.classList.toggle('secili', (b.dataset.p === '1') === this.paylasim);

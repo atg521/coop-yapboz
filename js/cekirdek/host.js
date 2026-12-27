@@ -2061,8 +2061,8 @@ export class HostMantik {
     });
   }
 
-  yeniYapboz({ tohum, sutun, satir, gen, yuk, gorselHash, adet, donuk, paylasim, gizli, karanlik, sahte, sarki }) {
-    const kur = yapbozKur({ tohum, sutun, satir, gen, yuk, gorselHash, adet, donuk, paylasim, gizli, karanlik, sahte, sarki });
+  yeniYapboz({ tohum, sutun, satir, gen, yuk, gorselHash, adet, donuk, paylasim, gizli, karanlik, sahte, sarki, video }) {
+    const kur = yapbozKur({ tohum, sutun, satir, gen, yuk, gorselHash, adet, donuk, paylasim, gizli, karanlik, sahte, sarki, video });
     this.gorselHazir = {};
     this.bekleyenTut.clear();
     this.ayrilma.clear();

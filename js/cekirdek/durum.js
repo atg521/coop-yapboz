@@ -114,7 +114,7 @@ export function sahteGrupMu(d, g) {
   return !!(g && d.yapboz && g.p.some((pid) => pid >= d.yapboz.adet));
 }
 
-export function yapbozKur({ tohum, sutun, satir, gen, yuk, gorselHash, adet, donuk, paylasim, gizli, karanlik, sahte, sarki }) {
+export function yapbozKur({ tohum, sutun, satir, gen, yuk, gorselHash, adet, donuk, paylasim, gizli, karanlik, sahte, sarki, video }) {
   const pw = gen / sutun;
   const ph = yuk / satir;
   const s = Math.min(pw, ph);
@@ -204,7 +204,7 @@ export function yapbozKur({ tohum, sutun, satir, gen, yuk, gorselHash, adet, don
     parcaGrup.push(id);
   }
   return {
-    yapboz: { tohum, sutun, satir, gen, yuk, pw, ph, s, gorselHash, adet, masa, donuk: !!donuk, ...(sahip ? { sahip } : {}), ...(gizli ? { gizli: true } : {}), ...(karanlik ? { karanlik: true } : {}), ...(k ? { sahte: sahteler } : {}), ...(sarki ? { sarki: true } : {}) },
+    yapboz: { tohum, sutun, satir, gen, yuk, pw, ph, s, gorselHash, adet, masa, donuk: !!donuk, ...(sahip ? { sahip } : {}), ...(gizli ? { gizli: true } : {}), ...(karanlik ? { karanlik: true } : {}), ...(k ? { sahte: sahteler } : {}), ...(sarki ? { sarki: true } : {}), ...(video ? { video: true } : {}) },
     gruplar,
     parcaGrup,
   };

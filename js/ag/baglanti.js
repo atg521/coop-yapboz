@@ -11,8 +11,57 @@ export function peerSecenekleri(config) {
   return s;
 }
 
+// PeerJS'in JSON kanalı tek mesajda 16300 bayttan büyüğünü göndermez (hata verir, kanal kapanır). 150 parçalık
+// yapbozun durumu bundan büyük. Büyük mesaj metin olarak bölünüp parça parça gider, öbür uçta birleşir.
+export const MESAJ_SINIRI = 15000; // bayt
+const BOLUM = 4800; // karakter (UTF-8'de en çok 3 bayt: sınırın altında)
+const kodlayici = typeof TextEncoder !== 'undefined' ? new TextEncoder() : null;
+function baytBoyu(s) {
+  return kodlayici ? kodlayici.encode(s).length : s.length * 3;
+}
+let bolumNo = 0;
+
+// gönderilecek mesajı gerekirse bölümlere ayırır (küçükse olduğu gibi döner, tek elemanlı)
+export function mesajBol(m) {
+  const s = JSON.stringify(m);
+  if (s.length * 3 < MESAJ_SINIRI || baytBoyu(s) < MESAJ_SINIRI) return [m];
+  const id = `${Date.now().toString(36)}-${++bolumNo}`;
+  const n = Math.ceil(s.length / BOLUM);
+  const out = [];
+  for (let i = 0; i < n; i++) out.push({ t: '_bolum', id, i, n, v: s.slice(i * BOLUM, (i + 1) * BOLUM) });
+  return out;
+}
+
+// alıcı: bölüm gelirse saklar, tamamlanınca asıl mesajı döner; bölüm değilse mesajın kendisi
+export function bolumBirlestirici() {
+  const bekleyen = new Map();
+  return (d) => {
+    if (!d || d.t !== '_bolum') return d;
+    if (typeof d.id !== 'string' || !Number.isInteger(d.n) || !Number.isInteger(d.i) || d.i < 0 || d.i >= d.n || d.n > 2000 || typeof d.v !== 'string') return null;
+    let b = bekleyen.get(d.id);
+    if (!b) {
+      b = { n: d.n, gelen: 0, parca: new Array(d.n) };
+      bekleyen.set(d.id, b);
+      // yarım kalan eski bölümler birikmesin
+      if (bekleyen.size > 20) bekleyen.delete(bekleyen.keys().next().value);
+    }
+    if (b.parca[d.i] === undefined) {
+      b.parca[d.i] = d.v;
+      b.gelen++;
+    }
+    if (b.gelen < b.n) return null;
+    bekleyen.delete(d.id);
+    try {
+      return JSON.parse(b.parca.join(''));
+    } catch (e) {
+      return null;
+    }
+  };
+}
+
 // PeerJS DataConnection -> kanal { gonder, kapat, onMesaj, onKapan }
 export function kanalSar(conn, { zamanAsimi = 8000 } = {}) {
+  const birlestir = bolumBirlestirici();
   const k = {
     conn,
     acik: true,
@@ -23,7 +72,7 @@ export function kanalSar(conn, { zamanAsimi = 8000 } = {}) {
     gonder(m) {
       if (!k.acik || !conn.open) return;
       try {
-        conn.send(m);
+        for (const p of mesajBol(m)) conn.send(p);
       } catch (e) {
         bitti();
       }
@@ -48,7 +97,8 @@ export function kanalSar(conn, { zamanAsimi = 8000 } = {}) {
   };
   conn.on('data', (d) => {
     k.sonMesaj = Date.now();
-    if (k.onMesaj) k.onMesaj(d);
+    const m = birlestir(d);
+    if (m !== null && k.onMesaj) k.onMesaj(m);
   });
   conn.on('close', bitti);
   conn.on('error', bitti);

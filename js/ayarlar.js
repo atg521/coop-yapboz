@@ -205,7 +205,9 @@ export const AYARLAR = {
   // güncellenir (ms, 0: her yeni video karesinde). uyum: ekran karesi ortalaması hedef ms'yi geçerse
   // (makine yetişmiyor) parçalar seyrek güncellenir (adım adım, en çok enCok ms arayla), rahat'ın altına inince
   // yeniden sıklaşır; böylece el ve parça tutma yavaşlamaz, yalnız video kareleri seyrekleşir. Örnek: gerçek çekim, CC0 (KAYNAKLAR.md).
-  video: { enUzun: 10, enBuyuk: 1280, acilmaSuresi: 15000, kucukResim: 100, parcaAralik: 0, uyum: { hedef: 24, rahat: 18, adim: 16, enCok: 66 }, ornek: ['assets/video/cicek.webm', 'assets/video/cicek.mp4'] },
+  video: { enUzun: 10, enBuyuk: 1280, acilmaSuresi: 15000, kucukResim: 100, parcaAralik: 0, uyum: { hedef: 24, rahat: 18, adim: 16, enCok: 66 }, ornek: ['assets/video/cicek.webm', 'assets/video/cicek.mp4'],
+    // normal oyun: seçilen video yeniden kaydedilir (video-kaydi.js); enBuyuk kenar, bit/sn, kare/sn, en büyük dosya
+    kayit: { enBuyuk: 960, bit: 1800000, kare: 30, enBuyukDosya: 20e6 } },
   // Kapalı (25 Aralık): iki el yalnız üst üste biniyor, parmaklar iç içe geçmiyor; tutuşma okunmuyor. Kod duruyor.
   // "Bak ne buldum": parça tutarken boşluk tuşuna (telefonda ikinci parmağa) basılı tutunca el parçayı
   // kaldırır; iki ekranda da el ve parça büyür (buyut kat), bırakınca iner. Yalnız görüntü: parça

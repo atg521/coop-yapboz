@@ -265,9 +265,49 @@ export class OyunEkrani {
   }
 
   // hareketli yapboz: video (VideoKaynak) ya da null. Görsel olarak videonun kare tuvali verilir (gorselAyarla).
+  // Hareket: her oyuncu kendi ekranında videoyu durdurabilir (parçalar son karede kalır). Bu tarayıcıda saklanır.
+  hareketAcik() {
+    if (this._hareket === undefined) {
+      try {
+        this._hareket = localStorage.getItem('cy:hareket') !== '0';
+      } catch (e) {
+        this._hareket = true;
+      }
+    }
+    return this._hareket;
+  }
+
+  hareketAyarla(acik) {
+    this._hareket = !!acik;
+    try {
+      localStorage.setItem('cy:hareket', acik ? '1' : '0');
+    } catch (e) {
+      /* depo kapalı: yalnız bu sayfada */
+    }
+    if (this.video) {
+      this.video.durduruldu = !acik;
+      if (acik) this.video.video.play().catch(() => {});
+      else this.video.video.pause();
+    }
+    this.hareketDugmesi();
+  }
+
+  hareketDugmesi() {
+    const b = $('d-hareket');
+    if (!b) return;
+    b.hidden = !this.video;
+    b.textContent = this.hareketAcik() ? M.hareketAcik : M.hareketKapali;
+    b.onclick = () => this.hareketAyarla(!this.hareketAcik());
+  }
+
   videoAyarla(vk) {
     if (this.video && this.video !== vk) this.video.kapat();
     this.video = vk || null;
+    if (vk && !this.hareketAcik()) {
+      vk.durduruldu = true;
+      vk.video.pause();
+    }
+    this.hareketDugmesi();
     this.videoParca = null;
     this.videoOlcumu = { kare: [], parca: [], son: 0 };
     this.videoAralik = undefined;
@@ -1270,7 +1310,8 @@ export class OyunEkrani {
     if (this.video && this.videoParca) {
       const simdi = performance.now();
       this.videoUyum(simdi);
-      if (simdi - (this.videoParcaSon || 0) >= this.videoAralik && this.video.guncelle()) {
+      // hareket kapalıysa (oyuncunun kendi seçimi) parçalar son karede durur
+      if (this.hareketAcik() && simdi - (this.videoParcaSon || 0) >= this.videoAralik && this.video.guncelle()) {
         this.videoParcaSon = simdi;
         this.videoParca.guncelle(this.video.kare);
         const o = this.videoOlcumu;
@@ -1293,7 +1334,7 @@ export class OyunEkrani {
       c.height = Math.round((g * k.height) / k.width);
       c.hidden = false;
     }
-    if (simdi - (this.kucukSon || 0) < AYARLAR.video.kucukResim) return;
+    if (simdi - (this.kucukSon || 0) < AYARLAR.video.kucukResim || (!this.hareketAcik() && this.kucukSon)) return;
     this.kucukSon = simdi;
     c.getContext('2d').drawImage(this.video.kare, 0, 0, c.width, c.height);
   }

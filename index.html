@@ -45,7 +45,9 @@
             <canvas id="onizleme" hidden></canvas>
             <p id="birakma-yazi">Görseli buraya sürükle ya da Ctrl+V ile yapıştır.</p>
             <button id="gorsel-sec">Görsel seç</button>
+            <button id="video-sec" title="Görsel yerine kısa bir video: her parçada videonun kendi kısmı oynar">Video seç</button>
             <input id="dosya" type="file" accept="image/*" hidden />
+            <input id="video-dosya" type="file" accept="video/*" hidden />
           </div>
           <p id="gorsel-durum" class="kucuk"></p>
           <button id="havuz-sil" class="ikincil" hidden>Fotoğraflarımı sil</button>
@@ -133,6 +135,7 @@
         <span class="bosluk"></span>
         <button id="d-durdur" title="Oyunu ikiniz için de durdur">Durdur</button>
         <button id="d-resim" title="Resmi büyüt ya da küçült">Resmi büyüt</button>
+        <button id="d-hareket" title="Parçalardaki videoyu yalnız senin ekranında durdurur ya da oynatır" hidden>Hareket: açık</button>
         <button id="d-tuslar">Tuşlar</button>
         <button id="d-baglanti">Bağlantı</button>
         <button id="d-tamekran" hidden>Tam ekran</button>

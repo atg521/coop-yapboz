@@ -45,6 +45,15 @@ function durumYaz(el, sinif, metin) {
 // görseli tuvale çiz (piksel boyutu belli, tekrar tekrar çizilebilir)
 const HAVUZ = 'cy:havuz'; // rastgele fotoğraf: son odanın lobi seçimi ve çıkmış fotoğrafları
 
+// depodaki ya da gelen görsel: video ise oynatılır ({ tuval: videonun karesi, vk }), değilse resim
+async function kayittanAc(kayit) {
+  if (kayit.mime && kayit.mime.startsWith('video/')) {
+    const vk = await VideoKaynak.ac(new Blob([kayit.baytlar], { type: kayit.mime }), tuvalOlustur);
+    return { tuval: vk.kare, vk };
+  }
+  return { tuval: await kayittanTuval(kayit), vk: null };
+}
+
 async function kayittanTuval(kayit) {
   const blob = new Blob([kayit.baytlar], { type: kayit.mime });
   const g = await blobdanGorsel(blob);
@@ -494,16 +503,25 @@ class Oda {
     if (this.baglanti.geriYuklendi && yb && yb.gorselHash) {
       // sayfa yenilendi: görseli bu tarayıcının deposundan al
       const k = await gorselDeposu.al(yb.gorselHash);
+      let acilan = null;
       if (k) {
-        const tuval = await kayittanTuval(k);
+        try {
+          acilan = await kayittanAc(k);
+        } catch (e) {
+          acilan = null;
+        }
+      }
+      if (acilan) {
+        const { tuval, vk } = acilan;
         this.gonderici.ayarla({ hash: k.hash, mime: k.mime, b64: baytlardanBase64(new Uint8Array(k.baytlar)) });
+        this.oyun.videoAyarla(vk);
         this.oyun.gorselAyarla(k.hash, tuval);
         // host'un "görsel bende hazır" kaydı bellekteydi, yenilenince/geri açılınca silindi: yeniden bildir,
         // yoksa host kendi masasında parça tutamaz
         this.oda.oturum.istekGonder({ tur: 'gorselHazir', hash: k.hash });
         // rastgele fotoğrafta seçilen resim lobiye konmaz (önizlemesinden belli olurdu)
         if (!yb.gizli) {
-          this.lobi.gorselKoy({ ...k, baytlar: new Uint8Array(k.baytlar), tuval, b64: null });
+          this.lobi.gorselKoy({ ...k, baytlar: new Uint8Array(k.baytlar), tuval, b64: null, ...(vk ? { video: true, vk, oyunda: true } : {}) });
           this.lobi.gorsel.b64 = baytlardanBase64(this.lobi.gorsel.baytlar);
         }
       } else {
@@ -558,16 +576,28 @@ class Oda {
     this.baslaGorselle(s);
   }
 
-  baslaGorselle({ gorsel, adet, saka, donuk, paylasim, karanlik, sahte, sarki, tohum, duzen, gizli }) {
+  async baslaGorselle({ gorsel, adet, saka, donuk, paylasim, karanlik, sahte, sarki, tohum, duzen, gizli }) {
     const d = this.oda.durum;
     if (d.yapboz && d.asama === 'oyun' && !confirm(M.yeniGorselOnay)) return;
+    // video: oyunda oynar (oyundan çıkıp yeniden seçildiyse yeniden açılır)
+    if (gorsel.video && (!gorsel.vk || gorsel.vk.kapandi)) {
+      try {
+        gorsel.vk = await VideoKaynak.ac(new Blob([gorsel.baytlar], { type: gorsel.mime }), tuvalOlustur);
+        gorsel.tuval = gorsel.vk.kare;
+      } catch (e) {
+        this.lobi.mesaj(M.videoOkunamadi);
+        return;
+      }
+    }
+    if (gorsel.video) gorsel.oyunda = true;
+    this.oyun.videoAyarla(gorsel.video ? gorsel.vk : null);
     if (AYARLAR.saka.tuslarAcik && saka !== d.sakaSeviye) this.oda.oturum.istekGonder({ tur: 'ayar', sakaSeviye: saka });
     gorselDeposu.koy({ hash: gorsel.hash, mime: gorsel.mime, baytlar: gorsel.baytlar, gen: gorsel.gen, yuk: gorsel.yuk });
     this.gonderici.ayarla({ hash: gorsel.hash, mime: gorsel.mime, b64: gorsel.b64 });
     this.oyun.gorselAyarla(gorsel.hash, gorsel.tuval);
     this.aktarimOrani = 0;
     this.lobiAcik = false;
-    this.oda.host.yeniYapboz({ tohum, sutun: duzen.sutun, satir: duzen.satir, gen: gorsel.gen, yuk: gorsel.yuk, gorselHash: gorsel.hash, adet: duzen.adet, donuk: donuk !== false, paylasim: !!paylasim, gizli: !!gizli, karanlik: !!karanlik, sahte: !!sahte, sarki: !!sarki });
+    this.oda.host.yeniYapboz({ tohum, sutun: duzen.sutun, satir: duzen.satir, gen: gorsel.gen, yuk: gorsel.yuk, gorselHash: gorsel.hash, adet: duzen.adet, donuk: donuk !== false, paylasim: !!paylasim, gizli: !!gizli, karanlik: !!karanlik, sahte: !!sahte, sarki: !!sarki, video: !!gorsel.video });
     this.ekranSec();
   }
 
@@ -613,10 +643,19 @@ class Oda {
       },
       tamam: async ({ hash, mime, baytlar }) => {
         const k = { hash, mime, baytlar };
-        const tuval = await kayittanTuval(k);
+        let acilan;
+        try {
+          // aynı video zaten oynuyorsa yenisini açma
+          const eski = this.oyun.video;
+          acilan = eski && !eski.kapandi && this.oyun.gorsel && this.oyun.gorsel.hash === hash ? { tuval: eski.kare, vk: eski } : await kayittanAc(k);
+        } catch (e) {
+          this.oyun.ipucu(M.videoOkunamadi, 6000);
+          return;
+        }
         gorselDeposu.koy({ hash, mime, baytlar });
         oturumDeposu.koy(`cy:gorsel:${this.odaId}`, hash);
-        this.oyun.gorselAyarla(hash, tuval);
+        this.oyun.videoAyarla(acilan.vk);
+        this.oyun.gorselAyarla(hash, acilan.tuval);
         this.oda.gorselHash = hash;
         this.oda.oturum.istekGonder({ tur: 'gorselHazir', hash });
         this.aktarimOrani = 1;
@@ -629,7 +668,9 @@ class Oda {
       const k = await gorselDeposu.al(onceki);
       if (k) {
         try {
-          this.oyun.gorselAyarla(k.hash, await kayittanTuval(k));
+          const { tuval, vk } = await kayittanAc(k);
+          this.oyun.videoAyarla(vk);
+          this.oyun.gorselAyarla(k.hash, tuval);
           this.oda.gorselHash = k.hash;
         } catch (e) {
           /* açılamadıysa yeniden gelir */
@@ -695,8 +736,8 @@ class Oda {
       const oran = Math.round((this.aktarimOrani || 0) * 100);
       if (this.rol === 'host') {
         const bagli = Object.entries(d.oyuncular).some(([id, p]) => id !== this.oyuncuId && p.bagli);
-        yazi.textContent = !bagli ? M.arkadasBekleniyor : oran >= 100 ? M.arkadasGorselBekliyor : M.gorselGidiyor(oran);
-      } else yazi.textContent = this.oyun.gorselHazirMi() ? M.arkadasGorselBekliyor : M.gorselGeliyor(oran);
+        yazi.textContent = !bagli ? M.arkadasBekleniyor : oran >= 100 ? M.arkadasGorselBekliyor : d.yapboz.video ? M.videoGidiyor(oran) : M.gorselGidiyor(oran);
+      } else yazi.textContent = this.oyun.gorselHazirMi() ? M.arkadasGorselBekliyor : d.yapboz.video ? M.videoGeliyor(oran) : M.gorselGeliyor(oran);
       cubuk.hidden = false;
       cubuk.firstElementChild.style.width = `${oran}%`;
     } else if (d.asama === 'oyun' && d.sure && d.sure.durdu) {
@@ -719,7 +760,7 @@ class Oda {
       }
     } else if (d.yapboz && !this.oyun.gorselHazirMi()) {
       goster = true;
-      yazi.textContent = this.rol === 'host' ? M.gorselBulunamadi : M.gorselGeliyor(Math.round((this.aktarimOrani || 0) * 100));
+      yazi.textContent = this.rol === 'host' ? M.gorselBulunamadi : (d.yapboz.video ? M.videoGeliyor : M.gorselGeliyor)(Math.round((this.aktarimOrani || 0) * 100));
     }
     k.hidden = !goster;
     // bitti yazısı resmin üstünde değil, altında dursun

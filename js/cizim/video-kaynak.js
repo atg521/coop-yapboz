@@ -28,13 +28,21 @@ export class VideoKaynak {
     const gen = Math.round(v.videoWidth * k);
     const yuk = Math.round(v.videoHeight * k);
     const vk = new VideoKaynak(v, tuvalOlustur(gen, yuk), adres !== kaynak ? adres : null);
+    vk.adres = adres;
     vk.ciz();
+    // tarayıcının kaydettiği videoda süre bilgisi olmayabilir (MediaRecorder); döngü her durumda başa sarsın
+    v.addEventListener('ended', () => {
+      if (vk.durduruldu || vk.kapandi) return;
+      v.currentTime = 0;
+      v.play().catch(() => {});
+    });
     try {
       await v.play();
     } catch (e) {
       // kendiliğinden oynatma engellendiyse ilk dokunuşta oynar
       const bir = () => {
-        v.play().catch(() => {});
+        // oyuncu hareketi kapattıysa oynatma
+        if (!vk.durduruldu && !vk.kapandi) v.play().catch(() => {});
         window.removeEventListener('pointerdown', bir);
       };
       window.addEventListener('pointerdown', bir);
@@ -63,7 +71,28 @@ export class VideoKaynak {
   guncelle() {
     const v = this.video;
     if (v.currentTime >= AYARLAR.video.enUzun) v.currentTime = 0;
+    // sonunda takılıp kaldıysa (süre bilgisi olmayan kayıtta döngü ve "bitti" olayı gelmeyebilir) başa sar
+    const simdi = performance.now();
+    if (v.currentTime !== this.sonZaman || v.paused || this.durduruldu) this.degisti = simdi;
+    else if (this.degisti && simdi - this.degisti > 700 && v.currentTime > 0.5) {
+      this.degisti = simdi;
+      v.currentTime = 0;
+      v.play().catch(() => {});
+    }
     const yeniZaman = v.currentTime !== this.sonZaman;
+    // veri gelmeden takılı kaldıysa (yük altında tarayıcı oynatıcıyı askıya alabiliyor) kaynağı yeniden yükle
+    if (v.readyState < 2 && !v.paused) {
+      if (!this.takildi) this.takildi = simdi;
+      else if (simdi - this.takildi > 3000) {
+        this.takildi = simdi;
+        this.yeniden = (this.yeniden || 0) + 1;
+        const t = v.currentTime;
+        v.src = this.adres;
+        v.load();
+        v.currentTime = t < 1 ? 0 : t;
+        v.play().catch(() => {});
+      }
+    } else this.takildi = 0;
     if (!this.yeni && !yeniZaman) return false;
     if (v.readyState < 2) return false;
     this.ciz();

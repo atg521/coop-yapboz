@@ -37,7 +37,8 @@ Son güncelleme: 2026-12-24 ~18:30 (TR)
 - **Canlı el (24 Aralık):** el modeli her karede WebGL ile çiziliyor, yaylı bilek, sırayla kapanan parmaklar, savrulma, kolsuz manşet; normal oyunda da. Ayar çubukları deneme modunda. WebGL yoksa eller basit resimle çizilir. KARARLAR 83-95.
 - Testler: `npm test` (112 test). Çarpma görüntüleri: `node test/gorsel/carpma-dizi.mjs`. Gerçek tarayıcı gereken kontroller: `node test/gorsel/canli-el-dizi.mjs` (deneme modunda el kareleri), `node test/gorsel/arayuz-kontrol.mjs` (düğmeler, dört ekran boyu), `ADET=60 node test/gorsel/iki-oyuncu-dizi.mjs` (iki oyunculu oyun, iki ekran). Görüntü dizileri: `node test/gorsel/paket1-dizi.mjs`, `paket2-dizi.mjs`, `paket3-dizi.mjs`.
 
-- Hareketli yapboz, 1. adım (yalnız deneme modu): örnek video (çiçek) ya da kendi videon; KARARLAR 126-129.
+- Hareketli yapboz normal oyunda: lobide "Video seç", oyunda "Hareket: açık/kapalı"; KARARLAR 126-129, 147-151.
+- Büyük mesajlar bölünüp gidiyor (150 parçada arkadaşın kopması düzeldi); KARARLAR 150.
 - El ele (avuç açma), normal oyunda: boş yere iki kez basıp basılı tut; KARARLAR 130-133, 139.
 - Bak ne buldum, normal oyunda: parça tutarken boşluk ya da ikinci parmak basılı; KARARLAR 134-135, 139.
 - Karanlık masa: lobide oda seçeneği (varsayılan kapalı), denemede Masa: Karanlık; KARARLAR 137-139.
@@ -45,7 +46,6 @@ Son güncelleme: 2026-12-24 ~18:30 (TR)
 - Ortak şarkı: lobide oda seçeneği (varsayılan kapalı), denemede Şarkı; YouTube bağlantısı, iki ekranda aynı yer; KARARLAR 143-146.
 
 ## Sıradaki
-- Hareketli yapboz 2. adım (arkadaşa gönderme, iki ekranda aynı anda oynama, kaldığın yerden devam, bitiş anı, paylaşılmış parçalar ve rastgele fotoğrafla birlikte) denemeyi beğenmesine bağlı.
 - 1., 2. ve 3. paketin gerçek tarayıcıda iki kişiyle denenmesi.
 - 3. aşamanın 4. paketi (PLAN-3; yerel taslak) ayrı onay bekler.
 
@@ -53,7 +53,7 @@ Son güncelleme: 2026-12-24 ~18:30 (TR)
 - Kararsız testler (27 Aralık): tam çalıştırmada arada "deneme modu ... elime vurur", "1. paket arayüzde" ve "rastgele fotoğraf: bir kişinin en çok fotoğrafı sınırlı" düşüyor; tek başına hep geçiyorlar, tam çalıştırma da çoğu kez geçiyor (158/158). Yük altında zamanlamaya bağlı görünüyor; nedeni bulunmadı.
 - Ortak şarkı gerçek YouTube oynatıcısıyla hiç denenmedi (bu ortamdan YouTube açılmıyor); sahte oynatıcıyla denendi (KARARLAR 146).
 - Sahte parçalar gerçek telefonda ve iki ayrı ağda denenmedi; iki profilli denemede atışlar sayfanın içinden işaretçi olaylarıyla yapıldı (tek başına denemede gerçek fare ve dokunma olaylarıyla oldu).
-- Hareketli yapboz gerçek ekran kartında denenmedi (ölçüm ekran kartı olmayan ortamda: 60 parçada saniyede 19 kare, 150'de 11). Telefon videolarının bazı biçimleri (iPhone HEVC) Chrome'da açılmayabilir; açılmazsa "Video açılamadı" yazar.
+- Hareketli yapboz gerçek ekran kartında ve gerçek telefonda denenmedi (ekran kartı olmayan ortamda iki tarayıcıyla 60-150 parçada saniyede 8-10 kare, fotoğrafla 16-20). İki ekranda videolar aynı karede değil, her biri kendi başına döner. Telefon videolarının bazı biçimleri (iPhone HEVC) Chrome'da açılmayabilir; açılmazsa "Video açılamadı" yazar.
 - Bu ortamda tarayıcı yok: DOM akışı happy-dom ile, çizim napi-rs/canvas ile denendi. Gerçek tarayıcıda bağlantı, el boyu ve senkron denendi (iyi).
 - Dokunmatik (iki parmak, ikinci parmakla döndürme) gerçek cihazda denenmedi.
 - Parça sayısı görselin en-boy oranına göre yakın bir ızgara olur (4:3'te 60 → 63).

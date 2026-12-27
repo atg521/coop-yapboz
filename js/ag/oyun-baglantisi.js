@@ -32,6 +32,8 @@ export function kalicidanAc(kayit) {
     g.t = null;
     g.t2 = null;
   }
+  // ortak şarkı: kaldığı yerde durur
+  if (d.sarki) d.sarki = { ...d.sarki, oynuyor: false };
   return d;
 }
 

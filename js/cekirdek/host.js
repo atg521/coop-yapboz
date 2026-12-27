@@ -193,6 +193,12 @@ export class HostMantik {
     d.elele = null;
     d.eleleAcan = null;
     d.sinek = null;
+    // ortak şarkı: kısa bir kopukluktan sonra çalmaya devam eder (yeni saatle), uzunsa durur
+    if (d.sarki && d.sarki.oynuyor) {
+      const ara = typeof d.sarki.duvar === 'number' ? Date.now() - d.sarki.duvar : Infinity;
+      if (ara >= 0 && ara < 10 * 60e3) d.sarki = { ...d.sarki, konum: Math.round((d.sarki.konum + ara / 1000) * 100) / 100, an: Math.round(this.saat()), duvar: Date.now() };
+      else d.sarki = { ...d.sarki, oynuyor: false };
+    }
     if (d.asama === 'oyun') this.sinekPlanla(aralikta(this.srnd, SN.ilk));
   }
 
@@ -391,7 +397,7 @@ export class HostMantik {
     const d = this.durum;
     if (!d.oyuncular[oid] || !d.oyuncular[oid].bagli) return;
     // eski yapboza ait istek (yeni yapboz başlamadan yola çıkmış): yok say
-    if (ist.yn !== undefined && ist.yn !== d.yapbozNo && ist.tur !== 'gorselHazir' && ist.tur !== 'ayar') {
+    if (ist.yn !== undefined && ist.yn !== d.yapbozNo && ist.tur !== 'gorselHazir' && ist.tur !== 'ayar' && !String(ist.tur).startsWith('sarki')) {
       if (ist.tur === 'tut') this.ozel(oid, { t: 'ret', no: ist.no, g: ist.g });
       return;
     }
@@ -490,6 +496,24 @@ export class HostMantik {
         if (['kapali', 'az', 'cok'].includes(ist.sakaSeviye)) this.olay({ tip: 'ayar', sakaSeviye: ist.sakaSeviye });
         break;
       }
+      case 'sarkiAc': {
+        // ortak şarkı: yalnız oda seçeneği açıksa; kimlik YouTube'un 11 karakterlik video kimliği
+        if (!d.yapboz || !d.yapboz.sarki || typeof ist.id !== 'string' || !/^[A-Za-z0-9_-]{11}$/.test(ist.id)) break;
+        const no = ((d.sarki && d.sarki.no) || 0) + 1;
+        const konum = sonlu(ist.konum) ? Math.max(0, Math.min(36000, ist.konum)) : 0;
+        this.olay({ tip: 'sarki', sarki: { id: ist.id, no, oynuyor: false, konum, an: Math.round(this.saat()), duvar: Date.now(), o: oid } });
+        break;
+      }
+      case 'sarkiDurum': {
+        const s = d.sarki;
+        if (!s || !d.yapboz || !d.yapboz.sarki || ist.sn !== s.no || !sonlu(ist.konum)) break;
+        const konum = Math.max(0, Math.min(36000, ist.konum));
+        this.olay({ tip: 'sarki', sarki: { id: s.id, no: s.no, oynuyor: !!ist.oynuyor, konum, an: Math.round(this.saat()), duvar: Date.now(), o: oid } });
+        break;
+      }
+      case 'sarkiKapat':
+        if (d.sarki) this.olay({ tip: 'sarki', sarki: null, o: oid });
+        break;
       case 'yuzuk': {
         // oyuncunun elindeki yüzük (yalnız görünüş)
         const v = ['yok', 'altin', 'gumus'].includes(ist.yuzuk) ? ist.yuzuk : null;
@@ -2037,8 +2061,8 @@ export class HostMantik {
     });
   }
 
-  yeniYapboz({ tohum, sutun, satir, gen, yuk, gorselHash, adet, donuk, paylasim, gizli, karanlik, sahte }) {
-    const kur = yapbozKur({ tohum, sutun, satir, gen, yuk, gorselHash, adet, donuk, paylasim, gizli, karanlik, sahte });
+  yeniYapboz({ tohum, sutun, satir, gen, yuk, gorselHash, adet, donuk, paylasim, gizli, karanlik, sahte, sarki }) {
+    const kur = yapbozKur({ tohum, sutun, satir, gen, yuk, gorselHash, adet, donuk, paylasim, gizli, karanlik, sahte, sarki });
     this.gorselHazir = {};
     this.bekleyenTut.clear();
     this.ayrilma.clear();

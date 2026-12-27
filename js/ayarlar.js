@@ -211,6 +211,11 @@ export const AYARLAR = {
   // kaldırır; iki ekranda da el ve parça büyür (buyut kat), bırakınca iner. Yalnız görüntü: parça
   // tutulduğu yerde kalır. Normal oyunda da açık. sure: kalkma ve inme (ms); parmak: ikinci
   // parmak bu kadar ms basılı kalırsa kaldırma sayılır (daha kısa dokunuş eskisi gibi döndürür).
+  // Ortak şarkı (oda seçeneği): YouTube'un kendi oynatıcısı (IFrame API). Oynatıcı en az 200 × 200 (YouTube
+  // kuralı). fark: bu kadar saniye ayrıysa sarılır; sarma: oyuncunun bu kadar saniye sardığı bildirilir; kayma:
+  // çalarken iki ekran bu kadar ayrılırsa düzeltilir; sustur: odadan gelen durum uygulanırken oynatıcının
+  // olayları bu kadar ms oyuncudan sayılmaz; engelSure: bu kadar ms içinde çalmazsa "dokun" yazar.
+  sarki: { varsayilan: false, apiAdresi: 'https://www.youtube.com/iframe_api', gen: 220, yuk: 200, fark: 1, sarma: 2.5, kayma: 1.5, sustur: 1500, engelSure: 2500, denetim: 2000 },
   // Sahte parçalar: masaya aynı resmin aynalanmış bir yerinden kesilmiş birkaç parça karışır (biçimleri gerçek
   // parçaların kopyası). Hiçbir yere oturmaz, hiçbir şeyle birleşmez; masanın kenarından dışarı fırlatılınca
   // oyundan çıkar. Sayaç ve bitiş yalnız gerçek parçaları sayar. Sayı: gerçek parça sayısının oran katı.

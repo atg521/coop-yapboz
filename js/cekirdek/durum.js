@@ -22,6 +22,7 @@ export function bosDurum() {
     elele: null, // [a, b]  el ele tutuşan iki oyuncu (görüntü)
     eleleAcan: null, // avuç açmada avucunu açan (a ya da b)
     sinek: null, // { x, y }  masadaki sinek (görüntü)
+    sarki: null, // ortak şarkı: { id, no, oynuyor, konum, an } (ortak-sarki.js)
     sira: 0,
   };
 }
@@ -113,7 +114,7 @@ export function sahteGrupMu(d, g) {
   return !!(g && d.yapboz && g.p.some((pid) => pid >= d.yapboz.adet));
 }
 
-export function yapbozKur({ tohum, sutun, satir, gen, yuk, gorselHash, adet, donuk, paylasim, gizli, karanlik, sahte }) {
+export function yapbozKur({ tohum, sutun, satir, gen, yuk, gorselHash, adet, donuk, paylasim, gizli, karanlik, sahte, sarki }) {
   const pw = gen / sutun;
   const ph = yuk / satir;
   const s = Math.min(pw, ph);
@@ -203,7 +204,7 @@ export function yapbozKur({ tohum, sutun, satir, gen, yuk, gorselHash, adet, don
     parcaGrup.push(id);
   }
   return {
-    yapboz: { tohum, sutun, satir, gen, yuk, pw, ph, s, gorselHash, adet, masa, donuk: !!donuk, ...(sahip ? { sahip } : {}), ...(gizli ? { gizli: true } : {}), ...(karanlik ? { karanlik: true } : {}), ...(k ? { sahte: sahteler } : {}) },
+    yapboz: { tohum, sutun, satir, gen, yuk, pw, ph, s, gorselHash, adet, masa, donuk: !!donuk, ...(sahip ? { sahip } : {}), ...(gizli ? { gizli: true } : {}), ...(karanlik ? { karanlik: true } : {}), ...(k ? { sahte: sahteler } : {}), ...(sarki ? { sarki: true } : {}) },
     gruplar,
     parcaGrup,
   };
@@ -273,6 +274,9 @@ export function olayUygula(d, o) {
       g.y = o.y;
       break;
     }
+    case 'sarki':
+      d.sarki = o.sarki ? { ...o.sarki } : null;
+      break;
     case 'sahteCikti': {
       // sahte parça masadan düştü: oyundan çıkar
       const g = d.gruplar[o.g];

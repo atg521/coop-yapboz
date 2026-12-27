@@ -15,6 +15,7 @@ import { SinekGorunumu } from '../cizim/sinek.js';
 import { KelebekGorunumu } from '../cizim/kelebek.js';
 import { KarincaGorunumu } from '../cizim/karinca.js';
 import { ses } from '../ses/ses.js';
+import { SarkiPaneli } from './ortak-sarki.js';
 
 const $ = (id) => document.getElementById(id);
 const UST = 48; // üst çubuk yüksekliği
@@ -111,6 +112,7 @@ export class OyunEkrani {
 
   durdur() {
     this.calisiyor = false;
+    if (this.sarki) this.sarki.guncelle({ yapboz: null });
     clearInterval(this.bostaSayac);
   }
 
@@ -1457,6 +1459,17 @@ export class OyunEkrani {
     this.yuzukEsitle();
     this.ipucuGuncelle(simdi);
     this.sayacGuncelle(d);
+    this.sarkiGuncelle(d);
+  }
+
+  // ortak şarkı paneli (oda seçeneği açıksa)
+  sarkiGuncelle(d) {
+    if (!this.sarki) {
+      if (!d.yapboz || !d.yapboz.sarki || !$('sarki-paneli')) return;
+      const ot = this.oda.oturum;
+      this.sarki = new SarkiPaneli({ M, gonder: (ist) => ot.istekGonder(ist), zaman: () => ot.zamanDamgasi() });
+    }
+    this.sarki.guncelle(d);
   }
 
   yuzukYaz() {

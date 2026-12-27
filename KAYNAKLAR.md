@@ -99,3 +99,7 @@ ARASTIRMA.md'de linkleriyle. Kod kopyalanmadı (Puzz GPL, diğerlerinin lisansı
 
 ## Hareketli yapboz (örnek video)
 - `assets/video/cicek.webm`, `assets/video/cicek.mp4`: açan bir çiçeğin gerçek hızlandırılmış çekimi. MDN'in örnek deposundan (mdn/interactive-examples, `live-examples/media/cc0-videos/flower.webm` ve `flower.mp4`; https://github.com/mdn/interactive-examples/tree/main/live-examples/media/cc0-videos). Klasör yalnız CC0 videoları tutar; deponun lisansı CC0 1.0 Universal. Ses izi çıkarıldı, görüntüye dokunulmadı.
+
+## Ortak şarkı (oda seçeneği)
+- YouTube IFrame Player API (`https://www.youtube.com/iframe_api`), Google'ın kendi betiği: repoya konmaz, oyun açıkken YouTube'dan yüklenir, YouTube'un kendi oynatıcısını gösterir. Video ve ses YouTube'dan, oyunla gitmez. Kurallar: YouTube API Services Terms of Service ve Required Minimum Functionality (https://developers.google.com/youtube/terms/required-minimum-functionality): oynatıcı en az 200 × 200 ve görünür, üstüne hiçbir şey konmaz, oynatıcı değiştirilmez, kendiliğinden oynatma yalnız görünürken. API başvurusu: https://developers.google.com/youtube/iframe_api_reference (hata kodları 2, 5, 100, 101, 150, 153).
+- `test/yardimci/sahte-youtube.js`: bu repoda yazıldı, yalnız tarayıcı denemelerinde YouTube'un yerine geçen sahte oynatıcı; oyunla gitmez.

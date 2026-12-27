@@ -636,3 +636,63 @@ dialog form {
   box-shadow: none;
   background: transparent;
 }
+
+/* ortak şarkı: YouTube oynatıcısı en az 200 × 200 ve görünür olmalı (YouTube kuralı); üstüne hiçbir şey binmesin
+   diye büyütülmüş resmin ve kaplamanın da üstünde. Geniş ekranda sağ sütunda, dar ekranda sol üstte. */
+.sarki-paneli {
+  position: absolute;
+  right: 12px;
+  bottom: 64px;
+  z-index: 40;
+  width: 228px;
+  background: var(--kart);
+  border: 1px solid var(--cizgi);
+  border-radius: 10px;
+  padding: 4px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.sarki-paneli[hidden] {
+  display: none;
+}
+.sarki-satir {
+  display: flex;
+  gap: 4px;
+}
+.sarki-satir input {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  padding: 6px 8px;
+  border: 1px solid var(--cizgi);
+  border-radius: 6px;
+}
+.sarki-durum {
+  margin: 0;
+  font-size: 13px;
+  color: var(--hata);
+}
+.sarki-yer {
+  width: 220px;
+  min-height: 200px;
+  align-self: center;
+}
+.sarki-yer iframe {
+  display: block;
+  width: 220px;
+  height: 200px;
+  border: 0;
+}
+.sarki-kaldir {
+  font-size: 13px;
+}
+@media (max-width: 700px) {
+  .sarki-paneli {
+    right: auto;
+    left: 8px;
+    bottom: auto;
+    top: 56px;
+  }
+}

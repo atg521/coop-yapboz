@@ -71,6 +71,12 @@
             <button data-p="0">Kapalı</button>
           </div>
           <p class="kucuk">Açıkken parçaların yarısını yalnız sen, yarısını yalnız arkadaşın tutabilir. Birleşen parçaları ikiniz de tutarsınız.</p>
+          <h2>Ortak şarkı</h2>
+          <div id="sarki-secim" class="secim">
+            <button data-m="1">Açık</button>
+            <button data-m="0">Kapalı</button>
+          </div>
+          <p class="kucuk">Açıkken oyunda bir YouTube bağlantısı yapıştırabilirsiniz. Şarkı ikinizde de aynı yerden çalar. Oynatma, durdurma ve sarma ikinizde de olur.</p>
           <h2>Sahte parçalar</h2>
           <div id="sahte-secim" class="secim">
             <button data-s="1">Açık</button>
@@ -153,6 +159,15 @@
         <button data-k="beslik">Beşlik</button>
       </div>
       <p id="alt-ipucu" class="alt-ipucu"></p>
+      <div id="sarki-paneli" class="sarki-paneli" hidden>
+        <div class="sarki-satir">
+          <input id="sarki-link" type="text" inputmode="url" autocomplete="off" placeholder="YouTube bağlantısı" />
+          <button id="sarki-ac">Aç</button>
+        </div>
+        <p id="sarki-durum" class="sarki-durum" hidden></p>
+        <div id="sarki-yer" class="sarki-yer" hidden></div>
+        <button id="sarki-kaldir" class="sarki-kaldir" hidden>Şarkıyı kaldır</button>
+      </div>
       <div id="deneme-paneli" class="deneme-paneli" hidden>
         <p><b>İkinci el</b></p>
         <button id="de-gel" title="İkinci el senin elinin yanına gelir">1 Yanıma gel</button>
@@ -171,6 +186,7 @@
         <input id="de-video-dosya" type="file" accept="video/*" hidden />
         <span id="de-video-olcum" class="kucuk" hidden></span>
         <label>Rastgele <select id="de-rastgele"><option value="0">Kapalı</option><option value="1">Açık</option></select></label>
+        <label>Şarkı <select id="de-sarki"><option value="0">Kapalı</option><option value="1">Açık</option></select></label>
         <label>Sahte <select id="de-sahte"><option value="0">Kapalı</option><option value="1">Açık</option></select></label>
         <label>Masa <select id="de-karanlik"><option value="0">Aydınlık</option><option value="1">Karanlık</option></select></label>
         <label>Paylaşılmış <select id="de-paylasim"><option value="0">Kapalı</option><option value="1">Açık</option></select></label>

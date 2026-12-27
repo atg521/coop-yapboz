@@ -36,7 +36,16 @@ export function parcaResimleri({ kesim, gorsel, olcek, canvasOlustur, yollar }) 
     // saydam görsellerde karton rengi görünsün
     c.fillStyle = '#f3ede2';
     c.fillRect(p.kutu.x, p.kutu.y, p.kutu.w, p.kutu.h);
-    c.drawImage(gorsel, 0, 0, kesim.gen, kesim.yuk);
+    if (p.sahte) {
+      // sahte parça: resim yatay aynalanır, (u, v) noktası parçanın ortasına gelir
+      const fx = p.x + kesim.pw / 2;
+      const fy = p.y + kesim.ph / 2;
+      c.save();
+      c.translate(fx + p.sahte.u, fy - p.sahte.v);
+      c.scale(-1, 1);
+      c.drawImage(gorsel, 0, 0, kesim.gen, kesim.yuk);
+      c.restore();
+    } else c.drawImage(gorsel, 0, 0, kesim.gen, kesim.yuk);
     // kabartma: içten açık kenar (sol üst) ve koyu kenar (sağ alt)
     const ince = 1 / k;
     c.lineWidth = 3.2 * ince;

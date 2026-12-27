@@ -41,6 +41,7 @@ Son güncelleme: 2026-12-24 ~18:30 (TR)
 - El ele (avuç açma), normal oyunda: boş yere iki kez basıp basılı tut; KARARLAR 130-133, 139.
 - Bak ne buldum, normal oyunda: parça tutarken boşluk ya da ikinci parmak basılı; KARARLAR 134-135, 139.
 - Karanlık masa: lobide oda seçeneği (varsayılan kapalı), denemede Masa: Karanlık; KARARLAR 137-139.
+- Sahte parçalar: lobide oda seçeneği (varsayılan kapalı), denemede Sahte; kenardan atılınca oyundan çıkar; KARARLAR 140-142.
 
 ## Sıradaki
 - Hareketli yapboz 2. adım (arkadaşa gönderme, iki ekranda aynı anda oynama, kaldığın yerden devam, bitiş anı, paylaşılmış parçalar ve rastgele fotoğrafla birlikte) denemeyi beğenmesine bağlı.
@@ -48,6 +49,7 @@ Son güncelleme: 2026-12-24 ~18:30 (TR)
 - 3. aşamanın 4. paketi (PLAN-3; yerel taslak) ayrı onay bekler.
 
 ## Bilinen sorunlar ve riskler
+- Sahte parçalar gerçek telefonda ve iki ayrı ağda denenmedi; iki profilli denemede atışlar sayfanın içinden işaretçi olaylarıyla yapıldı (tek başına denemede gerçek fare ve dokunma olaylarıyla oldu).
 - Hareketli yapboz gerçek ekran kartında denenmedi (ölçüm ekran kartı olmayan ortamda: 60 parçada saniyede 19 kare, 150'de 11). Telefon videolarının bazı biçimleri (iPhone HEVC) Chrome'da açılmayabilir; açılmazsa "Video açılamadı" yazar.
 - Bu ortamda tarayıcı yok: DOM akışı happy-dom ile, çizim napi-rs/canvas ile denendi. Gerçek tarayıcıda bağlantı, el boyu ve senkron denendi (iyi).
 - Dokunmatik (iki parmak, ikinci parmakla döndürme) gerçek cihazda denenmedi.

@@ -130,6 +130,8 @@ export const M = {
   avucActin: 'Avucunu açtın. Arkadaşın elini avucuna getirirse el ele tutuşursunuz.',
   denemeAvucAc: '9 Avucunu aç',
   denemeAvucKapat: '9 Avucunu kapat',
+  sahteAttin: 'Sahte parçayı masadan attın.',
+  arkadasSahteAtti: 'Arkadaşın sahte bir parçayı masadan attı.',
   kaldirdin: 'Parçayı kaldırdın, arkadaşın da büyük görüyor. Bırakınca iner.',
   arkadasKaldirdi: 'Arkadaşın bir parçayı kaldırıp gösteriyor.',
   denemeKaldir: 'Parçayı kaldır',

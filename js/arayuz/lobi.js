@@ -31,6 +31,7 @@ export class Lobi {
     this.donuk = AYARLAR.yapboz.donukVarsayilan;
     this.paylasim = AYARLAR.paylasim.varsayilan;
     this.karanlik = AYARLAR.karanlik.varsayilan;
+    this.sahte = AYARLAR.sahte.varsayilan;
     // rastgele fotoğraf: oda kuranın eklediği fotoğraflar (hazırlanmış, gorsel ile aynı biçim) ve arkadaşınkiler
     this.rastgele = AYARLAR.rastgele.varsayilan;
     this.havuz = [];
@@ -114,6 +115,12 @@ export class Lobi {
         this.guncelle();
       };
     }
+    for (const b of $('sahte-secim').querySelectorAll('button')) {
+      b.onclick = () => {
+        this.sahte = b.dataset.s === '1';
+        this.guncelle();
+      };
+    }
     for (const b of $('karanlik-secim').querySelectorAll('button')) {
       b.onclick = () => {
         this.karanlik = b.dataset.k === '1';
@@ -123,12 +130,12 @@ export class Lobi {
     $('basla').onclick = () => {
       if (this.rastgele) {
         if (!this.rastgeleHazir() || !this.arkadasBagli) return;
-        this.onBasla({ rastgele: true, adet: this.adet, saka: this.saka, donuk: this.donuk, paylasim: this.paylasim, karanlik: this.karanlik, tohum: this.tohum });
+        this.onBasla({ rastgele: true, adet: this.adet, saka: this.saka, donuk: this.donuk, paylasim: this.paylasim, karanlik: this.karanlik, sahte: this.sahte, tohum: this.tohum });
         this.tohum = yeniTohum();
         return;
       }
       if (!this.gorsel || !this.arkadasBagli) return;
-      this.onBasla({ gorsel: this.gorsel, adet: this.adet, saka: this.saka, donuk: this.donuk, paylasim: this.paylasim, karanlik: this.karanlik, tohum: this.tohum, duzen: this.duzen });
+      this.onBasla({ gorsel: this.gorsel, adet: this.adet, saka: this.saka, donuk: this.donuk, paylasim: this.paylasim, karanlik: this.karanlik, sahte: this.sahte, tohum: this.tohum, duzen: this.duzen });
       this.tohum = yeniTohum();
     };
     $('lobi-baglanti').onclick = onBaglantiTesti;
@@ -246,8 +253,8 @@ export class Lobi {
       for (const b of $('parca-secim').querySelectorAll('button')) b.classList.toggle('secili', Number(b.dataset.n) === this.adet);
       for (const b of $('donme-secim').querySelectorAll('button')) b.classList.toggle('secili', (b.dataset.d === '1') === this.donuk);
       for (const b of $('paylasim-secim').querySelectorAll('button')) b.classList.toggle('secili', (b.dataset.p === '1') === this.paylasim);
-    for (const b of $('karanlik-secim').querySelectorAll('button')) b.classList.toggle('secili', (b.dataset.k === '1') === this.karanlik);
       for (const b of $('karanlik-secim').querySelectorAll('button')) b.classList.toggle('secili', (b.dataset.k === '1') === this.karanlik);
+      for (const b of $('sahte-secim').querySelectorAll('button')) b.classList.toggle('secili', (b.dataset.s === '1') === this.sahte);
       const hazir = this.rastgeleHazir();
       $('basla').disabled = !hazir || !this.arkadasBagli;
       $('basla-ipucu').textContent = !hazir ? M.baslaFotoYok(AYARLAR.rastgele.enAz) : !this.arkadasBagli ? M.baslaIpucu : '';
@@ -259,6 +266,7 @@ export class Lobi {
     for (const b of $('donme-secim').querySelectorAll('button')) b.classList.toggle('secili', (b.dataset.d === '1') === this.donuk);
     for (const b of $('paylasim-secim').querySelectorAll('button')) b.classList.toggle('secili', (b.dataset.p === '1') === this.paylasim);
     for (const b of $('karanlik-secim').querySelectorAll('button')) b.classList.toggle('secili', (b.dataset.k === '1') === this.karanlik);
+    for (const b of $('sahte-secim').querySelectorAll('button')) b.classList.toggle('secili', (b.dataset.s === '1') === this.sahte);
     const g = this.gorsel;
     const on = $('onizleme');
     if (g) {

@@ -105,11 +105,28 @@ export function sahipKilidi(d, oid, gid) {
   return Object.entries(d.oyuncular).some(([k, p]) => p.bagli && oyuncuTarafi(d, k) === s);
 }
 
-export function yapbozKur({ tohum, sutun, satir, gen, yuk, gorselHash, adet, donuk, paylasim, gizli, karanlik }) {
+// sahte parça: kimliği gerçek parça sayısından büyük (ızgarada tahtanın altındaki satırlarda durur)
+export function sahteMi(yb, pid) {
+  return !!(yb && pid >= yb.adet);
+}
+export function sahteGrupMu(d, g) {
+  return !!(g && d.yapboz && g.p.some((pid) => pid >= d.yapboz.adet));
+}
+
+export function yapbozKur({ tohum, sutun, satir, gen, yuk, gorselHash, adet, donuk, paylasim, gizli, karanlik, sahte }) {
   const pw = gen / sutun;
   const ph = yuk / satir;
   const s = Math.min(pw, ph);
   const rnd = rastgeleUret((tohum ^ 0x9e3779b9) >>> 0);
+  // sahte parçalar: sayı ve her birinin biçim kaynağı (gerçek bir parça) ile resimdeki yeri (aynalanmış)
+  const S = AYARLAR.sahte;
+  const k = sahte ? Math.max(S.enAz, Math.min(S.enCok, Math.round(adet * S.oran))) : 0;
+  const srnd = rastgeleUret((tohum ^ 0x51ed270b) >>> 0);
+  const sahteler = [];
+  for (let j = 0; j < k; j++) {
+    sahteler.push({ p: adet + j, k: Math.floor(srnd() * adet), u: yuvarla((0.15 + 0.7 * srnd()) * gen), v: yuvarla((0.15 + 0.7 * srnd()) * yuk) });
+  }
+  const N = adet + k;
   const hucreW = pw * 1.32;
   const hucreH = ph * 1.32;
   const bosluk = 0.35 * s;
@@ -135,7 +152,7 @@ export function yapbozKur({ tohum, sutun, satir, gen, yuk, gorselHash, adet, don
         if (!kesisir) hucreler.push([x + hucreW / 2, y + hucreH / 2]);
       }
     }
-    if (hucreler.length >= adet) break;
+    if (hucreler.length >= N) break;
     H *= 1.06;
   }
   karistir(hucreler, rnd);
@@ -143,22 +160,25 @@ export function yapbozKur({ tohum, sutun, satir, gen, yuk, gorselHash, adet, don
   // arkadaşınkiler sağında başlar (kullanılan hücreler soldan sağa sıralanıp ikiye bölünür)
   let sahip = null;
   if (paylasim) {
-    const sira = [...Array(adet).keys()];
+    const sira = [...Array(N).keys()];
     karistir(sira, rnd);
-    sahip = new Array(adet).fill(1);
-    for (let i = 0; i < Math.ceil(adet / 2); i++) sahip[sira[i]] = 0;
-    const kullanilan = hucreler.slice(0, adet).sort((p, q) => p[0] - q[0] || p[1] - q[1]);
-    const sol = kullanilan.slice(0, Math.ceil(adet / 2));
-    const sag = kullanilan.slice(Math.ceil(adet / 2));
+    sahip = new Array(N).fill(1);
+    for (let i = 0; i < Math.ceil(N / 2); i++) sahip[sira[i]] = 0;
+    const kullanilan = hucreler.slice(0, N).sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+    const sol = kullanilan.slice(0, Math.ceil(N / 2));
+    const sag = kullanilan.slice(Math.ceil(N / 2));
     karistir(sol, rnd);
     karistir(sag, rnd);
     const yeni = [];
-    for (let id = 0; id < adet; id++) yeni.push(sahip[id] === 0 ? sol.pop() : sag.pop());
+    for (let id = 0; id < N; id++) yeni.push(sahip[id] === 0 ? sol.pop() : sag.pop());
     hucreler = yeni;
+  } else if (k) {
+    // sahteler gerçeklerin arasına karışsın (hücreler zaten karışık; yine de sona kalmasınlar)
+    karistir(hucreler, srnd);
   }
   const gruplar = {};
   const parcaGrup = [];
-  for (let id = 0; id < adet; id++) {
+  for (let id = 0; id < N; id++) {
     const c = id % sutun;
     const r = (id - c) / sutun;
     const [mxc, myc] = hucreler[id];
@@ -183,7 +203,7 @@ export function yapbozKur({ tohum, sutun, satir, gen, yuk, gorselHash, adet, don
     parcaGrup.push(id);
   }
   return {
-    yapboz: { tohum, sutun, satir, gen, yuk, pw, ph, s, gorselHash, adet, masa, donuk: !!donuk, ...(sahip ? { sahip } : {}), ...(gizli ? { gizli: true } : {}), ...(karanlik ? { karanlik: true } : {}) },
+    yapboz: { tohum, sutun, satir, gen, yuk, pw, ph, s, gorselHash, adet, masa, donuk: !!donuk, ...(sahip ? { sahip } : {}), ...(gizli ? { gizli: true } : {}), ...(karanlik ? { karanlik: true } : {}), ...(k ? { sahte: sahteler } : {}) },
     gruplar,
     parcaGrup,
   };
@@ -251,6 +271,15 @@ export function olayUygula(d, o) {
       g.s = null;
       g.x = o.x;
       g.y = o.y;
+      break;
+    }
+    case 'sahteCikti': {
+      // sahte parça masadan düştü: oyundan çıkar
+      const g = d.gruplar[o.g];
+      if (g) {
+        for (const pid of g.p) d.parcaGrup[pid] = null;
+        delete d.gruplar[o.g];
+      }
       break;
     }
     case 'elele':
@@ -471,7 +500,7 @@ export function birakmaSonucu(d, gid, x, y) {
     for (const pid of g.p) {
       for (const k of komsular(yb.sutun, yb.satir, pid)) {
         const kg = d.parcaGrup[k];
-        if (kg === gid) continue;
+        if (kg === gid || kg === null || kg === undefined || !d.gruplar[kg]) continue;
         const n = d.gruplar[kg];
         if (n.t !== null || n.r || n.zr || n.s) continue;
         // aynı açıda ve aynı ötelemedeyse birbirine oturur
@@ -488,7 +517,8 @@ export function birakmaSonucu(d, gid, x, y) {
       oturdu = d.gruplar[ana].o;
       for (const k of liste) birlesen.add(k);
     }
-    if (!oturdu && !(g.a || 0) && Math.abs(hx) < otEsik && Math.abs(hy) < otEsik) {
+    // sahte parça hiçbir yere oturmaz (komşusu da yok)
+    if (!oturdu && !(g.a || 0) && !sahteGrupMu(d, g) && Math.abs(hx) < otEsik && Math.abs(hy) < otEsik) {
       hx = 0;
       hy = 0;
       oturdu = true;
@@ -519,7 +549,8 @@ export function birakmaSonucu(d, gid, x, y) {
 }
 
 export function hepsiOturdu(d) {
-  const gs = Object.values(d.gruplar);
+  // sahte parçalar sayılmaz
+  const gs = Object.values(d.gruplar).filter((g) => !sahteGrupMu(d, g));
   return gs.length > 0 && gs.every((g) => g.o);
 }
 

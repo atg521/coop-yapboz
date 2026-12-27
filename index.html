@@ -71,6 +71,12 @@
             <button data-p="0">Kapalı</button>
           </div>
           <p class="kucuk">Açıkken parçaların yarısını yalnız sen, yarısını yalnız arkadaşın tutabilir. Birleşen parçaları ikiniz de tutarsınız.</p>
+          <h2>Sahte parçalar</h2>
+          <div id="sahte-secim" class="secim">
+            <button data-s="1">Açık</button>
+            <button data-s="0">Kapalı</button>
+          </div>
+          <p class="kucuk">Açıkken masaya bu resimde olmayan birkaç parça karışır. Hiçbir yere oturmazlar. Bulunca masanın kenarından dışarı atın.</p>
           <h2>Karanlık masa</h2>
           <div id="karanlik-secim" class="secim">
             <button data-k="1">Açık</button>
@@ -165,6 +171,7 @@
         <input id="de-video-dosya" type="file" accept="video/*" hidden />
         <span id="de-video-olcum" class="kucuk" hidden></span>
         <label>Rastgele <select id="de-rastgele"><option value="0">Kapalı</option><option value="1">Açık</option></select></label>
+        <label>Sahte <select id="de-sahte"><option value="0">Kapalı</option><option value="1">Açık</option></select></label>
         <label>Masa <select id="de-karanlik"><option value="0">Aydınlık</option><option value="1">Karanlık</option></select></label>
         <label>Paylaşılmış <select id="de-paylasim"><option value="0">Kapalı</option><option value="1">Açık</option></select></label>
         <label>Parça <select id="de-adet"><option value="60">60</option><option value="100">100</option><option value="150">150</option></select></label>

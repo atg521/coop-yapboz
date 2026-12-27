@@ -14,7 +14,7 @@ export function baglan(o) {
   return [a, b];
 }
 
-export function kur(tohum, adet = 12, ag = AG, { donuk = false, paylasim = false, karanlik = false } = {}) {
+export function kur(tohum, adet = 12, ag = AG, { donuk = false, paylasim = false, karanlik = false, sahte = false } = {}) {
   const sim = new Simulasyon(tohum);
   const kayit = { d: null };
   const host = new HostOda({ oyuncuId: 'H', saat: sim.saat, zamanla: (ms, f) => sim.zamanla(ms, f), kaydet: (d) => (kayit.d = kopya(d)) });
@@ -23,7 +23,7 @@ export function kur(tohum, adet = 12, ag = AG, { donuk = false, paylasim = false
   o.kanal = baglan(o);
   sim.ilerle(1000);
   const dz = parcaDuzeni(1600, 1200, adet);
-  host.host.yeniYapboz({ tohum: tohum * 31 + 7, sutun: dz.sutun, satir: dz.satir, gen: 1600, yuk: 1200, gorselHash: null, adet: dz.adet, donuk, paylasim, karanlik });
+  host.host.yeniYapboz({ tohum: tohum * 31 + 7, sutun: dz.sutun, satir: dz.satir, gen: 1600, yuk: 1200, gorselHash: null, adet: dz.adet, donuk, paylasim, karanlik, sahte });
   sim.ilerle(1000);
   const tik = () => {
     o.host.elGonder();
@@ -48,7 +48,10 @@ export function tutarlilik(d) {
       assert.equal(d.parcaGrup[p], Number(k));
     }
   }
-  assert.equal(gorulen.size, d.yapboz.adet);
+  // gerçek parçaların hepsi bir grupta; sahte parçalar ya grupta ya oyundan çıkmış (null)
+  for (let p = 0; p < d.yapboz.adet; p++) assert.ok(gorulen.has(p), `parça ${p} yok`);
+  for (const sp of d.yapboz.sahte || []) if (!gorulen.has(sp.p)) assert.equal(d.parcaGrup[sp.p], null);
+  assert.equal(gorulen.size, d.yapboz.adet + (d.yapboz.sahte || []).filter((sp) => gorulen.has(sp.p)).length);
 }
 
 export function ozetlerAyni(o, mesaj = '') {

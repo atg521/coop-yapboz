@@ -82,7 +82,7 @@ function tersCevir(baslangic, komutlar) {
   return sonuc;
 }
 
-export function kesimOlustur({ tohum, sutun, satir, gen, yuk }) {
+export function kesimOlustur({ tohum, sutun, satir, gen, yuk, sahte = null }) {
   const rnd = rastgeleUret(tohum);
   const pw = gen / sutun;
   const ph = yuk / satir;
@@ -178,11 +178,24 @@ export function kesimOlustur({ tohum, sutun, satir, gen, yuk }) {
       });
     }
   }
+  // sahte parçalar: biçim gerçek bir parçanın (k) kopyası, tahtanın altındaki hücresine taşınmış; resmi
+  // aynalanmış resmin (u, v) çevresi (parca-resim.js)
+  for (const sp of sahte || []) {
+    const kaynak = parcalar[sp.k];
+    const c = sp.p % sutun;
+    const r = Math.floor(sp.p / sutun);
+    const dx = c * pw - kaynak.x;
+    const dy = r * ph - kaynak.y;
+    const yol = kaynak.yol.map((k) => (k.length === 1 ? k : [k[0], ...k.slice(1).map((v, i) => v + (i % 2 ? dy : dx))]));
+    parcalar.push({ id: sp.p, sutun: c, satir: r, x: c * pw, y: r * ph, kutu: { x: kaynak.kutu.x + dx, y: kaynak.kutu.y + dy, w: kaynak.kutu.w, h: kaynak.kutu.h }, yol, sahte: { u: sp.u, v: sp.v } });
+  }
   return { tohum, sutun, satir, gen, yuk, pw, ph, s, parcalar, yatay, dikey };
 }
 
 // Komşular: id -> [komşu id]
 export function komsular(sutun, satir, id) {
+  // tahtanın dışındaki (sahte) parçanın komşusu yok
+  if (id >= sutun * satir) return [];
   const c = id % sutun;
   const r = (id - c) / sutun;
   const k = [];

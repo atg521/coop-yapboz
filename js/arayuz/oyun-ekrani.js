@@ -1081,6 +1081,9 @@ export class OyunEkrani {
         if (o.o === this.ben) this.birKez('supurdun', M.supurdun, 2600);
         else this.birKez('arkadasSupurdu', M.arkadasSupurdu, 2600);
         break;
+      case 'sahteCikti':
+        this.ipucu(o.o === this.ben ? M.sahteAttin : M.arkadasSahteAtti, 2200);
+        break;
       case 'elele':
         if (o.o.includes(this.ben)) {
           if (AYARLAR.elele.avuc) this.birKez('eleleAvuc', o.acan === this.ben ? M.eleleAcan : M.eleleGelen, 3200);
@@ -1169,7 +1172,7 @@ export class OyunEkrani {
       // kayma sesi: uzun (sert) atış daha yüksek
       ses.kayma(o.firlat.sure, Math.min(1, 0.35 + o.firlat.sure / 2600));
       this.pozUst.set(o.firlat.o, { poz: 'atan', bitis: simdi + 300 });
-      if (o.firlat.o === this.ben) this.birKez('firlattin', M.firlattin, 2600);
+      if (o.firlat.o === this.ben && !o.dusus) this.birKez('firlattin', M.firlattin, 2600);
       else this.birKez('firlatti', M.firlatti);
     }
     if (o.sonParca) return;
@@ -1235,7 +1238,7 @@ export class OyunEkrani {
     const kam = this.kam;
     const anahtar = `${d.yapbozNo}:${yb.tohum}:${yb.sutun}:${yb.satir}:${yb.gen}:${yb.yuk}`;
     if (anahtar !== this.kesimAnahtar) {
-      this.kesim = kesimOlustur({ tohum: yb.tohum, sutun: yb.sutun, satir: yb.satir, gen: yb.gen, yuk: yb.yuk });
+      this.kesim = kesimOlustur({ tohum: yb.tohum, sutun: yb.sutun, satir: yb.satir, gen: yb.gen, yuk: yb.yuk, sahte: yb.sahte || null });
       this.yollar = parcaYollari(this.kesim, Path2D);
       this.kesimAnahtar = anahtar;
       this.resimler = null;

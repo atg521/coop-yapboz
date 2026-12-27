@@ -164,7 +164,8 @@ export function kaliciKaydet(kalici, odaId, d, gecen) {
     return;
   }
   const gs = Object.values(d.gruplar);
-  const toplam = gs.reduce((t, g) => t + g.p.length, 0);
+  // sahte parçalar sayılmaz
+  const toplam = d.yapboz && d.yapboz.adet ? d.yapboz.adet : gs.reduce((t, g) => t + g.p.length, 0);
   const yerinde = gs.filter((g) => g.o).reduce((t, g) => t + g.p.length, 0);
   kalici.koy(kaliciAnahtar(odaId), JSON.stringify({ an: Date.now(), gecen: Math.round(gecen || 0), d }));
   kalici.koy(SON_ODA, JSON.stringify({ odaId, zaman: Date.now(), yerinde, toplam }));

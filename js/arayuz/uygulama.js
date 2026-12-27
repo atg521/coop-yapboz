@@ -384,6 +384,7 @@ class Oda {
     $('de-paylasim').onchange = () => this.denemeYeni();
     $('de-rastgele').onchange = () => this.denemeYeni();
     $('de-karanlik').onchange = () => this.denemeYeni();
+    $('de-sahte').onchange = () => this.denemeYeni();
     // hareketli yapboz: örnek video ya da kendi videon
     $('de-video').onchange = () => {
       const v = $('de-video').value;
@@ -446,7 +447,7 @@ class Oda {
     if (this.deneme.el.m.oturum.tutma) this.deneme.el.birak();
     this.oyun.videoAyarla(this.denemeVideo || null);
     this.oyun.gorselAyarla(`deneme-${tohum}`, tuval);
-    this.oda.host.yeniYapboz({ tohum, sutun: dz.sutun, satir: dz.satir, gen: tuval.width, yuk: tuval.height, gorselHash: null, adet: dz.adet, donuk: true, paylasim: $('de-paylasim').value === '1', gizli: $('de-rastgele').value === '1', karanlik: $('de-karanlik').value === '1' });
+    this.oda.host.yeniYapboz({ tohum, sutun: dz.sutun, satir: dz.satir, gen: tuval.width, yuk: tuval.height, gorselHash: null, adet: dz.adet, donuk: true, paylasim: $('de-paylasim').value === '1', gizli: $('de-rastgele').value === '1', karanlik: $('de-karanlik').value === '1', sahte: $('de-sahte').value === '1' });
     // ikinci el, durum ona ulaşınca masanın sağ altında başlar
     setTimeout(() => this.deneme.el.baslangic(), 200);
     this.lobiAcik = false;
@@ -556,7 +557,7 @@ class Oda {
     this.baslaGorselle(s);
   }
 
-  baslaGorselle({ gorsel, adet, saka, donuk, paylasim, karanlik, tohum, duzen, gizli }) {
+  baslaGorselle({ gorsel, adet, saka, donuk, paylasim, karanlik, sahte, tohum, duzen, gizli }) {
     const d = this.oda.durum;
     if (d.yapboz && d.asama === 'oyun' && !confirm(M.yeniGorselOnay)) return;
     if (AYARLAR.saka.tuslarAcik && saka !== d.sakaSeviye) this.oda.oturum.istekGonder({ tur: 'ayar', sakaSeviye: saka });
@@ -565,7 +566,7 @@ class Oda {
     this.oyun.gorselAyarla(gorsel.hash, gorsel.tuval);
     this.aktarimOrani = 0;
     this.lobiAcik = false;
-    this.oda.host.yeniYapboz({ tohum, sutun: duzen.sutun, satir: duzen.satir, gen: gorsel.gen, yuk: gorsel.yuk, gorselHash: gorsel.hash, adet: duzen.adet, donuk: donuk !== false, paylasim: !!paylasim, gizli: !!gizli, karanlik: !!karanlik });
+    this.oda.host.yeniYapboz({ tohum, sutun: duzen.sutun, satir: duzen.satir, gen: gorsel.gen, yuk: gorsel.yuk, gorselHash: gorsel.hash, adet: duzen.adet, donuk: donuk !== false, paylasim: !!paylasim, gizli: !!gizli, karanlik: !!karanlik, sahte: !!sahte });
     this.ekranSec();
   }
 

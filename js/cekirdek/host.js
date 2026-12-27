@@ -1,6 +1,6 @@
 // Host: tek karar verici. İstekleri sırayla işler, numaralı olay üretir.
 
-import { olayUygula, birakmaSonucu, hepsiOturdu, yapbozKur, kopya, RENKLER, yuvarla, dondur, grupOrtasi, bosSure, gecenSure, sahipKilidi } from './durum.js';
+import { olayUygula, birakmaSonucu, hepsiOturdu, yapbozKur, kopya, RENKLER, yuvarla, dondur, grupOrtasi, bosSure, gecenSure, sahipKilidi, sahteGrupMu } from './durum.js';
 import { AYARLAR } from '../ayarlar.js';
 
 const E = AYARLAR.eller;
@@ -376,7 +376,7 @@ export class HostMantik {
   // bu bırakma yapbozu bitirir mi (birleşenler dışında oturmamış grup kalmıyor)
   tamamlarMi(s) {
     const set = new Set(s.birlesen);
-    for (const [k, g] of Object.entries(this.durum.gruplar)) if (!set.has(Number(k)) && !g.o) return false;
+    for (const [k, g] of Object.entries(this.durum.gruplar)) if (!set.has(Number(k)) && !g.o && !sahteGrupMu(this.durum, g)) return false;
     return true;
   }
 
@@ -606,6 +606,18 @@ export class HostMantik {
     if (vEl >= F.esik && g0.p.length <= F.enCokParca && !yerinde()) {
       const yb = d.yapboz;
       const yol = Math.min(F.enCokYol * yb.s, Math.max(F.enAzYol * yb.s, (vEl - F.taban) * F.katsayi * boy));
+      // sahte parça masanın kenarına kadar gidiyorsa kenardan düşer, oyundan çıkar
+      if (sahteGrupMu(d, g0)) {
+        const dus = this.sahteDususu(g0, x, y, ux, uy, yol, vEl * boy);
+        if (dus) {
+          this.olay({ tip: 'birakildi', g: gid, hedef: gid, hx: dus.x, hy: dus.y, birlesen: [gid], oturdu: false, firlat: { o: oid, x0: yuvarla(x), y0: yuvarla(y), sure: dus.sure }, dusus: true });
+          this.zamanla(dus.sure, () => {
+            const gg = this.durum.gruplar[gid];
+            if (gg && gg.t === null && !gg.o) this.olay({ tip: 'sahteCikti', g: gid, o: oid });
+          });
+          return;
+        }
+      }
       const son = this.kaymaSonu(g0, x, y, ux, uy, yol);
       const gidilen = Math.hypot(son.x - x, son.y - y);
       if (gidilen > 0.05 * yb.s) {
@@ -798,6 +810,37 @@ export class HostMantik {
       }
     }
     return false;
+  }
+
+  // Sahte parça: fırlatılınca yolu masanın kenarına ulaşıyorsa kenardan çıkıp düşer. Döner: dışarıdaki son yer ve
+  // süre (ms), ya da null (masada kalır, sıradan bir parça gibi kayar).
+  sahteDususu(g, x, y, ux, uy, yol, v) {
+    const s = this.durum.yapboz.s;
+    const kutu = this.grupKutusu(g);
+    const adim = 0.1 * s;
+    // kenarda bırakıldıysa (el masanın dışına taşmış) dışarı doğru atıldıysa hemen düşer; içeri doğru atıldıysa
+    // sıradan parça gibi kayar
+    let kenar = null;
+    if (!this.masadaMi(kutu, x, y)) {
+      const m = this.durum.yapboz.masa;
+      const [cx, cy] = grupOrtasi(this.durum.yapboz, g);
+      const [rx, ry] = dondur(g.a || 0, cx, cy);
+      const disari = (x + rx - (m.x + m.w / 2)) * ux + (y + ry - (m.y + m.h / 2)) * uy > 0;
+      if (!disari) return null;
+      kenar = 0;
+    }
+    for (let t = adim; kenar === null && t <= yol + 1e-9; t += adim) {
+      if (!this.masadaMi(kutu, x + ux * t, y + uy * t)) {
+        kenar = t;
+        break;
+      }
+    }
+    if (kenar === null) return null;
+    // kenardan sonra bir parça boyu daha gider (masanın dışına düşer)
+    const t = kenar + 1.5 * s;
+    const v0 = Math.max(1e-6, v * F.baslangicHizi);
+    const sure = Math.round(Math.min(F.enCokSure, Math.max(F.enAzSure, ((2 * t) / v0) * 1000)));
+    return { x: yuvarla(x + ux * t), y: yuvarla(y + uy * t), sure };
   }
 
   // Fırlatılan grubun durduğu yer: yol boyunca masadan çıkmaz (kenarda durur), oturmuş parçaların
@@ -1734,7 +1777,8 @@ export class HostMantik {
     const gs = Object.entries(d.gruplar);
     if (gs.some(([, g]) => g.t !== null || g.t2 || g.s)) return null;
     // paylaşılmış parçalarda isteyenin kendi tutabileceği bir parça kalır
-    const tum = gs.filter(([, g]) => !g.o && g.p.length === 1 && !g.zr);
+    // sahte parçalar yerine konmaz, masada kalır
+    const tum = gs.filter(([, g]) => !g.o && g.p.length === 1 && !g.zr && !sahteGrupMu(d, g));
     const kendi = oid ? tum.filter(([k]) => !sahipKilidi(d, oid, Number(k))) : tum;
     const bos = kendi.length ? kendi : tum;
     if (!bos.length) return null;
@@ -1751,7 +1795,7 @@ export class HostMantik {
         }
       }
     }
-    const gruplar = gs.map(([k]) => Number(k)).filter((k) => k !== kalan && !d.gruplar[k].o);
+    const gruplar = gs.map(([k]) => Number(k)).filter((k) => k !== kalan && !d.gruplar[k].o && !sahteGrupMu(d, d.gruplar[k]));
     this.olay({ tip: 'yerlestir', gruplar });
     return kalan;
   }
@@ -1993,8 +2037,8 @@ export class HostMantik {
     });
   }
 
-  yeniYapboz({ tohum, sutun, satir, gen, yuk, gorselHash, adet, donuk, paylasim, gizli, karanlik }) {
-    const kur = yapbozKur({ tohum, sutun, satir, gen, yuk, gorselHash, adet, donuk, paylasim, gizli, karanlik });
+  yeniYapboz({ tohum, sutun, satir, gen, yuk, gorselHash, adet, donuk, paylasim, gizli, karanlik, sahte }) {
+    const kur = yapbozKur({ tohum, sutun, satir, gen, yuk, gorselHash, adet, donuk, paylasim, gizli, karanlik, sahte });
     this.gorselHazir = {};
     this.bekleyenTut.clear();
     this.ayrilma.clear();

@@ -11,10 +11,13 @@ export class VideoParcalar {
     this.resimler = resimler;
     this.kesim = kesim;
     const tuvalYap = resimler[0].tuvalYap;
+    // sahte parçalar videoyu oynatmaz (başka resimden; durgun kalır)
+    this.idx = resimler.map((r, i) => i).filter((i) => !(kesim.parcalar[i] && kesim.parcalar[i].sahte));
+    const secili = this.idx.map((i) => resimler[i]);
     // raf yerleşimi: parçalar boylarına göre sıralanıp satır satır dizilir
-    const sira = resimler.map((r, i) => i).sort((a, b) => resimler[b].on.height - resimler[a].on.height);
-    const alan = resimler.reduce((t, r) => t + (r.on.width + ARA) * (r.on.height + ARA), 0);
-    const gen = Math.max(...resimler.map((r) => r.on.width)) + ARA;
+    const sira = [...this.idx].sort((a, b) => resimler[b].on.height - resimler[a].on.height);
+    const alan = secili.reduce((t, r) => t + (r.on.width + ARA) * (r.on.height + ARA), 0);
+    const gen = Math.max(...secili.map((r) => r.on.width)) + ARA;
     const genislik = Math.max(gen, Math.ceil(Math.sqrt(alan) * 1.1));
     let x = 0;
     let y = 0;
@@ -38,6 +41,7 @@ export class VideoParcalar {
     const m = this.maske.getContext('2d');
     const u = this.ust.getContext('2d');
     kesim.parcalar.forEach((p, i) => {
+      if (p.sahte) return;
       const r = resimler[i];
       const k = r.olcek;
       const { x, y } = yer[i];
@@ -79,7 +83,7 @@ export class VideoParcalar {
     const c = this.atlas.getContext('2d');
     c.globalCompositeOperation = 'source-over';
     c.clearRect(0, 0, this.atlas.width, this.atlas.height);
-    for (let i = 0; i < this.resimler.length; i++) {
+    for (const i of this.idx) {
       const r = this.resimler[i];
       const k = r.olcek;
       const w = r.on.width;

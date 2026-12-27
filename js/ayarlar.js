@@ -211,6 +211,10 @@ export const AYARLAR = {
   // kaldırır; iki ekranda da el ve parça büyür (buyut kat), bırakınca iner. Yalnız görüntü: parça
   // tutulduğu yerde kalır. Normal oyunda da açık. sure: kalkma ve inme (ms); parmak: ikinci
   // parmak bu kadar ms basılı kalırsa kaldırma sayılır (daha kısa dokunuş eskisi gibi döndürür).
+  // Sahte parçalar: masaya aynı resmin aynalanmış bir yerinden kesilmiş birkaç parça karışır (biçimleri gerçek
+  // parçaların kopyası). Hiçbir yere oturmaz, hiçbir şeyle birleşmez; masanın kenarından dışarı fırlatılınca
+  // oyundan çıkar. Sayaç ve bitiş yalnız gerçek parçaları sayar. Sayı: gerçek parça sayısının oran katı.
+  sahte: { varsayilan: false, oran: 0.06, enAz: 3, enCok: 8 },
   // Karanlık masa: masa kararır, yalnız ellerin çevresi aydınlık (lamba altında masa gibi, yumuşak geçiş).
   // koyu: ışık olmayan yerde kararma (0..1); yaricap: tam aydınlık kısım ve kararmanın bittiği yer (el boyu);
   // elele: el ele tutuşunca ışık bu kat büyür; bitis: yapboz bitince masa bu sürede (ms) aydınlanır;

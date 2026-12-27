@@ -1993,8 +1993,8 @@ export class HostMantik {
     });
   }
 
-  yeniYapboz({ tohum, sutun, satir, gen, yuk, gorselHash, adet, donuk, paylasim, gizli }) {
-    const kur = yapbozKur({ tohum, sutun, satir, gen, yuk, gorselHash, adet, donuk, paylasim, gizli });
+  yeniYapboz({ tohum, sutun, satir, gen, yuk, gorselHash, adet, donuk, paylasim, gizli, karanlik }) {
+    const kur = yapbozKur({ tohum, sutun, satir, gen, yuk, gorselHash, adet, donuk, paylasim, gizli, karanlik });
     this.gorselHazir = {};
     this.bekleyenTut.clear();
     this.ayrilma.clear();

@@ -447,7 +447,76 @@ export class Sahne {
     }
     ctx.restore();
     this.konumlar = konumlar;
+    if (o.karanlik) this.karanlikCiz(ctx, o, dt);
     this.elleriCiz(ctx, o, dt);
+  }
+
+  // Karanlık masa: masanın üstüne koyu bir katman; her elin çevresinde katman yumuşakça incelir (ışık).
+  // Katman küçük bir tuvalde çizilip büyütülür. El ele tutuşunca iki elin ışığı büyür. Bitince kalkar.
+  karanlikCiz(ctx, o, dt) {
+    const K = AYARLAR.karanlik;
+    const { w, h } = o;
+    const u = o.elBoyu || 64;
+    // bitince ve başta yumuşak geçiş
+    const hedef = o.durum.asama === 'bitti' ? 0 : 1;
+    if (this.karanlikK === undefined) this.karanlikK = 0;
+    const sure = hedef ? K.gecis : K.bitis;
+    this.karanlikK = Math.max(0, Math.min(1, this.karanlikK + (hedef ? 1 : -1) * (dt / sure)));
+    const kk = this.karanlikK * this.karanlikK * (3 - 2 * this.karanlikK);
+    if (kk <= 0.001) return;
+    const s = K.olcek;
+    const W = Math.max(8, Math.ceil(w * s));
+    const H = Math.max(8, Math.ceil(h * s));
+    if (!this.karanlikTuval) {
+      this.karanlikTuval = typeof document !== 'undefined' ? document.createElement('canvas') : null;
+      if (!this.karanlikTuval) return;
+    }
+    const c = this.karanlikTuval;
+    if (c.width !== W || c.height !== H) {
+      c.width = W;
+      c.height = H;
+    }
+    const x = c.getContext('2d');
+    const [r, g, b] = K.renk;
+    x.globalCompositeOperation = 'source-over';
+    x.clearRect(0, 0, W, H);
+    x.fillStyle = `rgba(${r},${g},${b},${K.koyu * kk})`;
+    x.fillRect(0, 0, W, H);
+    // ışıklar: karanlığı siler; geçiş yumuşak (smoothstep, çok duraklı)
+    x.globalCompositeOperation = 'destination-out';
+    const d = o.durum;
+    for (const e of o.eller || []) {
+      if ((e.saydam ?? 1) <= 0) continue;
+      const uc = this.canli && this.canli.uc(e.oid);
+      const ex = (uc ? uc.x : e.x) * s;
+      const ey = (uc ? uc.y : e.y) * s;
+      // el ele tutuşmuşsa ışık büyür
+      let kat = 1;
+      if (d.elele && d.elele.includes(e.oid)) kat = K.elele;
+      let lk = this.isikKat && this.isikKat.get(e.oid);
+      if (!this.isikKat) this.isikKat = new Map();
+      lk = lk === undefined ? kat : lk + (kat - lk) * (1 - Math.exp(-dt / 250));
+      this.isikKat.set(e.oid, lk);
+      const R1 = K.dis * u * lk * s;
+      const R0 = K.ic * u * lk * s;
+      const gr = x.createRadialGradient(ex, ey, 0, ex, ey, R1);
+      const n = 10;
+      for (let i = 0; i <= n; i++) {
+        const t = i / n;
+        const rr = t * R1;
+        const q = rr <= R0 ? 0 : Math.min(1, (rr - R0) / (R1 - R0));
+        const sm = q * q * (3 - 2 * q);
+        gr.addColorStop(t, `rgba(0,0,0,${1 - sm})`);
+      }
+      x.fillStyle = gr;
+      x.fillRect(ex - R1, ey - R1, R1 * 2, R1 * 2);
+    }
+    x.globalCompositeOperation = 'source-over';
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'low';
+    ctx.drawImage(c, 0, 0, W, H, 0, 0, W / s, H / s);
+    ctx.restore();
   }
 
   // bak ne buldum: her oyuncu için kalkma (0..1) ve elin ekrandaki yeri. Kaldıran el 'kaldiran' pozunda.

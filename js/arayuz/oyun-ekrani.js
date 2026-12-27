@@ -1423,6 +1423,7 @@ export class OyunEkrani {
     this.sonEller = eller;
     this.temaslariYokla(eller, simdi);
     this.sahne.ciz(ctx, {
+      karanlik: !!(d.yapboz && d.yapboz.karanlik),
       durum: d,
       oturum: ot,
       kesim: this.kesim,

@@ -40,6 +40,7 @@ Son güncelleme: 2026-12-24 ~18:30 (TR)
 - Hareketli yapboz, 1. adım (yalnız deneme modu): örnek video (çiçek) ya da kendi videon; KARARLAR 126-129.
 - El ele (avuç açma), yalnız deneme modunda: boş yere iki kez basıp basılı tut; KARARLAR 130-133.
 - Bak ne buldum, yalnız deneme modunda: parça tutarken boşluk ya da ikinci parmak basılı; KARARLAR 134-135.
+- Karanlık masa, yalnız deneme modunda (Masa: Karanlık); KARARLAR 137-138.
 
 ## Sıradaki
 - Hareketli yapboz 2. adım (arkadaşa gönderme, iki ekranda aynı anda oynama, kaldığın yerden devam, bitiş anı, paylaşılmış parçalar ve rastgele fotoğrafla birlikte) denemeyi beğenmesine bağlı.

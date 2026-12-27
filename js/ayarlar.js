@@ -211,6 +211,11 @@ export const AYARLAR = {
   // kaldırır; iki ekranda da el ve parça büyür (buyut kat), bırakınca iner. Yalnız görüntü: parça
   // tutulduğu yerde kalır. Şimdilik yalnız deneme modunda açık. sure: kalkma ve inme (ms); parmak: ikinci
   // parmak bu kadar ms basılı kalırsa kaldırma sayılır (daha kısa dokunuş eskisi gibi döndürür).
+  // Karanlık masa: masa kararır, yalnız ellerin çevresi aydınlık (lamba altında masa gibi, yumuşak geçiş).
+  // koyu: ışık olmayan yerde kararma (0..1); yaricap: tam aydınlık kısım ve kararmanın bittiği yer (el boyu);
+  // elele: el ele tutuşunca ışık bu kat büyür; bitis: yapboz bitince masa bu sürede (ms) aydınlanır;
+  // olcek: karanlık katmanı ekranın bu oranında çizilip büyütülür (yumuşak geçiş için yeterli, hızlı).
+  karanlik: { acik: false, koyu: 0.9, ic: 0.9, dis: 3.4, elele: 1.6, bitis: 1800, gecis: 400, olcek: 0.25, renk: [12, 8, 5] },
   bak: { acik: false, buyut: 0.5, sure: 220, parmak: 280 },
   elele: {
     acik: false, mesafe: 0.42, hiz: 0.9, sure: 900, kopma: 1.25, bekleme: 2500,

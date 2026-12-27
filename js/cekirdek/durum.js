@@ -20,6 +20,7 @@ export function bosDurum() {
     koruma: {}, // oyuncuId -> bitiş zamanı (host saati)
     sure: bosSure(),
     elele: null, // [a, b]  el ele tutuşan iki oyuncu (görüntü)
+    eleleAcan: null, // avuç açmada avucunu açan (a ya da b)
     sinek: null, // { x, y }  masadaki sinek (görüntü)
     sira: 0,
   };
@@ -213,6 +214,7 @@ export function olayUygula(d, o) {
       d.asama = o.asama;
       d.sure = bosSure();
       d.elele = null;
+      d.eleleAcan = null;
       d.sinek = null;
       break;
     }
@@ -253,9 +255,11 @@ export function olayUygula(d, o) {
     }
     case 'elele':
       d.elele = [...o.o];
+      d.eleleAcan = o.acan || null;
       break;
     case 'eleleBitti':
       d.elele = null;
+      d.eleleAcan = null;
       break;
     case 'yerlestir':
       // deneme modu: verilen gruplar yerine oturur (bitişi denemek için)

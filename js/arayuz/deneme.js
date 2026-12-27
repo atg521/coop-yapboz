@@ -177,13 +177,46 @@ export class IkinciEl {
         this.git(ot.el.x + ux * 0.8 * this.boy(), ot.el.y + uy * 0.8 * this.boy(), 8);
       }
     }
-    // poz: tutuyorsa tutan, boşta uzun kalınca tıkırdatır, sonra uyur
+    // el ele: tutuşmuşken elimin peşinden gelir (en çok saniyede birkaç el boyu; daha hızlı çekersem kopar)
+    const d = this.h.durum;
+    const tutusuk = d.elele && d.elele.includes(this.m.oyuncuId);
+    if (tutusuk && !this.hedef) {
+      const e = this.benimElim();
+      if (!this.ele) this.ele = { dx: ot.el.x - e.x, dy: ot.el.y - e.y };
+      const tx = e.x + this.ele.dx;
+      const ty = e.y + this.ele.dy;
+      const L = Math.hypot(tx - ot.el.x, ty - ot.el.y);
+      const yol = AYARLAR.elele.denemeTakip * this.boy() * dt;
+      if (L > 0.5) {
+        const k = Math.min(1, yol / L);
+        ot.elHareket(ot.el.x + (tx - ot.el.x) * k, ot.el.y + (ty - ot.el.y) * k);
+      }
+      this.sonHareket = simdi;
+    } else if (!tutusuk) this.ele = null;
+    // poz: tutuyorsa tutan, boşta uzun kalınca tıkırdatır, sonra uyur; avuç açma
     const gecen = simdi - this.sonHareket;
-    this.m.elEk.p = ot.tutma ? 'tutan' : gecen >= B.uyku ? 'uyuyan' : gecen >= B.tikirdatma ? 'tikirdatan' : this.hedef ? 'acik' : 'acik';
+    if (this.avuc && !ot.tutma) this.m.elEk.p = tutusuk ? 'tutusAcan' : 'avuc';
+    else if (tutusuk && !ot.tutma) this.m.elEk.p = 'tutusGelen';
+    else this.m.elEk.p = ot.tutma ? 'tutan' : gecen >= B.uyku ? 'uyuyan' : gecen >= B.tikirdatma ? 'tikirdatan' : this.hedef ? 'acik' : 'acik';
+    if (this.avuc) this.sonHareket = simdi;
   }
 
   benimElim() {
     return this.h.oturum.el;
+  }
+
+  // avuç açma: ikinci el olduğu yerde avucunu açar ya da kapatır (açıkken benim elim gelirse tutuşuruz)
+  avucAc() {
+    if (this.m.oturum.tutma) return false;
+    this.avuc = !this.avuc;
+    return this.avuc;
+  }
+
+  // ikinci el benim elime gelir (avucum açıksa tutuşuruz)
+  elimiTut() {
+    this.avuc = false;
+    const e = this.benimElim();
+    this.git(e.x, e.y, 3);
   }
 
   yanimaGel() {

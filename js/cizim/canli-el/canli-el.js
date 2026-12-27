@@ -222,6 +222,69 @@ export class CanliEller {
     }
   }
 
+  // El ele (avuç açma): açanın eli avucu yukarı, gelenin eli onun avucunun üstünden, parmaklar birbirini
+  // sarar. İki el aynı derinlikte çizilir (cizCoklu). k: 0 ayrı, 1 tamamen tutuşmuş (geçiş için).
+  // a, b: { oid, g } (g: ciz ile aynı). Duruş, açanın orta parmak kökü ile gelenin orta parmak kökü
+  // arasındaki fark ve iki elin açı farkıyla verilir (AYARLAR.elele.cift; test/gorsel/elele-poz.mjs).
+  cizCift(ctx, a, b, k = 1) {
+    const C = AYARLAR.elele.cift;
+    const u = a.g.u;
+    const ha = this.hareket(a.oid);
+    const hb = this.hareket(b.oid);
+    ha.adim(a.g.dt, a.g);
+    hb.adim(b.g.dt, b.g);
+    const A = ha.hal();
+    const B = hb.hal();
+    // ortak açı: açanın yönü ile gelenin yönünün (duruşa göre) ortalaması
+    const t = Math.atan2(Math.sin(A.yaw) + Math.sin(B.yaw - C.aci), Math.cos(A.yaw) + Math.cos(B.yaw - C.aci));
+    const aci = (s, h) => s + Math.atan2(Math.sin(h - s), Math.cos(h - s)) * k;
+    const hA = { ...A, yaw: aci(A.yaw, t) };
+    const hB = { ...B, yaw: aci(B.yaw, t + C.aci), lift: B.lift + (C.yukseklik * u - B.lift) * k };
+    // iki kökün ortası iki elin (ucun) ortası; fark duruşun açısına göre döner
+    const mx = (A.x + B.x) / 2;
+    const my = (A.y + B.y) / 2;
+    const r = t + Math.PI / 2;
+    const fx = (Math.cos(r) * C.fark[0] - Math.sin(r) * C.fark[1]) * u;
+    const fy = (Math.sin(r) * C.fark[0] + Math.cos(r) * C.fark[1]) * u;
+    const KOK = 'middle-finger-phalanx-proximal';
+    const dA0 = elDonusumu(this.model, { ...hA, x: 0, y: 0 }, ha.parmakPozu(), u);
+    const dB0 = elDonusumu(this.model, { ...hB, x: 0, y: 0 }, hb.parmakPozu(), u);
+    const kA = dA0.nokta(KOK);
+    const kB = dB0.nokta(KOK);
+    const ax = A.x + (mx - fx / 2 - kA[0] - A.x) * k;
+    const ay = A.y + (my - fy / 2 - kA[1] - A.y) * k;
+    const bx = B.x + (mx + fx / 2 - kB[0] - B.x) * k;
+    const by = B.y + (my + fy / 2 - kB[1] - B.y) * k;
+    this.ciftSon = { a: a.oid, b: b.oid, A: { x: ax, y: ay, yaw: hA.yaw }, B: { x: bx, y: by, yaw: hB.yaw } };
+    for (const [oid, h, x, y] of [[a.oid, ha, ax, ay], [b.oid, hb, bx, by]]) this.sonYer.set(oid, { x: h.hal().x, y: h.hal().y, ayri: false, an: performance.now() });
+    const saydam = Math.min(a.g.saydam ?? 1, b.g.saydam ?? 1);
+    const cx = (ax + bx) / 2;
+    const cy = (ay + by) / 2;
+    return this.cizici.cizCoklu(
+      ctx,
+      [
+        { d: dA0, x: ax, y: ay, renk: a.g.renk, yuzuk: a.g.yuzuk },
+        { d: dB0, x: bx, y: by, renk: b.g.renk, yuzuk: b.g.yuzuk },
+      ],
+      { cx, cy, boy: u * 4.6, u, saydam },
+    );
+  }
+
+  // el ele bitti: eller çizildikleri yerden kendi yerlerine yayla döner (sıçramasın)
+  ciftAyir() {
+    const s = this.ciftSon;
+    this.ciftSon = null;
+    if (!s) return;
+    for (const [oid, c] of [[s.a, s.A], [s.b, s.B]]) {
+      const h = this.hareketler.get(oid);
+      if (!h) continue;
+      const hal = h.hal();
+      h.itX.kur(h.itX.y + c.x - hal.x);
+      h.itY.kur(h.itY.y + c.y - hal.y);
+      h.yaw.kur(c.yaw);
+    }
+  }
+
   // testler ve kare dizisi için: ucun çizildiği yer
   uc(oid) {
     const h = this.hareketler.get(oid);

@@ -71,6 +71,8 @@ export class OyunEkrani {
     this.sonHareketYer = null;
     this.uyuyordu = false;
     this.gosteriyor = false; // boş yere basılı tutup bir yeri gösteriyorum
+    this.avucAcik = false; // boş yere iki kez basıp basılı tutuyorum: avucum yukarı (el ele)
+    this.sonBosTik = null; // boş yere son kısa basış { t, sx, sy }
     this.yorgunlar = new Map(); // oid -> {g, bas, kalan}  ağır kısmı tek başına taşıyan yorgun el
     this.supuruyor = false; // sağ tuşla boş yeri sürükleyip avuçla parça itiyorum
     this.sinek = null; // SinekGorunumu
@@ -348,6 +350,7 @@ export class OyunEkrani {
         this.basis = null;
         this.gosteriyor = false;
         this.supuruyor = false;
+        this.avucAcik = false;
         this.cimdikBasla();
         return;
       }
@@ -415,6 +418,15 @@ export class OyunEkrani {
         if (b.tur === 'goster') {
           this.gosteriyor = false;
           return;
+        }
+        if (b.tur === 'avuc') {
+          this.avucAcik = false;
+          return;
+        }
+        // boş yere kısa basış: hemen ardından ikinci basış avucu açar
+        if (b.tur === 'masa' && !b.kaydi && e.type === 'pointerup') {
+          const [ux, uy] = konum(e);
+          this.sonBosTik = { t: performance.now(), sx: ux, sy: uy };
         }
         if (b.tur === 'supur') {
           this.supuruyor = false;
@@ -565,6 +577,16 @@ export class OyunEkrani {
           return;
         }
       }
+    }
+    // el ele (avuç açma): boş yere iki kez basıp basılı tutunca avuç yukarı döner, bırakınca kapanır
+    const EE = AYARLAR.elele;
+    const st = this.sonBosTik;
+    this.sonBosTik = null;
+    if (EE.avuc && d.asama === 'oyun' && st && performance.now() - st.t <= EE.ciftTik && Math.hypot(sx - st.sx, sy - st.sy) <= EE.ciftTikYer) {
+      this.basis = { id, sx0: sx, sy0: sy, wx0: wx, wy0: wy, g: null, tur: 'avuc' };
+      this.avucAcik = true;
+      this.birKez('avuc', M.avucActin, 3200);
+      return;
     }
     // boş yer ya da yerine oturmuş parça: sürükleyince masayı kaydırır; kıpırdamadan basılı tutunca
     // el bir yeri gösterir (işaret parmağı, iki ekranda halka)
@@ -1024,7 +1046,10 @@ export class OyunEkrani {
         else this.birKez('arkadasSupurdu', M.arkadasSupurdu, 2600);
         break;
       case 'elele':
-        if (o.o.includes(this.ben)) this.birKez('elele', M.elele, 3000);
+        if (o.o.includes(this.ben)) {
+          if (AYARLAR.elele.avuc) this.birKez('eleleAvuc', o.acan === this.ben ? M.eleleAcan : M.eleleGelen, 3200);
+          else this.birKez('elele', M.elele, 3000);
+        }
         break;
       case 'eleleBitti': {
         // bırakınca eller birbirinden biraz ayrılır
@@ -1237,7 +1262,12 @@ export class OyunEkrani {
     const ust = this.pozUst.get(this.ben);
     if (ust && ust.bitis > simdi) return ust.poz;
     for (const c of this.cekismeler.values()) if (c.kapan === this.ben || c.sahip === this.ben) return 'cekisen';
-    if (this.oda.durum.elele && this.oda.durum.elele.includes(this.ben) && !ot.tutma) return 'tutusan';
+    const dd = this.oda.durum;
+    // avuç açma: avucum açık (tutuşmuşsam parmaklar kapanır); ya da açık bir avuca gelmiş elim
+    if (AYARLAR.elele.avuc) {
+      if (this.avucAcik && !ot.tutma) return dd.elele && dd.elele.includes(this.ben) ? 'tutusAcan' : 'avuc';
+      if (dd.elele && dd.elele.includes(this.ben) && !ot.tutma) return 'tutusGelen';
+    } else if (dd.elele && dd.elele.includes(this.ben) && !ot.tutma) return 'tutusan';
     // parçaya basıldı, tutma daha başlamadı (tıklama mı, tutma mı belli değil): el şimdiden kavramaya
     // başlar (yalnız görüntü). Tıklama çıkarsa el, parçayı çevirir gibi bir yana döner.
     const bs = this.basis;
@@ -1345,7 +1375,10 @@ export class OyunEkrani {
       if (poz === 'uyuyan') this.birKez('uyudu', M.uyudu, 3000);
       for (const c of this.cekismeler.values()) if (c.kapan === oid || c.sahip === oid) poz = 'cekisen';
       if (poz === 'gosteren') this.birKez('gosteriyor', M.gosteriyor, 2600);
-      if (eles(oid) && !tutulan.has(oid)) poz = 'tutusan';
+      if (AYARLAR.elele.avuc) {
+        if (poz === 'avuc' && !eles(oid)) this.birKez('arkadasAvuc', M.arkadasAvucActi, 3200);
+        if (eles(oid) && !tutulan.has(oid)) poz = d.eleleAcan === oid ? 'tutusAcan' : 'tutusGelen';
+      } else if (eles(oid) && !tutulan.has(oid)) poz = 'tutusan';
       eller.push({ oid, yuzuk: p.yuzuk || null, x, y, poz, renk: p.renk, ben: false, goreceliYer: sira++, tutulan: tutulan.get(oid), yorgun: yorgunluk(oid), elele: eles(oid), sakli: sakliCiz(oid) });
     }
     this.sonEller = eller;

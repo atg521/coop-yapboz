@@ -207,7 +207,17 @@ export const AYARLAR = {
   // yeniden sıklaşır; böylece el ve parça tutma yavaşlamaz, yalnız video kareleri seyrekleşir. Örnek: gerçek çekim, CC0 (KAYNAKLAR.md).
   video: { enUzun: 10, enBuyuk: 1280, acilmaSuresi: 15000, kucukResim: 100, parcaAralik: 0, uyum: { hedef: 24, rahat: 18, adim: 16, enCok: 66 }, ornek: ['assets/video/cicek.webm', 'assets/video/cicek.mp4'] },
   // Kapalı (25 Aralık): iki el yalnız üst üste biniyor, parmaklar iç içe geçmiyor; tutuşma okunmuyor. Kod duruyor.
-  elele: { acik: false, mesafe: 0.42, hiz: 0.9, sure: 900, kopma: 1.25, bekleme: 2500 },
+  elele: {
+    acik: false, mesafe: 0.42, hiz: 0.9, sure: 900, kopma: 1.25, bekleme: 2500,
+    // avuç açma (yeni el ele): boş yere iki kez basıp basılı tutunca el döner, avuç yukarı bakar. Öteki boş el
+    // avucun üstüne gelip avucMesafe el boyu içinde avucSure ms kalınca tutuşurlar. Açan bırakınca, eller
+    // avucKopma el boyundan çok ayrılınca ya da biri parça tutunca ayrılır. Şimdilik yalnız deneme modunda açık.
+    avuc: false, avucMesafe: 0.6, avucSure: 300, avucKopma: 2, avucBekleme: 800, ciftTik: 350, ciftTikYer: 24,
+    // tutuşmuş iki elin duruşu (açanın yönü yukarıyken): gelenin orta parmak kökü açanınkine göre fark
+    // (el boyu), gelenin açısı açanınkine göre aci (radyan), gelenin yüksekliği; geçiş ms
+    cift: { fark: [0.25, 0.1], aci: -1.8124, yukseklik: 0.03, gecis: 180 },
+    denemeTakip: 5, // deneme modunda tutuşmuş ikinci el elimin peşinden en çok bu hızla gelir (el boyu/sn)
+  },
   // Parça saklama: tutulan tek parçayı ekranın alt kenarından dışarı çekip bırakınca koluna girer.
   // Öteki el saklayanın eline değince ya da saklayan elini sallayınca düşer. enUzun sonra, saklayan
   // bağlantıdan çıkınca, eli uyuyunca (uzun süre kıpırdamayınca) ya da yalnız saklı parçalar kalınca kendiliğinden düşer.

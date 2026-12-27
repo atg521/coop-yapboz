@@ -359,6 +359,18 @@ class Oda {
       this.oyun.ipucu(kalan === null ? M.sonaGetirilemedi : M.sonaGetirildi, 3600);
     };
     $('de-son').onclick = sonaGetir;
+    // el ele (avuç açma) şimdilik yalnız deneme modunda
+    AYARLAR.elele.avuc = true;
+    const avuc = () => {
+      const a = el.avucAc();
+      $('de-avuc').textContent = a ? M.denemeAvucKapat : M.denemeAvucAc;
+    };
+    const elimi = () => {
+      el.elimiTut();
+      $('de-avuc').textContent = M.denemeAvucAc;
+    };
+    $('de-avuc').onclick = avuc;
+    $('de-elimi').onclick = elimi;
     $('de-yeni').onclick = () => this.denemeYeni();
     $('de-paylasim').onchange = () => this.denemeYeni();
     $('de-rastgele').onchange = () => this.denemeYeni();
@@ -381,7 +393,7 @@ class Oda {
       if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
       const t = e.target;
       if (t && (t.tagName === 'SELECT' || t.tagName === 'TEXTAREA' || (t.tagName === 'INPUT' && t.type !== 'range'))) return;
-      const is = { 1: () => el.yanimaGel(), 2: () => el.parcaTut(), 3: () => el.birak(), 4: () => el.elimeVur(), 5: () => el.banaAt(), 6: kelebek, 7: karinca, 8: sonaGetir }[e.key];
+      const is = { 1: () => el.yanimaGel(), 2: () => el.parcaTut(), 3: () => el.birak(), 4: () => el.elimeVur(), 5: () => el.banaAt(), 6: kelebek, 7: karinca, 8: sonaGetir, 9: avuc, 0: elimi }[e.key];
       if (is) is();
     });
     this.canliElKur();

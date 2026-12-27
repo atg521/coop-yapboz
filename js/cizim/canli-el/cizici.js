@@ -312,6 +312,87 @@ export class CanliElCizici {
     return true;
   }
 }
+
+// Birden çok eli aynı derinlik tamponunda çizer (el ele: parmaklar birbirinin arasından geçer, hangisi
+// üstteyse o görünür). liste: [{ d (elDonusumu), x, y (ucun ekrandaki yeri), renk, yuzuk }]. Tuval elllerin
+// ortasında, (cx, cy) çevresinde boy px kare.
+CanliElCizici.prototype.cizCoklu = function (ctx, liste, { cx, cy, boy, u, saydam = 1, golge = 1 }) {
+  if (!this.hazir) return false;
+  const gl = this.gl;
+  const dpr = Math.min(2, (typeof devicePixelRatio === 'number' && devicePixelRatio) || 1);
+  const S = Math.ceil(boy);
+  const W = Math.min(1600, Math.ceil(S * dpr));
+  const k = W / S;
+  if (this.tuval.width !== W || this.tuval.height !== W) {
+    this.tuval.width = W;
+    this.tuval.height = W;
+  }
+  gl.viewport(0, 0, W, W);
+  gl.clearColor(0, 0, 0, 0);
+  gl.clearDepth(1);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.useProgram(this.pr);
+  gl.uniform2f(this.yer.uBoy, W, W);
+  gl.uniform3f(this.yer.uIsik, ISIK[0], ISIK[1], ISIK[2]);
+  gl.uniform2f(this.yer.uGolge, (-0.6 * ISIK[0]) / ISIK[2], (-0.6 * ISIK[1]) / ISIK[2]);
+  gl.uniform1f(this.yer.uDis, Math.max(1.1, u * 0.022) * k);
+  const hazirla = (e) => {
+    const D = [k, 0, 0, 0, 0, k, 0, 0, 0, 0, k, 0, W / 2 + (e.x - cx) * k, W / 2 + (e.y - cy) * k, 0, 1];
+    gl.uniformMatrix4fv(this.yer.uM, false, new Float32Array(carp4(D, e.d.uM)));
+    const E = new Float32Array(25 * 16);
+    for (let i = 0; i < e.d.eklemMat.length && i < 25; i++) E.set(e.d.eklemMat[i], i * 16);
+    gl.uniformMatrix4fv(this.yer.uE, false, E);
+    const cz = cizgiRengi(e.renk);
+    gl.uniform3f(this.yer.uCizgi, cz[0], cz[1], cz[2]);
+  };
+  const yuzukOf = (e) => (e.yuzuk && this.yuzuk && YUZUKLER[e.yuzuk] ? YUZUKLER[e.yuzuk] : null);
+  gl.enable(gl.DEPTH_TEST);
+  gl.depthFunc(gl.LESS);
+  if (golge > 0) {
+    // gölgeler: üst üste gelen yer bir kez koyulaşsın diye derinlik testiyle (sabit derinlik)
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.disable(gl.CULL_FACE);
+    gl.uniform1f(this.yer.uMod, 0);
+    gl.uniform1f(this.yer.uGolgeA, 0.2 * golge);
+    for (const e of liste) {
+      hazirla(e);
+      this.baglaOrgu(this.el);
+      gl.drawElements(gl.TRIANGLES, this.el.n, gl.UNSIGNED_SHORT, 0);
+    }
+    gl.disable(gl.BLEND);
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+  }
+  gl.enable(gl.CULL_FACE);
+  for (const e of liste) {
+    hazirla(e);
+    // aynalanmış elde yüzlerin dönüş yönü tersine döner
+    const at = e.d.ayna ? (CIZGI_AT === gl.FRONT ? gl.BACK : gl.FRONT) : CIZGI_AT;
+    gl.cullFace(at);
+    gl.uniform1f(this.yer.uMod, 1);
+    this.baglaOrgu(this.el);
+    gl.drawElements(gl.TRIANGLES, this.el.n, gl.UNSIGNED_SHORT, 0);
+    gl.cullFace(at === gl.FRONT ? gl.BACK : gl.FRONT);
+    gl.uniform1f(this.yer.uMod, 2);
+    gl.uniform3f(this.yer.uRenk, TEN[0], TEN[1], TEN[2]);
+    gl.uniform1f(this.yer.uSerit, 0);
+    gl.drawElements(gl.TRIANGLES, this.el.n, gl.UNSIGNED_SHORT, 0);
+    const yz = yuzukOf(e);
+    if (yz) {
+      gl.uniform1f(this.yer.uMod, 3);
+      gl.uniform3f(this.yer.uRenk, yz.taban[0], yz.taban[1], yz.taban[2]);
+      gl.uniform3f(this.yer.uParlak, yz.parlak[0], yz.parlak[1], yz.parlak[2]);
+      this.baglaOrgu(this.yuzuk);
+      gl.drawElements(gl.TRIANGLES, this.yuzuk.n, gl.UNSIGNED_SHORT, 0);
+    }
+  }
+  ctx.save();
+  ctx.globalAlpha *= saydam;
+  ctx.drawImage(this.tuval, cx - S / 2, cy - S / 2, S, S);
+  ctx.restore();
+  return true;
+};
+
 // WebGL sabitleri: FRONT 1028, BACK 1029
 let CIZGI_AT = 1028;
 export function cizgiYuzuAyarla(v) {

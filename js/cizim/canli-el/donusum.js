@@ -43,6 +43,8 @@ export function elDonusumu(model, hal, poz, u) {
   // dönüşüm zinciri (sağdan sola): eksen değiş, ucu başlangıca al, ileri yönü +x yap, eğil (pitch, yan
   // eksen), yan yat (roll, ileri eksen), ileri yöne dön (yaw, düşey eksen)
   let m = eksenDegis(s);
+  // ayna: sol el (model Z ekseni, yani yan, ters çevrilir)
+  if (hal.ayna) m = carp(m, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1]);
   m = carp(oteleme(-tt[0], -tt[1], -tt[2]), m);
   m = carp(eksenAci([0, 0, 1], -eksen), m);
   m = carp(eksenAci([0, 1, 0], hal.pitch), m);
@@ -61,5 +63,5 @@ export function elDonusumu(model, hal, poz, u) {
     const j = dunya[model.adlar.indexOf(ad)];
     return [m[0] * j[12] + m[4] * j[13] + m[8] * j[14] + m[12], m[1] * j[12] + m[5] * j[13] + m[9] * j[14] + m[13], m[2] * j[12] + m[6] * j[13] + m[10] * j[14] + m[14]];
   };
-  return { uM: m, eklemMat, s, enAltYuk: Math.max(0, hal.lift), nokta };
+  return { uM: m, eklemMat, s, enAltYuk: Math.max(0, hal.lift), nokta, ayna: !!hal.ayna };
 }

@@ -191,6 +191,7 @@ export class HostMantik {
       if (g.s) g.s = null;
     }
     d.elele = null;
+    d.eleleAcan = null;
     d.sinek = null;
     if (d.asama === 'oyun') this.sinekPlanla(aralikta(this.srnd, SN.ilk));
   }
@@ -1154,7 +1155,9 @@ export class HostMantik {
       const benim = this.tuttugu(oid);
       const elele = this.durum.elele && this.durum.elele.includes(oid) && this.durum.elele.includes(hedef);
       const supurme = this.elPoz.get(oid) === 'supuren' || this.elPoz.get(hedef) === 'supuren';
-      if (gid === null && benim === null && (elele || supurme)) continue;
+      // avucu açık ele gelen boş el dürtmez (tutuşmaya geliyor)
+      const avuc = EE.avuc && [oid, hedef].some((o) => ['avuc', 'tutusAcan'].includes(this.elPoz.get(o)));
+      if (gid === null && benim === null && (elele || supurme || avuc)) continue;
       // iki el de boş: beşlik ya da dürtme (yalnız temas başlarken; zaten değiyorlarsa bir şey olmaz)
       if (gid === null && benim === null) {
         if (ilk > esik && !this.bekleyenTalebi(oid) && !this.bekleyenTalebi(hedef)) {
@@ -1467,6 +1470,7 @@ export class HostMantik {
 
   // --- 3. paket: el ele ---
   eleleKontrol(oid) {
+    if (EE.avuc) return this.avucKontrol(oid);
     const d = this.durum;
     const simdi = this.saat();
     if (d.elele) {
@@ -1516,6 +1520,65 @@ export class HostMantik {
         this.eleleAday = null;
         this.eleleAyrik.delete(cift);
         this.olay({ tip: 'elele', o: [oid, h].sort(), x: yuvarla((ea.x + eb.x) / 2), y: yuvarla((ea.y + eb.y) / 2) });
+      }
+      return;
+    }
+  }
+
+  // Avuç açma: biri boş yere iki kez basıp basılı tutunca avucu yukarı döner ('avuc'). Öteki boş el
+  // avucun üstüne gelip avucMesafe içinde avucSure kalınca tutuşurlar. Açan bırakınca (poz avuç değil),
+  // eller avucKopma'dan çok ayrılınca, biri parça tutunca ya da çıkınca ayrılır.
+  avucKontrol(oid) {
+    const d = this.durum;
+    const simdi = this.saat();
+    const acik = (o) => {
+      const p = this.elPoz.get(o);
+      return p === 'avuc' || p === 'tutusAcan';
+    };
+    if (d.elele) {
+      const [a, b] = d.elele;
+      if (!d.oyuncular[a]?.bagli || !d.oyuncular[b]?.bagli) return this.eleleBitir('gitti');
+      if (this.tuttugu(a) !== null || this.tuttugu(b) !== null) return this.eleleBitir('tuttu');
+      if (!acik(d.eleleAcan)) return this.eleleBitir('birakti');
+      const ea = this.elSon(a);
+      const eb = this.elSon(b);
+      if (!ea || !eb) return;
+      const boy = (this.elBoyuAl(a) + this.elBoyuAl(b)) / 2;
+      if (Math.hypot(ea.x - eb.x, ea.y - eb.y) > EE.avucKopma * boy) this.eleleBitir('ayrildi');
+      return;
+    }
+    if (simdi - this.eleleSon < EE.avucBekleme) return;
+    const bos = (o) => {
+      const p = this.elPoz.get(o);
+      return d.oyuncular[o]?.bagli && this.tuttugu(o) === null && !this.bekleyenTalebi(o) && p !== 'supuren' && p !== 'gosteren';
+    };
+    // oid'in avucu açık ya da oid avucu açık bir ele gelen el: her iki yönü de dene
+    for (const [h, p] of Object.entries(d.oyuncular)) {
+      if (h === oid || !p.bagli) continue;
+      let acan = null;
+      if (acik(oid) && bos(oid) && bos(h) && !acik(h)) acan = oid;
+      else if (acik(h) && bos(h) && bos(oid) && !acik(oid)) acan = h;
+      const gelen = acan === oid ? h : oid;
+      const ayni = this.eleleAday && this.eleleAday.a === acan && this.eleleAday.b === gelen;
+      if (!acan) {
+        if (this.eleleAday && (this.eleleAday.a === oid || this.eleleAday.b === oid)) this.eleleAday = null;
+        continue;
+      }
+      const ea = this.elSon(acan);
+      const eb = this.elSon(gelen);
+      if (!ea || !eb) continue;
+      const boy = (this.elBoyuAl(acan) + this.elBoyuAl(gelen)) / 2;
+      if (Math.hypot(ea.x - eb.x, ea.y - eb.y) > EE.avucMesafe * boy) {
+        if (ayni) this.eleleAday = null;
+        continue;
+      }
+      if (!ayni) {
+        this.eleleAday = { a: acan, b: gelen, bas: simdi };
+        continue;
+      }
+      if (simdi - this.eleleAday.bas >= EE.avucSure) {
+        this.eleleAday = null;
+        this.olay({ tip: 'elele', o: [acan, gelen].sort(), acan, x: yuvarla((ea.x + eb.x) / 2), y: yuvarla((ea.y + eb.y) / 2) });
       }
       return;
     }

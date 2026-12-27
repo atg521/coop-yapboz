@@ -462,6 +462,7 @@ export class Sahne {
         const a = sirali[i];
         const b = sirali[j];
         if (a.elele === b.oid) continue; // el ele: birbirini itmez
+        if (a.poz === 'avuc' || b.poz === 'avuc') continue; // açık avuca gelen el itilmez
         let dx = b.x - a.x;
         let dy = b.y - a.y;
         let L = Math.hypot(dx, dy);
@@ -484,8 +485,17 @@ export class Sahne {
     }
     // el ele tutuşan eller: ikisinin ortasından kendi ileri yönünde biraz öteye uzanır, avuçlar üst üste
     // gelir (parmaklar öbür elin üstüne kapanır). Kendi elim en son çizildiği için onun parmakları üstte.
+    const avucCifti = AYARLAR.elele.avuc && this.canliCizer();
+    const ciftG = new Map(); // avuç açmada tutuşan iki elin çizim bilgisi (ikisi birlikte çizilir)
+    // tutuşma bittiyse eller çizildikleri yerden kendi yerlerine dönsün (bu kare onlar ayrı çizilmeden önce)
+    const ciftSimdi = avucCifti && o.durum && o.durum.eleleAcan && sirali.some((x) => x.elele && sirali.some((y) => y.oid === x.elele));
+    if (!ciftSimdi && this.ciftVar) {
+      this.canli.ciftAyir();
+      this.ciftVar = false;
+      this.ciftK = 0;
+    }
     for (const e of sirali) {
-      if (!e.elele) continue;
+      if (!e.elele || avucCifti) continue;
       const b = sirali.find((x) => x.oid === e.elele);
       const kc = this.capalar.get(e.oid);
       if (!b || !kc || kc.x === null) continue;
@@ -557,10 +567,23 @@ export class Sahne {
         // canlı el: bilekte manşet; hareket elin kendi yaylarında
         const x = e.x + k.x + p.x;
         const y = e.y + k.y + p.y;
-        const ileri = Math.atan2(y - capa.y, x - capa.x) + (e.poz === 'supuren' ? 0.7 : 0) + (e.elele ? (e.ben ? -0.32 : 0.32) : 0);
-        if (this.canli.ciz(ctx, e.oid, { x, y, ileri, poz: e.poz, u, renk: e.renk, saydam: e.saydam ?? 1, tutuyor: e.tutulan !== undefined, ayri: e.tutulan === undefined && e.elele === undefined, dt, yorgun: e.yorgun || 0, sakli: e.sakli || null, yuzuk: e.yuzuk || null })) continue;
+        const ileri = Math.atan2(y - capa.y, x - capa.x) + (e.poz === 'supuren' ? 0.7 : 0) + (e.elele && !avucCifti ? (e.ben ? -0.32 : 0.32) : 0);
+        if (avucCifti && e.elele && sirali.some((x2) => x2.oid === e.elele)) {
+          ciftG.set(e.oid, { x, y, ileri, poz: e.poz, u, renk: e.renk, saydam: e.saydam ?? 1, tutuyor: false, ayri: false, dt, yorgun: 0, sakli: null, yuzuk: e.yuzuk || null });
+          continue;
+        }
+        if (this.canli.ciz(ctx, e.oid, { x, y, ileri, poz: e.poz, u, renk: e.renk, saydam: e.saydam ?? 1, tutuyor: e.tutulan !== undefined, ayri: e.tutulan === undefined && e.elele === undefined && !(avucCifti && sirali.some((x2) => x2.poz === 'avuc')), dt, yorgun: e.yorgun || 0, sakli: e.sakli || null, yuzuk: e.yuzuk || null })) continue;
       }
       anim.ciz(ctx, { x: e.x + k.x + p.x + bx2, y: e.y + k.y + p.y + by2, capa, u, renk: e.renk, saydam: e.saydam ?? 1, yorgun: e.yorgun || 0, sakli: e.sakli || null, donme });
     }
+    // avuç açma: tutuşan iki el birlikte (aynı derinlikte) çizilir; açan avucu yukarı olan
+    const acan = o.durum && o.durum.eleleAcan;
+    if (ciftG.size === 2 && acan && ciftG.has(acan)) {
+      const gelen = [...ciftG.keys()].find((x) => x !== acan);
+      this.ciftK = Math.min(1, (this.ciftK || 0) + dt / AYARLAR.elele.cift.gecis);
+      const kk = this.ciftK * this.ciftK * (3 - 2 * this.ciftK);
+      this.canli.cizCift(ctx, { oid: acan, g: ciftG.get(acan) }, { oid: gelen, g: ciftG.get(gelen) }, kk);
+      this.ciftVar = true;
+    } else for (const [oid, g] of ciftG) this.canli.ciz(ctx, oid, g);
   }
 }

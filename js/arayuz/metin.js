@@ -127,6 +127,12 @@ export const M = {
   supurdun: 'Sağ tuşla sürükleyince avucun gevşek parçaları iter.',
   arkadasSupurdu: 'Arkadaşın parçaları avucuyla itiyor.',
   elele: 'El ele tutuştunuz. Ellerinizi ayırınca bırakırsınız.',
+  avucActin: 'Avucunu açtın. Arkadaşın elini avucuna getirirse el ele tutuşursunuz.',
+  denemeAvucAc: '9 Avucunu aç',
+  denemeAvucKapat: '9 Avucunu kapat',
+  arkadasAvucActi: 'Arkadaşın avucunu açtı. Elini avucuna götür.',
+  eleleAcan: 'El ele tutuştunuz. Bırakınca ayrılırsınız.',
+  eleleGelen: 'El ele tutuştunuz. Elini uzağa çekince ayrılırsınız.',
   durdurdun: 'Kayan parçayı elinle durdurdun. Basıp tutabilirsin.',
   durdurdunArkadasin: 'Kayan parçayı elinle durdurdun. Bu parça arkadaşının.',
   // paylaşılmış parçalar

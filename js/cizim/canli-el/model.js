@@ -286,6 +286,20 @@ export function karisim(a, b, k) {
   return o;
 }
 POZ.tutusan = karisim(POZ.uzanan, POZ.tutan, 0.75);
+// el ele (avuç açma): açılan avuç, tutuşunca açanın ve gelenin parmakları. Açılar gerçek tarayıcıda yakın
+// planda denenerek seçildi (test/gorsel/elele-poz.mjs): açanın parmakları gelenin parmaklarının üstüne
+// kapanır, gelenin parmakları açanın avucunun kenarını sarar.
+const egri = (p, e) => {
+  const o = JSON.parse(JSON.stringify(p));
+  for (const f of ['index', 'middle', 'ring', 'pinky']) o[f] = o[f].map((v, i) => (i === 0 ? v : v + e[i - 1]));
+  return o;
+};
+POZ.avuc = egri(POZ.acik, [0.04, 0.04, 0.02]);
+POZ.avuc.yay = { thumb: 0.12, index: 0.05, middle: 0, ring: -0.05, pinky: -0.1 };
+POZ.tutusAcan = egri(POZ.acik, [-1.3, -1.2, -0.3]);
+// hareketin sınırlarıyla aynı: eklem en çok -1,3, serçe -1,2 (oyunda da böyle çizilir)
+for (const f of ['index', 'middle', 'ring', 'pinky']) POZ.tutusAcan[f] = POZ.tutusAcan[f].map((v) => Math.max(f === 'pinky' ? -1.2 : -1.3, v));
+POZ.tutusGelen = egri(POZ.acik, [-0.6, -0.8, -0.4]);
 
 // oyundaki poz adı -> parmak pozu
 export const OYUN_POZU = {
@@ -306,6 +320,9 @@ export const OYUN_POZU = {
   gosteren: 'gosteren',
   supuren: 'yayik',
   tutusan: 'tutusan',
+  avuc: 'avuc',
+  tutusAcan: 'tutusAcan',
+  tutusGelen: 'tutusGelen',
 };
 // poz -> elin masadan yüksekliği (el boyu cinsinden)
 export const YUKSEKLIK = {
@@ -326,4 +343,7 @@ export const YUKSEKLIK = {
   gosteren: 0.1,
   supuren: 0.01,
   tutusan: 0.1,
+  avuc: 0.02,
+  tutusAcan: 0,
+  tutusGelen: 0.03,
 };

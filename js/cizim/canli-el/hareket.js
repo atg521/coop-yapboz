@@ -188,6 +188,8 @@ export class CanliElHareketi {
     let hedefRoll = sinir((-aYan * 0.008 - vYan * 0.014) * A.yatma, 0.45);
     // avuçla süpürürken el yan yatar, avucun kenarı masaya değer
     if (g.poz === 'supuren') hedefRoll += 1.05;
+    // avuç açma: bilek döner, avuç yukarı bakar
+    if (g.poz === 'avuc' || g.poz === 'tutusAcan') hedefRoll += Math.PI;
     const hedefPitch = sinir((aIleri * 0.006 + vIleri * 0.015) * A.yatma, 0.32);
     this.roll.adim(dt, hedefRoll, 3.2, 0.35 + 0.5 * z, 0);
     this.pitch.adim(dt, hedefPitch, 3.6, 0.35 + 0.5 * z, 0);

@@ -16,6 +16,8 @@ const SN = AYARLAR.sinek;
 SN.tur = 'karasinek';
 // el ele ve saklama oyunda kapalı (ayarlar.js); bu dosya kodlarını açıp yoklar, kapalı hâlini en sondaki test
 EE.acik = true;
+// eski el ele (yan yana bekleyen iki boş el) yeni avuç açmayla birlikte çalışmaz; bu dosya eskisini yoklar
+EE.avuc = false;
 SK.acik = true;
 
 function elBoyuAyarla(o) {

@@ -38,9 +38,9 @@ Son güncelleme: 2026-12-24 ~18:30 (TR)
 - Testler: `npm test` (112 test). Çarpma görüntüleri: `node test/gorsel/carpma-dizi.mjs`. Gerçek tarayıcı gereken kontroller: `node test/gorsel/canli-el-dizi.mjs` (deneme modunda el kareleri), `node test/gorsel/arayuz-kontrol.mjs` (düğmeler, dört ekran boyu), `ADET=60 node test/gorsel/iki-oyuncu-dizi.mjs` (iki oyunculu oyun, iki ekran). Görüntü dizileri: `node test/gorsel/paket1-dizi.mjs`, `paket2-dizi.mjs`, `paket3-dizi.mjs`.
 
 - Hareketli yapboz, 1. adım (yalnız deneme modu): örnek video (çiçek) ya da kendi videon; KARARLAR 126-129.
-- El ele (avuç açma), yalnız deneme modunda: boş yere iki kez basıp basılı tut; KARARLAR 130-133.
-- Bak ne buldum, yalnız deneme modunda: parça tutarken boşluk ya da ikinci parmak basılı; KARARLAR 134-135.
-- Karanlık masa, yalnız deneme modunda (Masa: Karanlık); KARARLAR 137-138.
+- El ele (avuç açma), normal oyunda: boş yere iki kez basıp basılı tut; KARARLAR 130-133, 139.
+- Bak ne buldum, normal oyunda: parça tutarken boşluk ya da ikinci parmak basılı; KARARLAR 134-135, 139.
+- Karanlık masa: lobide oda seçeneği (varsayılan kapalı), denemede Masa: Karanlık; KARARLAR 137-139.
 
 ## Sıradaki
 - Hareketli yapboz 2. adım (arkadaşa gönderme, iki ekranda aynı anda oynama, kaldığın yerden devam, bitiş anı, paylaşılmış parçalar ve rastgele fotoğrafla birlikte) denemeyi beğenmesine bağlı.

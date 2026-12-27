@@ -556,7 +556,7 @@ class Oda {
     this.baslaGorselle(s);
   }
 
-  baslaGorselle({ gorsel, adet, saka, donuk, paylasim, tohum, duzen, gizli }) {
+  baslaGorselle({ gorsel, adet, saka, donuk, paylasim, karanlik, tohum, duzen, gizli }) {
     const d = this.oda.durum;
     if (d.yapboz && d.asama === 'oyun' && !confirm(M.yeniGorselOnay)) return;
     if (AYARLAR.saka.tuslarAcik && saka !== d.sakaSeviye) this.oda.oturum.istekGonder({ tur: 'ayar', sakaSeviye: saka });
@@ -565,7 +565,7 @@ class Oda {
     this.oyun.gorselAyarla(gorsel.hash, gorsel.tuval);
     this.aktarimOrani = 0;
     this.lobiAcik = false;
-    this.oda.host.yeniYapboz({ tohum, sutun: duzen.sutun, satir: duzen.satir, gen: gorsel.gen, yuk: gorsel.yuk, gorselHash: gorsel.hash, adet: duzen.adet, donuk: donuk !== false, paylasim: !!paylasim, gizli: !!gizli });
+    this.oda.host.yeniYapboz({ tohum, sutun: duzen.sutun, satir: duzen.satir, gen: gorsel.gen, yuk: gorsel.yuk, gorselHash: gorsel.hash, adet: duzen.adet, donuk: donuk !== false, paylasim: !!paylasim, gizli: !!gizli, karanlik: !!karanlik });
     this.ekranSec();
   }
 

@@ -209,20 +209,20 @@ export const AYARLAR = {
   // Kapalı (25 Aralık): iki el yalnız üst üste biniyor, parmaklar iç içe geçmiyor; tutuşma okunmuyor. Kod duruyor.
   // "Bak ne buldum": parça tutarken boşluk tuşuna (telefonda ikinci parmağa) basılı tutunca el parçayı
   // kaldırır; iki ekranda da el ve parça büyür (buyut kat), bırakınca iner. Yalnız görüntü: parça
-  // tutulduğu yerde kalır. Şimdilik yalnız deneme modunda açık. sure: kalkma ve inme (ms); parmak: ikinci
+  // tutulduğu yerde kalır. Normal oyunda da açık. sure: kalkma ve inme (ms); parmak: ikinci
   // parmak bu kadar ms basılı kalırsa kaldırma sayılır (daha kısa dokunuş eskisi gibi döndürür).
   // Karanlık masa: masa kararır, yalnız ellerin çevresi aydınlık (lamba altında masa gibi, yumuşak geçiş).
   // koyu: ışık olmayan yerde kararma (0..1); yaricap: tam aydınlık kısım ve kararmanın bittiği yer (el boyu);
   // elele: el ele tutuşunca ışık bu kat büyür; bitis: yapboz bitince masa bu sürede (ms) aydınlanır;
   // olcek: karanlık katmanı ekranın bu oranında çizilip büyütülür (yumuşak geçiş için yeterli, hızlı).
-  karanlik: { acik: false, koyu: 0.9, ic: 0.9, dis: 3.4, elele: 1.6, bitis: 1800, gecis: 400, olcek: 0.25, renk: [12, 8, 5] },
-  bak: { acik: false, buyut: 0.5, sure: 220, parmak: 280 },
+  karanlik: { varsayilan: false, koyu: 0.9, ic: 0.9, dis: 3.4, elele: 1.6, bitis: 1800, gecis: 400, olcek: 0.25, renk: [12, 8, 5] },
+  bak: { acik: true, buyut: 0.5, sure: 220, parmak: 280 },
   elele: {
     acik: false, mesafe: 0.42, hiz: 0.9, sure: 900, kopma: 1.25, bekleme: 2500,
     // avuç açma (yeni el ele): boş yere iki kez basıp basılı tutunca el döner, avuç yukarı bakar. Öteki boş el
     // avucun üstüne gelip avucMesafe el boyu içinde avucSure ms kalınca tutuşurlar. Açan bırakınca, eller
-    // avucKopma el boyundan çok ayrılınca ya da biri parça tutunca ayrılır. Şimdilik yalnız deneme modunda açık.
-    avuc: false, avucMesafe: 0.6, avucSure: 300, avucKopma: 2, avucBekleme: 800, ciftTik: 350, ciftTikYer: 24,
+    // avucKopma el boyundan çok ayrılınca ya da biri parça tutunca ayrılır. Normal oyunda da açık.
+    avuc: true, avucMesafe: 0.6, avucSure: 300, avucKopma: 2, avucBekleme: 800, ciftTik: 350, ciftTikYer: 24,
     // tutuşmuş iki elin duruşu (açanın yönü yukarıyken): gelenin orta parmak kökü açanınkine göre fark
     // (el boyu), gelenin açısı açanınkine göre aci (radyan), gelenin yüksekliği; geçiş ms
     cift: { fark: [0.25, 0.1], aci: -1.8124, yukseklik: 0.03, gecis: 180 },

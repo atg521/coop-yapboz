@@ -1060,6 +1060,10 @@ export class HostMantik {
     }
     const once = gecmis.length ? gecmis[gecmis.length - 1] : null;
     if (once && zaman < once.ts) return; // sırası karışmış örnek
+    // el en son ne zaman kıpırdadı (kelebek kıpırdamayan ele konar)
+    if (!this.elKipir) this.elKipir = new Map();
+    const kp = this.elKipir.get(oid);
+    if (!kp || Math.hypot(x - kp.x, y - kp.y) > (SN.konma ? SN.konma.kipir : 0.08) * this.elBoyuAl(oid)) this.elKipir.set(oid, { x, y, an: simdi });
     // sıçrama: el bir örnekte çok uzağa geçti (dokunmatikte yeni dokunuş, imleç pencereye başka yerden
     // girdi). Bu bir savurma değildir: çarpma sayılmaz, hız ölçümü buradan yeniden başlar.
     const sicrama = !!once && Math.hypot(x - once.x, y - once.y) > E.sicramaMesafesi * this.elBoyuAl(oid);
@@ -1906,10 +1910,66 @@ export class HostMantik {
       return;
     }
     this.sinekHareket('gel', x0, y0, p.x, p.y, T.gel);
+    if (tur === 'kelebek') this.konmaDenetle(this.sinek);
+  }
+
+  // Kelebek ele konar: masadaki kelebek dururken bir el masanın üstünde bir süre kıpırdamadan durursa
+  // kelebek o ele uçup konar (sırtına ya da işaret parmağına). Bu denetim kelebek gidene kadar sürer.
+  konmaDenetle(sn) {
+    const K = SN.konma;
+    if (!K || !K.acik) return;
+    this.zamanla(K.denetim, () => {
+      if (this.sinek !== sn) return;
+      this.konmaDenetle(sn);
+      const simdi = this.saat();
+      if (sn.el !== undefined && sn.el !== null) return;
+      if (simdi < sn.hareketBitis || sn.tepki || (sn.kalkis && simdi - sn.kalkis < K.ara)) return;
+      if (simdi >= sn.omurBitis || !this.sinekUygun()) return;
+      const yb = this.durum.yapboz;
+      const m = yb.masa;
+      let en = null;
+      for (const [oid, kp] of this.elKipir || []) {
+        const o = this.durum.oyuncular[oid];
+        if (!o || !o.bagli || simdi - kp.an < K.durma) continue;
+        const e = this.elSon(oid);
+        if (!e) continue;
+        // el masanın üstünde olmalı
+        if (e.x < m.x || e.y < m.y || e.x > m.x + m.w || e.y > m.y + m.h) continue;
+        const l = Math.hypot(e.x - sn.x, e.y - sn.y);
+        if (!en || l < en.l) en = { oid, e, l };
+      }
+      if (!en) return;
+      sn.el = en.oid;
+      sn.kalma = simdi + K.sure + aralikta(this.srnd, K.kalma);
+      const yer = this.srnd() < 0.4 ? 1 : 0; // 0 sırt, 1 işaret parmağı
+      const aci = yer ? 0 : (this.srnd() - 0.5) * 1.4;
+      this.sinekHareket('kon', sn.x, sn.y, yuvarla(en.e.x), yuvarla(en.e.y), K.sure, 1e9, false, { o: en.oid, yer, aci: Math.round(aci * 100) / 100 });
+      // elde kalma süresi dolunca kendi kalkar (bu konuş için; araya başka konuş girdiyse onunki geçerli)
+      const konNo = (sn.konNo = (sn.konNo || 0) + 1);
+      this.zamanla(sn.kalma - simdi, () => {
+        if (this.sinek === sn && sn.el === en.oid && sn.konNo === konNo) this.eldenKalk(sn, en.oid);
+      });
+    });
+  }
+
+  // kelebek elden kalkar: elden biraz uzağa uçar (git: masadan gider)
+  eldenKalk(sn, oid, git = false) {
+    const e = this.elSon(oid) || sn;
+    sn.el = null;
+    sn.kalkis = this.saat();
+    sn.x = yuvarla(e.x);
+    sn.y = yuvarla(e.y);
+    if (git || this.saat() >= sn.omurBitis) {
+      this.sinekGit();
+      return;
+    }
+    const p = this.sinekYeri(sn, 2.5, 4.5);
+    const T = sinekTuru(sn.tur);
+    this.sinekHareket('kac', sn.x, sn.y, p.x, p.y, T.kacis[0] + this.srnd() * (T.kacis[1] - T.kacis[0]), 600 + this.srnd() * 1200);
   }
 
   // bir hareket (uçuş ya da yürüyüş), ardından dinlenme; sonra sonraki adım
-  sinekHareket(h, x0, y0, x, y, sure, dur, ovus) {
+  sinekHareket(h, x0, y0, x, y, sure, dur, ovus, ek = null) {
     const sn = this.sinek;
     if (!sn) return;
     const T = sinekTuru(sn.tur);
@@ -1922,7 +1982,8 @@ export class HostMantik {
     sn.hareketBitis = simdi + sure;
     sn.hareket = { h, x0, y0, x, y, bas: simdi, sure };
     const adim = ++sn.adim;
-    this.olay({ tip: 'sinek', h, x0: yuvarla(x0), y0: yuvarla(y0), x, y, sure: Math.round(sure), dur: Math.round(dur), ovus, tur: sn.tur });
+    this.olay({ tip: 'sinek', h, x0: yuvarla(x0), y0: yuvarla(y0), x, y, sure: Math.round(sure), dur: Math.round(Math.min(dur, 60000)), ovus, tur: sn.tur, ...(ek || {}) });
+    if (h === 'kon') return; // elde: kalkışı el ya da kalma süresi belirler
     this.zamanla(sure + dur, () => {
       if (this.sinek !== sn || sn.adim !== adim) return;
       this.sinekAdim();
@@ -1955,6 +2016,14 @@ export class HostMantik {
   sinekGit() {
     const sn = this.sinek;
     if (!sn) return;
+    if (sn.el !== undefined && sn.el !== null) {
+      const e = this.elSon(sn.el);
+      if (e) {
+        sn.x = yuvarla(e.x);
+        sn.y = yuvarla(e.y);
+      }
+      sn.el = null;
+    }
     const m = this.durum.yapboz.masa;
     const T = sinekTuru(sn.tur);
     if (T.yurur) {
@@ -2006,6 +2075,22 @@ export class HostMantik {
     if (!sn || sn.vuruldu) return;
     const simdi = this.saat();
     const T = sinekTuru(sn.tur);
+    if (sn.el !== undefined && sn.el !== null) {
+      // ele konmuş (ya da konmaya uçuyor): o el hızlı oynarsa ya da öbür el hızlı yaklaşırsa uçar
+      const K = SN.konma;
+      const boy = this.elBoyuAl(oid);
+      // hız son ~120 ms üstünden (tek örnekteki sıçrama kelebeği kaldırmasın)
+      const ilk = this.elZamaninda(oid, son.ts - 120) || once;
+      const dt = (son.ts - ilk.ts) / 1000;
+      const v = dt > 0.004 ? Math.hypot(son.x - ilk.x, son.y - ilk.y) / dt / boy : 0;
+      if (oid === sn.el) {
+        if (v >= K.kalk) this.eldenKalk(sn, oid);
+        return;
+      }
+      const e = this.elSon(sn.el);
+      if (e && v >= K.kalk && Math.hypot(son.x - e.x, son.y - e.y) < SN.kacma * boy) this.eldenKalk(sn, sn.el);
+      return;
+    }
     if (T.yurur) {
       // karınca yürürken de kaçar (çoğu zaman yürüyor); kaçarken, girerken ve çıkarken değil
       if (simdi < sn.hareketBitis && sn.hareket && sn.hareket.h !== 'yuru') return;

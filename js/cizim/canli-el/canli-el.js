@@ -131,6 +131,17 @@ export class CanliEller {
     const bilek = ekran('wrist');
     const orta = ekran('middle-finger-phalanx-proximal');
     const avuc = [(bilek[0] + orta[0] * 2) / 3, (bilek[1] + orta[1] * 2) / 3];
+    // ele konan kelebek için: elin sırtı (avuçla parmak kökleri arası), işaret parmağının orta boğumu, ileri yön
+    if (!this.noktalar) this.noktalar = new Map();
+    const parmak = ekran('index-finger-phalanx-intermediate');
+    const parmakKok = ekran('index-finger-phalanx-proximal');
+    this.noktalar.set(oid, {
+      sirt: [avuc[0] * 0.55 + orta[0] * 0.45, avuc[1] * 0.55 + orta[1] * 0.45],
+      parmak: [(parmak[0] + parmakKok[0]) / 2, (parmak[1] + parmakKok[1]) / 2],
+      ileri: Math.atan2(orta[1] - bilek[1], orta[0] - bilek[0]),
+      parmakYon: Math.atan2(parmak[1] - parmakKok[1], parmak[0] - parmakKok[0]),
+      an: typeof performance !== 'undefined' ? performance.now() : 0,
+    });
     const saydam = g.saydam ?? 1;
     ctx.save();
     ctx.globalAlpha = saydam;
@@ -283,6 +294,11 @@ export class CanliEller {
       h.itY.kur(h.itY.y + c.y - hal.y);
       h.yaw.kur(c.yaw);
     }
+  }
+
+  // ele konan kelebek için elin çizildiği noktalar (ekran px); el bu karede çizilmediyse null
+  nokta(oid) {
+    return (this.noktalar && this.noktalar.get(oid)) || null;
   }
 
   // testler ve kare dizisi için: ucun çizildiği yer

@@ -1179,6 +1179,7 @@ export class OyunEkrani {
         }
         this.sinek.olay(o, simdi);
         if (o.h === 'gel') this.birKez('sinek-' + this.sinekTur, M[this.sinekTur + 'Geldi'] || M.sinekGeldi, 2400);
+        if (o.h === 'kon') this.birKez('kelebek-kon', o.o === this.ben ? M.kelebekSana : M.kelebekArkadasa, 2600);
         break;
       case 'sarsinti':
         this.sahne.sars(1, o.sure + 140, simdi);
@@ -1493,7 +1494,14 @@ export class OyunEkrani {
         }
         const tr = AYARLAR.sinek.turler && AYARLAR.sinek.turler[this.sinekTur || AYARLAR.sinek.tur];
         const sb = (tr && tr.boy) || AYARLAR.sinek.boy;
-        this.sinek.ciz(c, kam, Math.max(16, sb * d.yapboz.s * kam.k), simdi);
+        this.sinek.ciz(c, kam, Math.max(16, sb * d.yapboz.s * kam.k), simdi, 'alt');
+      },
+      // kelebek ele konmuşken ya da havadayken ellerin üstünde
+      sinekUstCiz: (c, elNokta) => {
+        if (!(this.sinek instanceof KelebekGorunumu)) return;
+        const tr = AYARLAR.sinek.turler && AYARLAR.sinek.turler.kelebek;
+        const sb = (tr && tr.boy) || AYARLAR.sinek.boy;
+        this.sinek.ciz(c, kam, Math.max(16, sb * d.yapboz.s * kam.k), simdi, 'ust', elNokta, this.elBoyu);
       },
     });
     this.efektler(ctx, simdi);

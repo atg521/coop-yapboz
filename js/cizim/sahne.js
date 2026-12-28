@@ -449,6 +449,17 @@ export class Sahne {
     this.konumlar = konumlar;
     if (o.karanlik) this.karanlikCiz(ctx, o, dt);
     this.elleriCiz(ctx, o, dt);
+    // ele konan ya da havadaki kelebek: ellerin üstünde
+    if (o.sinekUstCiz) o.sinekUstCiz(ctx, (oid) => this.elNokta(oid, o));
+  }
+
+  // ele konan kelebek için elin bu karede çizildiği noktalar (ekran px)
+  elNokta(oid, o) {
+    const n = this.canliCizer() && this.canli.nokta && this.canli.nokta(oid);
+    const simdi = typeof performance !== 'undefined' ? performance.now() : 0;
+    if (n && simdi - n.an < 250) return n;
+    const e = (o.eller || []).find((x) => x.oid === oid);
+    return e ? { sirt: [e.x, e.y], parmak: [e.x, e.y], ileri: -Math.PI / 2, parmakYon: -Math.PI / 2 } : null;
   }
 
   // Karanlık masa: masanın üstüne koyu bir katman; her elin çevresinde katman yumuşakça incelir (ışık).

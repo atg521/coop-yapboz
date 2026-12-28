@@ -311,7 +311,7 @@ export function olayUygula(d, o) {
       }
       break;
     case 'sinek':
-      d.sinek = o.h === 'git' ? null : { x: o.x, y: o.y };
+      d.sinek = o.h === 'git' ? null : { x: o.x, y: o.y, el: o.h === 'kon' ? o.o : null };
       break;
     case 'zorla': {
       // parça tahtada uymadığı yere eğreti girdi: o yerde durur, oturmuş sayılmaz, birleşmez

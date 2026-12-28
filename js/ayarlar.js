@@ -269,6 +269,11 @@ export const AYARLAR = {
     tepki: 150,
     vurma: 6.5,
     vurmaMesafesi: 0.38,
+    // Kelebek ele konar: bir el masanın üstünde durma (ms) kadar kıpırdamadan durunca (kipir: el boyunun bu
+    // kadarından az oynama sayılmaz) kelebek uçup o elin sırtına ya da işaret parmağına konar. El hızlı
+    // oynayınca (kalk: el boyu/sn) ya da öbür el hızlı yaklaşınca uçar. Kalkıştan sonra ara (ms) kadar konmaz.
+    // Konmuşken el yavaş giderse kelebek elle gider; parça tutmak serbest. sure: ele uçuş (ms), boy: el boyuna oran.
+    konma: { acik: true, durma: 1600, kipir: 0.08, kalk: 2.2, ara: 5000, sure: 1500, kalma: [9000, 16000], boy: 0.75, denetim: 350 },
     boy: 0.42, // parça boyuna oranla (gerçekte biraz daha küçük; ekranda görülsün diye)
     turler: {
       karasinek: { yuru: 0.45, ucus: [260, 600], kacis: [300, 420], gel: 900, git: 900, vurma: 6.5, boy: 0.42 },

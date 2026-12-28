@@ -17,6 +17,11 @@ test('ses: kayıt listesi, seçim, çalma isteği', () => {
   const kaynak = fs.readFileSync(new URL('../KAYNAKLAR.md', import.meta.url), 'utf8');
   for (const [tur, l] of Object.entries(LISTE))
     for (const k of l) {
+      // yalnız "Sessiz" seçeneğinde kayıt yok
+      if (k.ad === 'Sessiz') {
+        assert.equal(k.dosyalar.length, 0, tur);
+        continue;
+      }
       assert.ok(k.ad && k.dosyalar.length > 0, tur);
       assert.ok(k.duzey > 0 && k.duzey <= 1, tur);
       for (const d of k.dosyalar) {
@@ -28,6 +33,9 @@ test('ses: kayıt listesi, seçim, çalma isteği', () => {
   for (const l of Object.values(LISTE))
     for (const k of l) for (const d of k.dosyalar) assert.ok(!/slap|punch|clap|paper/i.test(d), `sert ses kalmış: ${d}`);
   assert.ok(!('saplak' in LISTE));
+  // çarpma, fırlatma (kayma) ve durdurma/dürtme (dokunma) seçilene kadar sessiz; oturma sesli
+  for (const tur of ['carpma', 'kayma', 'dokunma']) assert.equal(LISTE[tur][0].ad, 'Sessiz', tur);
+  assert.notEqual(LISTE.oturma[0].ad, 'Sessiz');
   const s = new Ses({ carpma: [{ ad: 'a', duzey: 1, dosyalar: ['a.mp3'] }, { ad: 'b', duzey: 1, dosyalar: ['b1.mp3', 'b2.mp3', 'b3.mp3'] }], kayma: [] });
   assert.equal(s.varMi(), true);
   assert.equal(s.varMi('carpma'), true);
@@ -85,6 +93,17 @@ test('ses: çalma tarayıcı kurallarına uyar (stop, start\'tan sonra), hata oy
   assert.deepEqual(olaylar, ['start', 'stop']);
   s.kayma(2000, 0.5); // kayıt zaten kısa: durdurmaya gerek yok
   assert.deepEqual(olaylar, ['start', 'stop', 'start']);
+  // "Sessiz" seçiliyken hiçbir kaynak başlamaz
+  const sessiz = new Ses({ kayma: [{ ad: 'Sessiz', duzey: 0, dosyalar: [] }, { ad: 'k', duzey: 1, dosyalar: ['k.mp3'] }] });
+  sessiz.ctx = ctx;
+  sessiz.tamponlar.set('k.mp3', { duration: 0.6 });
+  sessiz.acik = true;
+  const n0 = olaylar.length;
+  sessiz.kayma(300, 0.5);
+  assert.equal(olaylar.length, n0, 'sessizken ses çaldı');
+  sessiz.sec('kayma', 1);
+  sessiz.kayma(300, 0.5);
+  assert.equal(olaylar.length, n0 + 2, 'seçilince çalmadı');
   // ses düğümü hata verse de çağıran hata görmez
   ctx.createBufferSource = () => {
     throw new Error('bozuk');

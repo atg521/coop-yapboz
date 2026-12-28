@@ -230,7 +230,7 @@ class Oda {
   sesSecimKur() {
     const yer = $('de-sesler');
     yer.textContent = '';
-    const adlar = { carpma: 'Çarpma', kayma: 'Kayma', oturma: 'Oturma', alkis: 'Beşlik', dokunma: 'Dokunma' };
+    const adlar = { carpma: 'Çarpma', kayma: 'Fırlatma', oturma: 'Oturma', alkis: 'Beşlik', dokunma: 'Durdurma' };
     let var_ = false;
     for (const [tur, liste] of Object.entries(ses.liste)) {
       if (!liste.length) continue;

@@ -4,11 +4,14 @@
 // seçeneği var (deneme modunda seçilir); her seçenekte birkaç kayıt olabilir, her çalışta biri rastgele
 // gelir (art arda aynısı değil). Hız ve ses düzeyi de biraz değişir, hep aynı duyulmasın.
 
-import LISTE from '../../assets/ses/sesler.js';
+// SURUM: ses listesi ya da kayıtlar değişince artar; tarayıcı önbellekteki eski listeyi ve eski kayıtları
+// kullanmasın diye adreslerin sonuna eklenir
+export const SURUM = 4;
+import LISTE from '../../assets/ses/sesler.js?s=4';
 
 const ANAHTAR = 'cy:ses';
 // ses listesi değişince eski seçimler başka seslere denk gelmesin diye anahtar yenilendi
-const SECIM = 'cy:ses-secim-2';
+const SECIM = 'cy:ses-secim-3';
 
 function depoOku(k) {
   try {
@@ -76,7 +79,7 @@ export class Ses {
         for (const d of k.dosyalar) {
           if (this.tamponlar.has(d)) continue;
           this.tamponlar.set(d, null);
-          fetch(`assets/ses/${d}`)
+          fetch(`assets/ses/${d}?s=${SURUM}`)
             .then((r) => r.arrayBuffer())
             .then((b) => this.ctx.decodeAudioData(b))
             .then((t) => this.tamponlar.set(d, t))
@@ -113,6 +116,7 @@ export class Ses {
   calGercek(tur, guc, gecikme, sure, i) {
     const l = this.liste[tur];
     const k = l[Math.min(l.length - 1, Math.max(0, i ?? this.secim[tur] ?? 0))];
+    if (!k.dosyalar.length) return; // Sessiz
     const dosya = this.dosyaSec(tur, k);
     const t = this.tamponlar.get(dosya);
     if (!t) return;
@@ -138,6 +142,7 @@ export class Ses {
   // seçenekten bir kayıt: rastgele, son çalandan başka
   dosyaSec(tur, k, rnd = Math.random) {
     const d = k.dosyalar;
+    if (!d.length) return null;
     if (d.length === 1) return (this.sonDosya[tur] = d[0]);
     const aday = d.filter((x) => x !== this.sonDosya[tur]);
     return (this.sonDosya[tur] = aday[Math.floor(rnd() * aday.length)]);

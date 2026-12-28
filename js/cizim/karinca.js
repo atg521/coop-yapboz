@@ -119,6 +119,12 @@ export class KarincaGorunumu extends SinekGorunumu {
     return { x: a.x, y: a.y, h: 0, yon: this.yon, is: 'dur', t: gecen - a.sure };
   }
 
+  // hangi kare: bir adım döngüsü karenin boyunun yarısı kadar yolda
+  kare(bilgi, L) {
+    const n = bilgi.yuru.length;
+    return bilgi.yuru[Math.floor((this.yol / (0.5 * L)) * n) % n];
+  }
+
   // kam: dünya -> ekran; L: karenin boyu (px). katman: 'alt' ya da 'ust' (elin üstündeyken);
   // elNokta(oid): elin çizildiği noktalar; u: el boyu (px)
   ciz(ctx, kam, L, simdi, katman = 'alt', elNokta = null, u = 0) {
@@ -143,9 +149,7 @@ export class KarincaGorunumu extends SinekGorunumu {
     const W = bilgi.kareGen;
     const H = bilgi.kareYuk;
     const s = L / H;
-    // bir adım döngüsü (9 kare) karenin boyunun yarısı kadar yolda
-    const n = bilgi.yuru.length;
-    const k = bilgi.yuru[Math.floor((this.yol / (0.5 * L)) * n) % n];
+    const k = this.kare(bilgi, L, simdi);
     const a = d.yon - Math.PI / 2; // resimde baş aşağı (+y)
     const ciz = (kaynak, ox, oy) => {
       ctx.save();
@@ -167,5 +171,26 @@ export class KarincaGorunumu extends SinekGorunumu {
 export class UgurGorunumu extends KarincaGorunumu {
   constructor() {
     super('ugur');
+  }
+}
+
+// Kaplumbağa: Henry Luo'nun PolyAnimal "Greek tortoise" modelinden (MIT) basılmış 12 yürüme ve 7 kabuğa çekilme
+// karesi (assets/canli/kaplumbaga.png, araclar/kaplumbaga-bas.py). Çok ağır yürür, kaçmaz, ele çıkmaz:
+// el yaklaşınca ('saklan') başını ve bacaklarını kabuğuna çeker, eller uzaklaşınca ('cik') geri çıkar.
+export class KaplumbagaGorunumu extends KarincaGorunumu {
+  constructor() {
+    super('kaplumbaga');
+  }
+
+  kare(bilgi, L, simdi) {
+    const a = this.ad;
+    const c = bilgi.cekil;
+    if (a && c && c.length && (a.h === 'saklan' || a.h === 'cik')) {
+      const tr = AYARLAR.sinek.turler.kaplumbaga;
+      const gecen = simdi - this.bas;
+      const t = a.h === 'saklan' ? Math.min(1, gecen / ((tr && tr.cekilSure) || 700)) : 1 - Math.min(1, gecen / Math.max(1, a.sure));
+      return c[Math.round(t * (c.length - 1))];
+    }
+    return super.kare(bilgi, L, simdi);
   }
 }

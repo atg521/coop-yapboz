@@ -1925,6 +1925,7 @@ export class HostMantik {
       const simdi = this.saat();
       if (sn.el !== undefined && sn.el !== null) return;
       const Tt = sinekTuru(sn.tur);
+      if (Tt.tirmanmaz || sn.saklandi) return;
       // karınca dolaşırken de (yürüyüş ortasında) ele yönelebilir; kaçarken, girerken, çıkarken değil
       const hareketli = simdi < sn.hareketBitis && !(Tt.yurur && sn.hareket && sn.hareket.h === 'yuru');
       if (hareketli || sn.tepki || (sn.kalkis && simdi - sn.kalkis < K.ara)) return;
@@ -1960,6 +1961,33 @@ export class HostMantik {
         if (this.sinek === sn && sn.el === en.oid && sn.konNo === konNo) this.eldenKalk(sn, en.oid);
       });
     });
+  }
+
+  // kaplumbağa kabuğuna çekilir; bütün eller uzaklaşıp bir süre öyle kalınca yavaşça çıkar ve yoluna devam eder
+  saklan(sn, oid) {
+    const T = sinekTuru(sn.tur);
+    const n = this.sinekSimdi(sn, this.saat());
+    sn.saklandi = { oid, an: this.saat() };
+    this.sinekHareket('saklan', yuvarla(n.x), yuvarla(n.y), yuvarla(n.x), yuvarla(n.y), 0, 1e9);
+    const bak = () => {
+      if (this.sinek !== sn || !sn.saklandi) return;
+      const simdi = this.saat();
+      let yakin = false;
+      for (const [o2] of this.elGecmis || []) {
+        const pl = this.durum.oyuncular[o2];
+        const e = this.elSon(o2);
+        if (!pl || !pl.bagli || !e) continue;
+        if (Math.hypot(e.x - sn.x, e.y - sn.y) < T.saklanMesafe * 1.3 * this.elBoyuAl(o2)) yakin = true;
+      }
+      if (yakin) sn.saklandi.an = simdi;
+      if (simdi - sn.saklandi.an < T.cikmaBekle) {
+        this.zamanla(300, bak);
+        return;
+      }
+      sn.saklandi = null;
+      this.sinekHareket('cik', sn.x, sn.y, sn.x, sn.y, T.cikmaSure, 300 + this.srnd() * 600);
+    };
+    this.zamanla(T.cikmaBekle, bak);
   }
 
   // kelebek elden kalkar: elden biraz uzağa uçar (git: masadan gider)
@@ -1999,7 +2027,7 @@ export class HostMantik {
     sn.hareket = { h, x0, y0, x, y, bas: simdi, sure };
     const adim = ++sn.adim;
     this.olay({ tip: 'sinek', h, x0: yuvarla(x0), y0: yuvarla(y0), x, y, sure: Math.round(sure), dur: Math.round(Math.min(dur, 60000)), ovus, tur: sn.tur, ...(ek || {}) });
-    if (h === 'kon') return; // elde: kalkışı el ya da kalma süresi belirler
+    if (h === 'kon' || h === 'saklan') return; // elde ya da kabuğunda: bitişi el belirler
     this.zamanla(sure + dur, () => {
       if (this.sinek !== sn || sn.adim !== adim) return;
       this.sinekAdim();
@@ -2106,6 +2134,15 @@ export class HostMantik {
       }
       const e = this.elSon(sn.el);
       if (e && v >= K.kalk && Math.hypot(son.x - e.x, son.y - e.y) < SN.kacma * boy) this.eldenKalk(sn, sn.el);
+      return;
+    }
+    if (sn.saklandi) return;
+    if (T.saklanir) {
+      // kaplumbağa kaçmaz: el yaklaşınca (girerken de) olduğu yerde durur, başını ve bacaklarını kabuğuna
+      // çeker; kabuktan çıkarken ve masadan giderken değil
+      if (simdi < sn.hareketBitis && sn.hareket && (sn.hareket.h === 'cik' || sn.hareket.h === 'git')) return;
+      const yer = this.sinekSimdi(sn, simdi);
+      if (Math.hypot(son.x - yer.x, son.y - yer.y) < T.saklanMesafe * this.elBoyuAl(oid)) this.saklan(sn, oid);
       return;
     }
     if (T.yurur) {

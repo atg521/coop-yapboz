@@ -112,7 +112,7 @@ test('karınca: kenardan yürüyerek girer, yalnız yürür, el yaklaşınca yü
   ozetlerAyni(o, 'karıncadan sonra');
 });
 
-test('karışık: host her gelişte kelebek, karınca ya da uğur böceği seçer, tür olayla iki ekrana gider', () => {
+test('karışık: host her gelişte kelebek, karınca, uğur böceği ya da kaplumbağa seçer, tür olayla iki ekrana gider', () => {
   const o = kur(708, 60);
   o.sim.ilerle(1500);
   const hm = o.host.host;
@@ -129,7 +129,7 @@ test('karışık: host her gelişte kelebek, karınca ya da uğur böceği seçe
       o.sim.ilerle(4000);
     }
     for (const ol of kayit.filter((x) => x.tip === 'sinek' && x.h === 'gel')) turler.add(ol.tur);
-    assert.deepEqual([...turler].sort(), ['karinca', 'kelebek', 'ugur']);
+    assert.deepEqual([...turler].sort(), ['kaplumbaga', 'karinca', 'kelebek', 'ugur']);
     assert.ok(kayit.filter((x) => x.tip === 'sinek').every((x) => x.tur), 'türü olmayan olay var');
   } finally {
     SN.tur = eski;
@@ -201,4 +201,55 @@ test(`${adi} ezilmez: yavaş gelen el de kaçırır; yanında kıpırdamadan dur
   assert.ok(Math.abs(in_.sure - sureBekle(in_, yb.s, T.kacisHiz)) <= 2, 'iniş yürüyerek değil');
   assert.ok(!kayit.some((x) => x.tip === 'sinek' && x.h === 'vuruldu'), `${adi} ezildi`);
   ozetlerAyni(o, `${adi} tırmandıktan sonra`);
+});
+
+test('kaplumbağa: kaçmaz, ele çıkmaz; el yaklaşınca kabuğuna çekilir, eller uzaklaşınca çıkar ve yürümeye devam eder', () => {
+  const T = SN.turler.kaplumbaga;
+  const o = kur(719, 60);
+  o.sim.ilerle(1500);
+  const hm = o.host.host;
+  hm.srnd = rastgeleUret(43);
+  const yb = hm.durum.yapboz;
+  const m = yb.masa;
+  const L = yb.s * 0.8;
+  for (const oda of [o.host, o.misafir]) {
+    oda.elEk.b = L;
+    oda.oturum.elBoyu = L;
+  }
+  o.misafir.oturum.elHareket(m.x - 3 * L, m.y - 3 * L);
+  o.host.oturum.elHareket(m.x - 3 * L, m.y + m.h / 2);
+  const kayit = olayKaydi(hm);
+  hm.sinekGetir(true, 'kaplumbaga');
+  o.sim.ilerle(9000);
+  const sinekler = () => kayit.filter((x) => x.tip === 'sinek');
+  assert.ok(sinekler().every((x) => x.tur === 'kaplumbaga'));
+  // el yavaşça yaklaşır: kaplumbağa kaçmaz, olduğu yerde kabuğuna çekilir
+  const yer = hm.sinekSimdi(hm.sinek, hm.saat());
+  o.host.oturum.elHareket(yer.x + 4 * L, yer.y);
+  o.sim.ilerle(100);
+  const n0 = kayit.length;
+  eliGotur(o, o.host, yer.x + 0.8 * L, yer.y, 0.6 * L);
+  o.sim.ilerle(400);
+  const sak = kayit.slice(n0).find((x) => x.tip === 'sinek' && x.h === 'saklan');
+  assert.ok(sak, `saklanmadı: ${sinekler().map((x) => x.h)}`);
+  assert.equal(sak.x, sak.x0);
+  assert.equal(sak.y, sak.y0);
+  // el yanında durdukça kabuğunda kalır, ele de çıkmaz
+  const n1 = kayit.length;
+  o.sim.ilerle(8000);
+  assert.ok(!kayit.slice(n1).some((x) => x.tip === 'sinek'), `el yanındayken kabuktan çıktı: ${kayit.slice(n1).map((x) => x.h)}`);
+  assert.ok(hm.sinek && hm.sinek.saklandi);
+  assert.deepEqual(o.misafir.durum.sinek, hm.durum.sinek, 'iki ekranda farklı');
+  // el uzaklaşınca bir süre sonra çıkar, sonra yeniden yürür
+  eliGotur(o, o.host, yer.x + 8 * L, yer.y, 8 * L);
+  o.misafir.oturum.elHareket(yer.x + 8 * L, yer.y + 2 * L);
+  const n2 = kayit.length;
+  o.sim.ilerle(T.cikmaBekle + 1000);
+  const cik = kayit.slice(n2).find((x) => x.tip === 'sinek' && x.h === 'cik');
+  assert.ok(cik, 'kabuktan çıkmadı');
+  assert.equal(cik.sure, T.cikmaSure);
+  o.sim.ilerle(T.cikmaSure + 6000);
+  assert.ok(kayit.slice(n2).some((x) => x.tip === 'sinek' && x.h === 'yuru'), 'yürümeye devam etmedi');
+  assert.ok(!sinekler().some((x) => x.h === 'kac' || x.h === 'kon' || x.h === 'vuruldu'), `kaçtı, ele çıktı ya da ezildi: ${sinekler().map((x) => x.h)}`);
+  ozetlerAyni(o, 'kaplumbağa');
 });

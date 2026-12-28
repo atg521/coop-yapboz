@@ -361,6 +361,7 @@ class Oda {
     const karinca = () => this.oda.host && this.oda.host.sinekGetir(true, 'karinca');
     $('de-kelebek').onclick = kelebek;
     $('de-karinca').onclick = karinca;
+    $('de-kaplumbaga').onclick = () => this.oda.host && this.oda.host.sinekGetir(true, 'kaplumbaga');
     $('de-ugur').onclick = () => this.oda.host && this.oda.host.sinekGetir(true, 'ugur');
     const sonaGetir = () => {
       const h = this.oda.host;

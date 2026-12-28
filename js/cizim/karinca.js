@@ -10,18 +10,20 @@
 import { SinekGorunumu } from './sinek.js';
 import { AYARLAR } from '../ayarlar.js';
 
-let resim = null;
-let golge = null;
-let bilgi = null;
-let yukleniyor = false;
+// Yürüyen konuklar aynı kodla çizilir; her türün kendi kare dosyası var: assets/canli/<ad>.png + <ad>.json.
+// Uğur böceği: Henry Luo'nun PolyAnimal "Seven-spot ladybird" modelinden (MIT) basılmış 11 yürüme karesi
+// (assets/canli/ugur.png, araclar/ugur-bas.py).
+const kaynaklar = new Map(); // ad -> { resim, golge, bilgi, yukleniyor }
 
-function yukle() {
-  if (resim || yukleniyor || typeof Image === 'undefined') return;
-  yukleniyor = true;
-  fetch('assets/canli/karinca.json')
+function yukle(ad) {
+  let k = kaynaklar.get(ad);
+  if (!k) kaynaklar.set(ad, (k = { resim: null, golge: null, bilgi: null, yukleniyor: false }));
+  if (k.resim || k.yukleniyor || typeof Image === 'undefined') return k;
+  k.yukleniyor = true;
+  fetch(`assets/canli/${ad}.json`)
     .then((r) => r.json())
     .then((j) => {
-      bilgi = j;
+      k.bilgi = j;
       const im = new Image();
       im.onload = () => {
         const c = document.createElement('canvas');
@@ -32,29 +34,31 @@ function yukle() {
         g.globalCompositeOperation = 'source-in';
         g.fillStyle = '#000';
         g.fillRect(0, 0, c.width, c.height);
-        golge = c;
-        resim = im;
+        k.golge = c;
+        k.resim = im;
       };
-      im.src = 'assets/canli/karinca.png';
+      im.src = `assets/canli/${ad}.png`;
     })
     .catch(() => {
-      yukleniyor = false;
+      k.yukleniyor = false;
     });
+  return k;
 }
 
-export function karincaHazir() {
-  yukle();
-  return !!(resim && golge && bilgi);
+export function karincaHazir(ad = 'karinca') {
+  const k = yukle(ad);
+  return !!(k.resim && k.golge && k.bilgi);
 }
 
 export class KarincaGorunumu extends SinekGorunumu {
-  constructor() {
+  constructor(tur = 'karinca') {
     super();
+    this.tur = tur;
     this.yol = 0; // toplam yürünen yol (dünya birimi), adım karesi buna göre
     this.sonYer = null;
     this.el = null; // tırmandığı (ya da tırmanmak için yürüdüğü) elin oyuncusu
     this.sonCizilen = null;
-    yukle();
+    yukle(tur);
   }
 
   olay(o, simdi) {
@@ -118,13 +122,14 @@ export class KarincaGorunumu extends SinekGorunumu {
   // kam: dünya -> ekran; L: karenin boyu (px). katman: 'alt' ya da 'ust' (elin üstündeyken);
   // elNokta(oid): elin çizildiği noktalar; u: el boyu (px)
   ciz(ctx, kam, L, simdi, katman = 'alt', elNokta = null, u = 0) {
-    if (!karincaHazir()) return;
+    if (!karincaHazir(this.tur)) return;
+    const { resim, golge, bilgi } = kaynaklar.get(this.tur);
     const d = this.el !== null && this.ad && this.ad.h === 'kon' ? this.elDurumu(simdi, kam, elNokta) : this.durum(simdi);
     if (!d) return;
     if ((katman === 'ust') !== !!(d.elde > 0)) return;
     this.sonCizilen = { x: d.x, y: d.y };
     // elde: el boyuna göre küçük; elden inerken yavaşça masadaki boyuna döner
-    const tr = AYARLAR.sinek.turler && AYARLAR.sinek.turler.karinca;
+    const tr = AYARLAR.sinek.turler && AYARLAR.sinek.turler[this.tur];
     const elL = u * ((tr && tr.elBoy) || 0.32);
     if (u && d.elde > 0) L = L + (elL - L) * d.elde;
     else if (u && this.inis !== undefined) {
@@ -155,5 +160,12 @@ export class KarincaGorunumu extends SinekGorunumu {
     ciz(golge, L * 0.035, L * 0.045);
     ctx.restore();
     ciz(resim, 0, 0);
+  }
+}
+
+// Uğur böceği: karınca gibi yürür, kaçar, kıpırdamayan ele çıkar; görüntüsü kendi karelerinden.
+export class UgurGorunumu extends KarincaGorunumu {
+  constructor() {
+    super('ugur');
   }
 }

@@ -1911,7 +1911,7 @@ export class HostMantik {
       return;
     }
     this.sinekHareket('gel', x0, y0, p.x, p.y, T.gel);
-    if (tur === 'kelebek' || tur === 'karinca') this.konmaDenetle(this.sinek);
+    if (tur === 'kelebek' || T.yurur) this.konmaDenetle(this.sinek);
   }
 
   // Kelebek ele konar: masadaki kelebek dururken bir el masanın üstünde bir süre kıpırdamadan durursa

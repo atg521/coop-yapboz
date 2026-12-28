@@ -112,7 +112,7 @@ test('karınca: kenardan yürüyerek girer, yalnız yürür, el yaklaşınca yü
   ozetlerAyni(o, 'karıncadan sonra');
 });
 
-test('karışık: host her gelişte kelebek ya da karınca seçer, tür olayla iki ekrana gider', () => {
+test('karışık: host her gelişte kelebek, karınca ya da uğur böceği seçer, tür olayla iki ekrana gider', () => {
   const o = kur(708, 60);
   o.sim.ilerle(1500);
   const hm = o.host.host;
@@ -129,14 +129,16 @@ test('karışık: host her gelişte kelebek ya da karınca seçer, tür olayla i
       o.sim.ilerle(4000);
     }
     for (const ol of kayit.filter((x) => x.tip === 'sinek' && x.h === 'gel')) turler.add(ol.tur);
-    assert.deepEqual([...turler].sort(), ['karinca', 'kelebek']);
+    assert.deepEqual([...turler].sort(), ['karinca', 'kelebek', 'ugur']);
     assert.ok(kayit.filter((x) => x.tip === 'sinek').every((x) => x.tur), 'türü olmayan olay var');
   } finally {
     SN.tur = eski;
   }
 });
 
-test('karınca ezilmez: yavaş gelen el de kaçırır; yanında kıpırdamadan duran ele tırmanır, el hızlı oynayınca iner', () => {
+for (const [tur, adi] of [['karinca', 'karınca'], ['ugur', 'uğur böceği']])
+test(`${adi} ezilmez: yavaş gelen el de kaçırır; yanında kıpırdamadan duran ele tırmanır, el hızlı oynayınca iner`, () => {
+  const T = SN.turler[tur];
   const o = kur(717, 60);
   o.sim.ilerle(1500);
   const hm = o.host.host;
@@ -153,7 +155,7 @@ test('karınca ezilmez: yavaş gelen el de kaçırır; yanında kıpırdamadan d
   o.misafir.oturum.elHareket(m.x - 3 * L, m.y - 3 * L);
   o.host.oturum.elHareket(m.x - 3 * L, m.y + m.h / 2);
   const kayit = olayKaydi(hm);
-  hm.sinekGetir(true, 'karinca');
+  hm.sinekGetir(true, tur);
   o.sim.ilerle(6000);
   // yavaş yaklaşan el (saniyede 0,5 el boyu): karınca yine kaçar, el üstüne gelemez
   let kac = null;
@@ -180,7 +182,7 @@ test('karınca ezilmez: yavaş gelen el de kaçırır; yanında kıpırdamadan d
   }
   assert.ok(kon, `ele tırmanmadı: ${kayit.filter((x) => x.tip === 'sinek').map((x) => x.h)}`);
   assert.equal(kon.o, ben);
-  assert.equal(kon.tur, 'karinca');
+  assert.equal(kon.tur, tur);
   o.sim.ilerle(kon.sure + 300);
   assert.equal(d.sinek.el, ben);
   assert.deepEqual(o.misafir.durum.sinek, d.sinek, 'iki ekranda farklı');
@@ -197,6 +199,6 @@ test('karınca ezilmez: yavaş gelen el de kaçırır; yanında kıpırdamadan d
   const in_ = kayit.slice(n2).find((x) => x.tip === 'sinek' && x.h === 'kac');
   assert.ok(in_, 'hızlı elden inmedi');
   assert.ok(Math.abs(in_.sure - sureBekle(in_, yb.s, T.kacisHiz)) <= 2, 'iniş yürüyerek değil');
-  assert.ok(!kayit.some((x) => x.tip === 'sinek' && x.h === 'vuruldu'), 'karınca ezildi');
-  ozetlerAyni(o, 'karınca tırmandıktan sonra');
+  assert.ok(!kayit.some((x) => x.tip === 'sinek' && x.h === 'vuruldu'), `${adi} ezildi`);
+  ozetlerAyni(o, `${adi} tırmandıktan sonra`);
 });

@@ -13,7 +13,7 @@ import { VideoParcalar } from '../cizim/video-parca.js';
 import { tuvalOlustur } from './tarayici.js';
 import { SinekGorunumu } from '../cizim/sinek.js';
 import { KelebekGorunumu } from '../cizim/kelebek.js';
-import { KarincaGorunumu } from '../cizim/karinca.js';
+import { KarincaGorunumu, UgurGorunumu } from '../cizim/karinca.js';
 import { ses } from '../ses/ses.js';
 import { SarkiPaneli } from './ortak-sarki.js';
 
@@ -1161,7 +1161,7 @@ export class OyunEkrani {
         if (!this.sinek || o.h === 'gel') {
           // tür olayla gelir (host her gelişte seçer); eski olaylarda ayardaki tür
           this.sinekTur = o.tur || AYARLAR.sinek.tur;
-          const G = { kelebek: KelebekGorunumu, karinca: KarincaGorunumu }[this.sinekTur] || SinekGorunumu;
+          const G = { kelebek: KelebekGorunumu, karinca: KarincaGorunumu, ugur: UgurGorunumu }[this.sinekTur] || SinekGorunumu;
           this.sinek = new G();
         }
         if (o.h === 'vuruldu') {
@@ -1180,7 +1180,10 @@ export class OyunEkrani {
         this.sinek.olay(o, simdi);
         if (o.h === 'gel') this.birKez('sinek-' + this.sinekTur, M[this.sinekTur + 'Geldi'] || M.sinekGeldi, 2400);
         if (o.h === 'kon' && this.sinekTur === 'kelebek') this.birKez('kelebek-kon', o.o === this.ben ? M.kelebekSana : M.kelebekArkadasa, 2600);
-        if (o.h === 'kon' && this.sinekTur === 'karinca') this.birKez('karinca-kon', o.o === this.ben ? M.karincaSana : M.karincaArkadasa, 2600);
+        if (o.h === 'kon' && (this.sinekTur === 'karinca' || this.sinekTur === 'ugur')) {
+          const t = this.sinekTur;
+          this.birKez(t + '-kon', o.o === this.ben ? M[t + 'Sana'] : M[t + 'Arkadasa'], 2600);
+        }
         break;
       case 'sarsinti':
         this.sahne.sars(1, o.sure + 140, simdi);
@@ -1500,7 +1503,7 @@ export class OyunEkrani {
       // kelebek ele konmuşken ya da havadayken ellerin üstünde
       sinekUstCiz: (c, elNokta) => {
         if (!(this.sinek instanceof KelebekGorunumu) && !(this.sinek instanceof KarincaGorunumu)) return;
-        const tr = AYARLAR.sinek.turler && AYARLAR.sinek.turler[this.sinek instanceof KelebekGorunumu ? 'kelebek' : 'karinca'];
+        const tr = AYARLAR.sinek.turler && AYARLAR.sinek.turler[this.sinekTur || AYARLAR.sinek.tur];
         const sb = (tr && tr.boy) || AYARLAR.sinek.boy;
         this.sinek.ciz(c, kam, Math.max(16, sb * d.yapboz.s * kam.k), simdi, 'ust', elNokta, this.elBoyu);
       },

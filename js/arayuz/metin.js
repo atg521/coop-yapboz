@@ -181,6 +181,9 @@ export const M = {
   karincaGeldi: 'Masada bir karınca dolaşıyor. Elini yaklaştırırsan kaçar, yanında elini kıpırdatmadan tutarsan eline çıkar.',
   karincaSana: 'Karınca eline çıktı. Elini hızlı oynatırsan iner.',
   karincaArkadasa: 'Karınca arkadaşının eline çıktı.',
+  ugurGeldi: 'Masada bir uğur böceği dolaşıyor. Elini yaklaştırırsan kaçar, yanında elini kıpırdatmadan tutarsan eline çıkar.',
+  ugurSana: 'Uğur böceği eline çıktı. Elini hızlı oynatırsan iner.',
+  ugurArkadasa: 'Uğur böceği arkadaşının eline çıktı.',
   sinekVurdun: 'Sineği vurdun.',
   sinekVurdu: 'Arkadaşın sineği vurdu.',
   sure: (ms) => {

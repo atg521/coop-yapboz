@@ -1,6 +1,6 @@
-// Karınca ele tırmanır, gerçek tarayıcıda (deneme modu): elin yavaşça yaklaşınca karınca kaçar; el
+// Karınca (TUR=ugur: uğur böceği) ele tırmanır, gerçek tarayıcıda (deneme modu): elin yavaşça yaklaşınca karınca kaçar; el
 // karıncanın yakınında kıpırdamadan durunca karınca yürüyüp parmağından eline çıkar; el hızlı oynayınca iner.
-// Yakın ekran görüntüleri: test/cikti/karinca-*.png. DOKUNMA=1 telefon gibi dokunmatik ve dar ekran.
+// Yakın ekran görüntüleri: test/cikti/<tür>-*.png. DOKUNMA=1 telefon gibi dokunmatik ve dar ekran.
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -47,6 +47,7 @@ const bekle = (ms) => new Promise((r) => setTimeout(r, ms));
 await sayfa.waitForFunction(() => window.__yapboz && window.__yapboz.oyun && window.__yapboz.oyun.sahne.canli, { timeout: 15000 });
 await bekle(1500);
 const D = !!process.env.DOKUNMA;
+const TUR = process.env.TUR || 'karinca'; // TUR=ugur: uğur böceği
 // telefonda deneme paneli masayı kapatıyor: görüntü için gizlenir (oyunda bu panel yok)
 await sayfa.addStyleTag({ content: '#deneme-paneli{display:none!important}' });
 const on = D ? 'telefon-' : '';
@@ -60,7 +61,7 @@ const elKoy = async (x, y) => {
   } else await sayfa.mouse.move(x, y);
 };
 await elKoy(Math.round(W * 0.15), 120);
-await sayfa.evaluate(() => {
+await sayfa.evaluate((tur) => {
   const h = window.__yapboz.oda.host;
   window.__sinekOlay = [];
   const ilk = h.olay.bind(h);
@@ -73,8 +74,8 @@ await sayfa.evaluate(() => {
   const ik = window.__yapboz.deneme;
   ik.el.durdur && ik.el.durdur();
   ik.ikinci.oturum.elHareket(m.x + m.w * 3, m.y + m.h * 3);
-  h.sinekGetir(true, 'karinca');
-});
+  h.sinekGetir(true, tur);
+}, TUR);
 const durum = () => sayfa.evaluate(() => {
   const o = window.__yapboz.oyun;
   const h = window.__yapboz.oda.host;
@@ -102,13 +103,13 @@ for (let i = 0; i < 40 && !tirmandi; i++) {
   s = await durum();
   sonuc.adimlar.push(s.yok ? '-' : s.el ? 'el' : 'masa');
   if (s.el) tirmandi = true;
-  if (i === 3) await sayfa.screenshot({ path: path.join(cikti, `karinca-${on}1-yuruyor.png`), clip: { x: Math.max(0, ex - 170), y: Math.max(0, ey - 170), width: 340, height: 340, scale: 2 } });
+  if (i === 3) await sayfa.screenshot({ path: path.join(cikti, `${TUR}-${on}1-yuruyor.png`), clip: { x: Math.max(0, ex - 170), y: Math.max(0, ey - 170), width: 340, height: 340, scale: 2 } });
 }
 sonuc.tirmandi = tirmandi;
 await bekle(3500);
-await sayfa.screenshot({ path: path.join(cikti, `karinca-${on}2-elde.png`), clip: { x: Math.max(0, ex - 130), y: Math.max(0, ey - 130), width: 260, height: 260, scale: 3 } });
+await sayfa.screenshot({ path: path.join(cikti, `${TUR}-${on}2-elde.png`), clip: { x: Math.max(0, ex - 130), y: Math.max(0, ey - 130), width: 260, height: 260, scale: 3 } });
 await bekle(2000);
-await sayfa.screenshot({ path: path.join(cikti, `karinca-${on}3-elde.png`), clip: { x: Math.max(0, ex - 130), y: Math.max(0, ey - 130), width: 260, height: 260, scale: 3 } });
+await sayfa.screenshot({ path: path.join(cikti, `${TUR}-${on}3-elde.png`), clip: { x: Math.max(0, ex - 130), y: Math.max(0, ey - 130), width: 260, height: 260, scale: 3 } });
 // el hızlı oynar (telefonda başka yere dokunur): karınca iner
 // telefonda boş masada sürükleme masayı kaydırır, el yerinde kalır: el başka yere dokunarak taşınır
 if (D) {
@@ -121,7 +122,7 @@ if (D) {
 await bekle(1200);
 s = await durum();
 sonuc.hizliSonra = s.yok ? '-' : s.el ? 'el' : 'masa';
-await sayfa.screenshot({ path: path.join(cikti, `karinca-${on}4-indi.png`) });
+await sayfa.screenshot({ path: path.join(cikti, `${TUR}-${on}4-indi.png`) });
 sonuc.olaylar = await sayfa.evaluate(() => window.__sinekOlay);
 console.log(JSON.stringify({ ...sonuc, hatalar }));
 await tarayici.close();

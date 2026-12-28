@@ -261,7 +261,7 @@ export const AYARLAR = {
     acik: true,
     // her gelişte host 'cesit' listesinden birini seçer; tek tür istenirse adı yazılır ('kelebek', 'karinca', 'karasinek')
     tur: 'karisik',
-    cesit: ['kelebek', 'karinca'],
+    cesit: ['kelebek', 'karinca', 'ugur'],
     ilk: [240000, 420000],
     sonra: [480000, 840000],
     omur: [30000, 42000],
@@ -284,6 +284,8 @@ export const AYARLAR = {
       // tirmanMesafe: kıpırdamayan el bu kadar el boyu yakınsa karınca yürüyüp parmağından eline tırmanır; elBoy: elde el boyuna oran.
       // Hiçbir el karıncayı ezmez: el (yavaş da olsa) yaklaşınca kaçar.
       karinca: { yurur: true, hiz: 1.3, kacisHiz: 3.2, adim: [0.6, 2.2], dinlen: [250, 1400], vurma: Infinity, boy: 0.5, tirmanMesafe: 3, elBoy: 0.32 },
+      // uğur böceği: karınca gibi yürür ama daha ağır ve daha uzun durur; kaçarken de telaşsız
+      ugur: { yurur: true, hiz: 0.8, kacisHiz: 2.4, adim: [0.4, 1.6], dinlen: [900, 3200], vurma: Infinity, boy: 0.46, tirmanMesafe: 3, elBoy: 0.3 },
     },
   },
   saka: {

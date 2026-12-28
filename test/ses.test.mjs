@@ -33,9 +33,23 @@ test('ses: kayıt listesi, seçim, çalma isteği', () => {
   for (const l of Object.values(LISTE))
     for (const k of l) for (const d of k.dosyalar) assert.ok(!/slap|punch|clap|paper/i.test(d), `sert ses kalmış: ${d}`);
   assert.ok(!('saplak' in LISTE));
-  // çarpma, fırlatma (kayma) ve durdurma/dürtme (dokunma) seçilene kadar sessiz; oturma sesli
-  for (const tur of ['carpma', 'kayma', 'dokunma']) assert.equal(LISTE[tur][0].ad, 'Sessiz', tur);
-  assert.notEqual(LISTE.oturma[0].ad, 'Sessiz');
+  // oyunda çalan (ilk) seçenek sesli, "Sessiz" deneme modunda seçilebilir; oturmada tahta gibi duyulan
+  // kitap ve ahşap varsayılan değil
+  for (const tur of ['carpma', 'kayma', 'dokunma', 'oturma']) {
+    assert.notEqual(LISTE[tur][0].ad, 'Sessiz', tur);
+    assert.ok(LISTE[tur][0].dosyalar.length > 0, tur);
+    assert.ok(LISTE[tur].some((k) => k.ad === 'Sessiz'), tur);
+  }
+  assert.ok(!/kenney/.test(LISTE.oturma[0].dosyalar.join()), 'oturmanın varsayılanı eski Kenney sesi');
+  // çarpma ve fırlatma için en az 4 seçenek (Sessiz dışında), adları ayrı
+  for (const tur of ['carpma', 'kayma']) {
+    const adlar = LISTE[tur].map((k) => k.ad);
+    assert.ok(adlar.length - 1 >= 4, tur);
+    assert.equal(new Set(adlar).size, adlar.length, tur);
+  }
+  // klasördeki her kayıt listede kullanılıyor (kullanılmayan dosya kalmadı)
+  const kullanilan = new Set(Object.values(LISTE).flatMap((l) => l.flatMap((k) => k.dosyalar)));
+  for (const f of fs.readdirSync(new URL('../assets/ses/', import.meta.url)).filter((x) => x.endsWith('.mp3'))) assert.ok(kullanilan.has(f), `kullanılmayan ses dosyası: ${f}`);
   const s = new Ses({ carpma: [{ ad: 'a', duzey: 1, dosyalar: ['a.mp3'] }, { ad: 'b', duzey: 1, dosyalar: ['b1.mp3', 'b2.mp3', 'b3.mp3'] }], kayma: [] });
   assert.equal(s.varMi(), true);
   assert.equal(s.varMi('carpma'), true);

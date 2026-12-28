@@ -6,12 +6,12 @@
 
 // SURUM: ses listesi ya da kayıtlar değişince artar; tarayıcı önbellekteki eski listeyi ve eski kayıtları
 // kullanmasın diye adreslerin sonuna eklenir
-export const SURUM = 4;
-import LISTE from '../../assets/ses/sesler.js?s=4';
+export const SURUM = 5;
+import LISTE from '../../assets/ses/sesler.js?s=5';
 
 const ANAHTAR = 'cy:ses';
 // ses listesi değişince eski seçimler başka seslere denk gelmesin diye anahtar yenilendi
-const SECIM = 'cy:ses-secim-3';
+const SECIM = 'cy:ses-secim-5';
 
 function depoOku(k) {
   try {

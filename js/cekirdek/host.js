@@ -13,6 +13,7 @@ const SP = AYARLAR.supurme;
 const EE = AYARLAR.elele;
 const SK = AYARLAR.saklama;
 const SN = AYARLAR.sinek;
+const OR = AYARLAR.ordek;
 // masaya gelen canlının türüne göre değerler (kelebek ya da karasinek)
 const sinekTuru = (tur = SN.tur) => (SN.turler && SN.turler[tur]) || { yuru: 0.45, ucus: [260, 600], kacis: [300, 420], gel: 900, git: 900, vurma: SN.vurma, boy: SN.boy };
 const aralikta = (rnd, [a, b]) => a + (b - a) * rnd();
@@ -73,6 +74,7 @@ export class HostMantik {
     this.sallama = new Map(); // oid -> { yon, sayi, ts }  saklayanın elini sallaması
     this.sinek = null; // { x, y, no, hareketBitis, omurBitis, tepki }
     this.sinekNo = 0;
+    this.ordekNo = 0;
     this.rnd = Math.random;
     this.srnd = Math.random; // 3. paket (sinek, saklama): öteki rastgelelerin sırasını bozmasın
   }
@@ -96,6 +98,7 @@ export class HostMantik {
       this.tasima.clear();
       this.olay({ tip: 'sure', sure: { ...bosSure(), birikmis: (d.sure && d.sure.birikmis) || 0, basla: Math.round(this.saat()), duvar: Date.now() } });
       this.sinekPlanla(aralikta(this.srnd, SN.ilk));
+      this.ordekPlanla(aralikta(this.srnd, OR.ilk));
       return;
     }
     if (o.tip === 'asama' && o.asama === 'bitti' && d.sure && !d.sure.bitti) {
@@ -200,6 +203,9 @@ export class HostMantik {
       else d.sarki = { ...d.sarki, oynuyor: false };
     }
     if (d.asama === 'oyun') this.sinekPlanla(aralikta(this.srnd, SN.ilk));
+    // yenilemeden önce masada olan ördek kalmaz (zamanlayıcısı gitti)
+    if (d.ordek) this.olay({ tip: 'ordek', h: 'git', sure: 0 });
+    if (d.asama === 'oyun') this.ordekPlanla(aralikta(this.srnd, OR.ilk));
   }
 
   oyuncuGeldi(oid) {
@@ -535,6 +541,9 @@ export class HostMantik {
         break;
       case 'sakla':
         this.sakla(oid, ist);
+        break;
+      case 'ordek':
+        if (ist.h === 'sik') this.ordekSik(oid);
         break;
       case 'iste':
         if (d.asama === 'oyun' && d.gruplar[ist.g] && sahipKilidi(d, oid, ist.g)) this.istedi(oid, ist.g);
@@ -1842,6 +1851,70 @@ export class HostMantik {
       if (no !== this.sinekNo) return;
       this.sinekGetir();
     });
+  }
+
+  // --- lastik ördek ---
+  ordekPlanla(ms) {
+    const no = ++this.ordekNo;
+    if (!OR || !OR.acik) return;
+    this.zamanla(ms, () => {
+      if (no !== this.ordekNo) return;
+      this.ordekGetir();
+    });
+  }
+
+  // masaya bir lastik ördek düşer (zorla: deneme modunun düğmesi)
+  ordekGetir(zorla = false) {
+    const d = this.durum;
+    if (d.ordek) return;
+    if (!zorla && !this.sinekUygun()) {
+      this.ordekPlanla(60000);
+      return;
+    }
+    const p = this.ordekYeri();
+    const no = (this.ordekSayac = (this.ordekSayac || 0) + 1);
+    this.olay({ tip: 'ordek', h: 'dus', x: p.x, y: p.y, no, sure: OR.dusSure });
+    this.zamanla(aralikta(this.srnd, OR.omur), () => this.ordekGit(no));
+  }
+
+  // masada boş bir yer: gevşek parçalardan en uzak olan (ördek parçaların üstüne düşüp onları örtmesin)
+  ordekYeri() {
+    const d = this.durum;
+    const yb = d.yapboz;
+    const m = yb.masa;
+    const pay = 0.7 * yb.s;
+    const ortalar = [];
+    for (const g of Object.values(d.gruplar)) if (!g.o && !g.s && g.t === null) for (const c of this.parcaOrtalari(g, g.x, g.y)) ortalar.push(c);
+    let en = null;
+    for (let i = 0; i < 60; i++) {
+      const x = m.x + pay + this.srnd() * (m.w - 2 * pay);
+      const y = m.y + pay + this.srnd() * (m.h - 2 * pay);
+      // yapboz tahtasının üstüne düşmez (parçaların gideceği yeri örtmesin)
+      const tahtada = x > -pay && y > -pay && x < yb.gen + pay && y < yb.yuk + pay;
+      if (tahtada && i < 50) continue;
+      let l = Infinity;
+      for (const c of ortalar) l = Math.min(l, Math.hypot(c.x - x, c.y - y));
+      if (!en || l > en.l) en = { x, y, l };
+    }
+    if (!en) return { x: yuvarla(m.x + pay), y: yuvarla(m.y + pay) };
+    return { x: yuvarla(en.x), y: yuvarla(en.y) };
+  }
+
+  ordekGit(no) {
+    const d = this.durum;
+    if (!d.ordek || (no !== undefined && d.ordek.no !== no)) return;
+    this.olay({ tip: 'ordek', h: 'git', sure: OR.gitSure });
+    this.ordekPlanla(aralikta(this.srnd, OR.ara));
+  }
+
+  // bir el ördeğe bastı: ördek sıkılır, öter (art arda basışlar arası en az sikAra)
+  ordekSik(oid) {
+    const d = this.durum;
+    if (!d.ordek || d.ordek.no === undefined) return;
+    const simdi = this.saat();
+    if (this.ordekSon && simdi - this.ordekSon < OR.sikAra) return;
+    this.ordekSon = simdi;
+    this.olay({ tip: 'ordek', h: 'sik', o: oid, sure: OR.sikSure });
   }
 
   // sineğin gelebileceği an mı: oyun sürüyor, iki kişi bağlı, yapbozun sonu değil

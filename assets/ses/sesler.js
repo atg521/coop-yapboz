@@ -41,6 +41,14 @@ export default {
     { ad: 'Battaniye', duzey: D, dosyalar: n('owlstorm-battaniye', 1, 3) },
     SESSIZ,
   ],
+  // lastik ördeğe basınca (düşünce daha kısık). bart'ın "Squeak toy sounds" kayıtları (gerçek oyuncak, OpenGameArt,
+  // CC0); 5,5 kHz üstü yumuşatıldı. İlki oyunda çalar: en yavaş başlayan, en az tiz olan.
+  vak: [
+    { ad: 'Yumuşak', duzey: 0.35, dosyalar: ['bart-ordek-3.mp3'] },
+    { ad: 'Kısa', duzey: 0.32, dosyalar: n('bart-ordek', 2, 5) },
+    { ad: 'Karışık', duzey: 0.32, dosyalar: n('bart-ordek', 1, 2, 3, 5) },
+    SESSIZ,
+  ],
   // beşlik (şu an kapalı)
   alkis: [{ ad: 'Deri', duzey: K, dosyalar: ['kenney-handleSmallLeather.mp3', 'kenney-dropLeather.mp3'] }],
   // boş el öbür ele yavaşça değince (dürtme), kayan parça elde durunca (fırlatmayı durdurma). İlki oyunda çalar:

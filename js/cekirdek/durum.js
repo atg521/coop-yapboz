@@ -22,6 +22,7 @@ export function bosDurum() {
     elele: null, // [a, b]  el ele tutuşan iki oyuncu (görüntü)
     eleleAcan: null, // avuç açmada avucunu açan (a ya da b)
     sinek: null, // { x, y }  masadaki sinek (görüntü)
+    ordek: null, // { x, y, no }  masadaki lastik ördek
     sarki: null, // ortak şarkı: { id, no, oynuyor, konum, an } (ortak-sarki.js)
     sira: 0,
   };
@@ -237,6 +238,7 @@ export function olayUygula(d, o) {
       d.elele = null;
       d.eleleAcan = null;
       d.sinek = null;
+      d.ordek = null;
       d.gorselHata = null;
       break;
     }
@@ -309,6 +311,11 @@ export function olayUygula(d, o) {
         g.o = true;
         g.r = false;
       }
+      break;
+    case 'ordek':
+      // lastik ördek: masada durduğu yer (git: masadan kalktı)
+      if (o.h === 'dus') d.ordek = { x: o.x, y: o.y, no: o.no };
+      else if (o.h === 'git') d.ordek = null;
       break;
     case 'sinek':
       d.sinek = o.h === 'git' ? null : { x: o.x, y: o.y, el: o.h === 'kon' ? o.o : null };

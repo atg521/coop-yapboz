@@ -295,6 +295,9 @@ export const AYARLAR = {
       ugur: { yurur: true, hiz: 0.8, kacisHiz: 2.4, adim: [0.4, 1.6], dinlen: [900, 3200], vurma: Infinity, boy: 0.46, tirmanMesafe: 3, elBoy: 0.3 },
     },
   },
+  // lastik ördek: ara ara masaya düşer (ilk: oyunun başından, ara: gittikten sonra ms); masada omur ms kalır,
+  // sonra yavaşça kaybolur. Üstüne basınca sıkılır ve öter (sikAra ms'de bir). boy: parça boyunun katı.
+  ordek: { acik: true, ilk: [90000, 180000], ara: [240000, 420000], omur: [90000, 150000], boy: 0.95, dusSure: 700, sikSure: 380, sikAra: 300, gitSure: 700 },
   saka: {
     // Tuşlu şakalar (kapma, vurma, fiske, gıdıklama, beşlik, ters çevirme) şimdilik kapalı:
     // Şakalar menü ayarı değil, oyunun içinden doğan mekanikler olacak (sonraki aşamalar).

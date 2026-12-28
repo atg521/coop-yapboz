@@ -230,7 +230,7 @@ class Oda {
   sesSecimKur() {
     const yer = $('de-sesler');
     yer.textContent = '';
-    const adlar = { carpma: 'Çarpma', kayma: 'Fırlatma', oturma: 'Oturma', alkis: 'Beşlik', dokunma: 'Durdurma' };
+    const adlar = { carpma: 'Çarpma', kayma: 'Fırlatma', vak: 'Ördek', oturma: 'Oturma', alkis: 'Beşlik', dokunma: 'Durdurma' };
     let var_ = false;
     for (const [tur, liste] of Object.entries(ses.liste)) {
       if (!liste.length) continue;
@@ -361,6 +361,7 @@ class Oda {
     const karinca = () => this.oda.host && this.oda.host.sinekGetir(true, 'karinca');
     $('de-kelebek').onclick = kelebek;
     $('de-karinca').onclick = karinca;
+    $('de-ordek').onclick = () => this.oda.host && this.oda.host.ordekGetir(true);
     $('de-kaplumbaga').onclick = () => this.oda.host && this.oda.host.sinekGetir(true, 'kaplumbaga');
     $('de-ugur').onclick = () => this.oda.host && this.oda.host.sinekGetir(true, 'ugur');
     const sonaGetir = () => {

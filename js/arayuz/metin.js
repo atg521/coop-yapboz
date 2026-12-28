@@ -185,6 +185,7 @@ export const M = {
   ugurSana: 'Uğur böceği eline çıktı. Elini hızlı oynatırsan iner.',
   ugurArkadasa: 'Uğur böceği arkadaşının eline çıktı.',
   kaplumbagaGeldi: 'Masada küçük bir kaplumbağa yürüyor. Sırtına bir parça bırakırsan arkadaşına götürür.',
+  ordekGeldi: 'Masaya lastik bir ördek düştü. Üstüne basınca öter.',
   kaplumbagaGoturuyor: 'Kaplumbağa parçayı arkadaşına götürüyor.',
   kaplumbagaGetiriyor: 'Kaplumbağa sana bir parça getiriyor.',
   kaplumbagaSaklandi: 'Kaplumbağa başını kabuğuna çekti. Elini uzaklaştırırsan biraz sonra çıkar.',

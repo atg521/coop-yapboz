@@ -14,6 +14,7 @@ import { tuvalOlustur } from './tarayici.js';
 import { SinekGorunumu } from '../cizim/sinek.js';
 import { KelebekGorunumu } from '../cizim/kelebek.js';
 import { KarincaGorunumu, UgurGorunumu, KaplumbagaGorunumu } from '../cizim/karinca.js';
+import { OrdekGorunumu } from '../cizim/ordek.js';
 import { ses } from '../ses/ses.js';
 import { SarkiPaneli } from './ortak-sarki.js';
 
@@ -616,6 +617,11 @@ export class OyunEkrani {
       return;
     }
     const oyunda = d.asama === 'oyun' && this.gorselHazirMi();
+    // lastik ördeğe basıldı: parça tutulmaz, ördek öter
+    if (oyunda && d.ordek && this.ordek && !this.oda.oturum.tutma && Math.hypot(wx - d.ordek.x, wy - d.ordek.y) < this.ordek.yaricap(d.yapboz.s)) {
+      this.oda.oturum.istekGonder({ tur: 'ordek', h: 'sik' });
+      return;
+    }
     const g = oyunda ? this.isabet(wx, wy, true) : null;
     const gr = g !== null ? d.gruplar[g] : null;
     if (gr && gr.t === null && !gr.o) {
@@ -1158,6 +1164,16 @@ export class OyunEkrani {
         else if (o.o === this.ben) this.ipucu(o.neden === 'bulundu' ? M.bulundu : M.avucundanDustu, 2400);
         else this.ipucu(M.arkadasindanDustu, 2000);
         break;
+      case 'ordek':
+        if (o.h === 'dus') {
+          this.ordek = new OrdekGorunumu();
+          this.birKez('ordek', M.ordekGeldi, 2600);
+        }
+        if (!this.ordek) break;
+        this.ordek.olay(o, simdi);
+        if (o.h === 'dus') ses.cal('vak', 0.35, o.sure * 0.7);
+        if (o.h === 'sik') ses.cal('vak', 0.8);
+        break;
       case 'sinek':
         if (!this.sinek || o.h === 'gel') {
           // tür olayla gelir (host her gelişte seçer); eski olaylarda ayardaki tür
@@ -1506,6 +1522,14 @@ export class OyunEkrani {
         // sırta konduğu an (küçülme için)
         if (!this.kargoBas || this.kargoBas.g !== gid) this.kargoBas = { g: gid, an: simdi };
         return { x: sc.x - rx, y: sc.y - ry, t: simdi - this.kargoBas.an };
+      },
+      ordekCiz: (c) => {
+        if (!this.ordek) return;
+        if (this.ordek.bitti(simdi) && !d.ordek) {
+          this.ordek = null;
+          return;
+        }
+        this.ordek.ciz(c, kam, Math.max(18, AYARLAR.ordek.boy * d.yapboz.s * kam.k), simdi);
       },
       sinekCiz: (c) => {
         if (!this.sinek) return;

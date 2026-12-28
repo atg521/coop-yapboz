@@ -461,6 +461,7 @@ export class Sahne {
       }
     }
     // sinek: parçaların üstünde, ellerin altında
+    if (o.ordekCiz) o.ordekCiz(ctx);
     if (o.sinekCiz) o.sinekCiz(ctx);
     // sırttaki parça küçülür (kaplumbağa altında görünsün); bırakınca yavaşça eski boyuna döner
     const K = AYARLAR.sinek.kargo;

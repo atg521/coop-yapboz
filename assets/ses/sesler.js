@@ -3,7 +3,7 @@
 // metal ve oda yankılı olanlar elendi. Dosyalar aynı ses düzeyine getirildi (120 Hz altı kesildi, sessizlik
 // hariç -24 dBFS RMS, tepe en çok -4 dBFS); duzey hepsini birlikte kısar.
 // tür -> seçenekler. Her seçenekte birkaç kayıt olabilir: her çalışta biri rastgele seçilir (art arda aynısı
-// gelmez), hep aynı duyulmasın. Hangi seçeneğin çalacağı deneme modunda seçilir; listenin ilki varsayılandır.
+// gelmez), hep aynı duyulmasın. Hangi seçeneğin çalacağı deneme modunda seçilir; listenin ilki varsayılandır (normal oyunda da o çalar).
 const D = 0.5;
 // eski (Kenney) kayıtların düzeyi: -22 dBFS'e eşitlenmişlerdi
 const K = 0.45;
@@ -11,20 +11,20 @@ const K = 0.45;
 const SESSIZ = { ad: 'Sessiz', duzey: 0, dosyalar: [] };
 const n = (ad, ...i) => i.map((x) => `${ad}-${x}.mp3`);
 export default {
-  // parça masada kayınca (fırlatma, çarpmada düşen parça). İlki oyunda çalar: kalın kumaşın kayışı.
+  // parça masada kayınca (fırlatma, çarpmada düşen parça). İlki oyunda çalar: proje sahibinin seçimiyle Sessiz.
   kayma: [
+    SESSIZ,
     { ad: 'Kumaş kayışı', duzey: D, dosyalar: ['burnes-kumas-uzun-1.mp3', ...n('burnes-kumas', 1, 4)] },
     { ad: 'Battaniye', duzey: D, dosyalar: n('owlstorm-battaniye', 2, 4) },
     { ad: 'Yün', duzey: D, dosyalar: ['iochi-yun-uzun-1.mp3', 'iochi-yun-3.mp3'] },
     { ad: 'Sayfa', duzey: D, dosyalar: n('burnes-sayfa', 1, 2, 3) },
     { ad: 'Hafif savrulma', duzey: D, dosyalar: n('burnes-savrulma', 1, 2, 3) },
-    SESSIZ,
   ],
-  // parça yerine oturunca ya da birleşince (bırakınca da, daha kısık). İlki oyunda çalar: kumaşa hafif dokunuş
-  // ("Kitap koyma" tahta gibi duyuldu).
+  // parça yerine oturunca ya da birleşince (bırakınca da, daha kısık; fırlatılan parça oturunca da). İlki oyunda
+  // çalar: proje sahibinin seçimiyle Kitap koyma.
   oturma: [
-    { ad: 'Kumaş dokunuşu', duzey: D, dosyalar: ['burnes-kumas-2.mp3', 'owlstorm-battaniye-dokunus-2.mp3'] },
     { ad: 'Kitap koyma', duzey: K, dosyalar: [1, 2, 3].map((i) => `kenney-bookPlace${i}.mp3`) },
+    { ad: 'Kumaş dokunuşu', duzey: D, dosyalar: ['burnes-kumas-2.mp3', 'owlstorm-battaniye-dokunus-2.mp3'] },
     { ad: 'Ahşap', duzey: K, dosyalar: [0, 1, 2, 3, 4].map((i) => `kenney-impactWood_light_00${i}.mp3`) },
     { ad: 'Damla', duzey: K, dosyalar: [2, 3, 4].map((i) => `kenney-drop_00${i}.mp3`) },
     { ad: 'Battaniye dokunuşu', duzey: D, dosyalar: ['owlstorm-battaniye-dokunus-1.mp3', 'owlstorm-battaniye-3.mp3'] },
@@ -32,20 +32,22 @@ export default {
     { ad: 'Yumuşak tık', duzey: D, dosyalar: ['burnes-tik-1.mp3'] },
     SESSIZ,
   ],
-  // el ele çarpınca. Darbe değil, yavaş başlayan dokunuş ve sürtünme. İlki oyunda çalar: yün hışırtısı.
+  // el ele çarpınca. Darbe değil, yavaş başlayan dokunuş ve sürtünme. İlki oyunda çalar: proje sahibinin seçimiyle
+  // Hafif hışırtı.
   carpma: [
+    { ad: 'Hafif hışırtı', duzey: D, dosyalar: n('burnes-hisirti', 1, 2, 3) },
     { ad: 'Yün', duzey: D, dosyalar: n('iochi-yun', 2, 3) },
     { ad: 'Kalın kumaş', duzey: D, dosyalar: n('burnes-kumas', 1, 2, 3, 4) },
     { ad: 'Battaniye', duzey: D, dosyalar: n('owlstorm-battaniye', 1, 3) },
-    { ad: 'Hafif hışırtı', duzey: D, dosyalar: n('burnes-hisirti', 1, 2, 3) },
     SESSIZ,
   ],
   // beşlik (şu an kapalı)
   alkis: [{ ad: 'Deri', duzey: K, dosyalar: ['kenney-handleSmallLeather.mp3', 'kenney-dropLeather.mp3'] }],
-  // boş el öbür ele yavaşça değince (dürtme), kayan parça elde durunca (fırlatmayı durdurma). İlki oyunda çalar.
+  // boş el öbür ele yavaşça değince (dürtme), kayan parça elde durunca (fırlatmayı durdurma). İlki oyunda çalar:
+  // proje sahibinin seçimiyle Hafif hışırtı (çarpmadakinin aynısı, daha kısık).
   dokunma: [
-    { ad: 'Kumaş dokunuşu', duzey: D * 0.8, dosyalar: ['burnes-kumas-2.mp3', 'owlstorm-battaniye-dokunus-2.mp3'] },
     { ad: 'Hafif hışırtı', duzey: D * 0.8, dosyalar: n('burnes-hisirti', 1, 3) },
+    { ad: 'Kumaş dokunuşu', duzey: D * 0.8, dosyalar: ['burnes-kumas-2.mp3', 'owlstorm-battaniye-dokunus-2.mp3'] },
     SESSIZ,
   ],
 };

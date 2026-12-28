@@ -33,14 +33,13 @@ test('ses: kayıt listesi, seçim, çalma isteği', () => {
   for (const l of Object.values(LISTE))
     for (const k of l) for (const d of k.dosyalar) assert.ok(!/slap|punch|clap|paper/i.test(d), `sert ses kalmış: ${d}`);
   assert.ok(!('saplak' in LISTE));
-  // oyunda çalan (ilk) seçenek sesli, "Sessiz" deneme modunda seçilebilir; oturmada tahta gibi duyulan
-  // kitap ve ahşap varsayılan değil
-  for (const tur of ['carpma', 'kayma', 'dokunma', 'oturma']) {
-    assert.notEqual(LISTE[tur][0].ad, 'Sessiz', tur);
-    assert.ok(LISTE[tur][0].dosyalar.length > 0, tur);
-    assert.ok(LISTE[tur].some((k) => k.ad === 'Sessiz'), tur);
-  }
-  assert.ok(!/kenney/.test(LISTE.oturma[0].dosyalar.join()), 'oturmanın varsayılanı eski Kenney sesi');
+  // oyunda çalan (ilk) seçenek proje sahibinin seçtiği: fırlatma Sessiz, oturma Kitap koyma, çarpma ve
+  // durdurma Hafif hışırtı; her listede Sessiz de var
+  assert.deepEqual(['kayma', 'oturma', 'carpma', 'dokunma'].map((tur) => LISTE[tur][0].ad), ['Sessiz', 'Kitap koyma', 'Hafif hışırtı', 'Hafif hışırtı']);
+  for (const tur of ['carpma', 'kayma', 'dokunma', 'oturma']) assert.ok(LISTE[tur].some((k) => k.ad === 'Sessiz'), tur);
+  // durdurma (dürtme de) çarpmanın kayıtlarından, daha kısık
+  assert.ok(LISTE.dokunma[0].dosyalar.every((d) => LISTE.carpma[0].dosyalar.includes(d)));
+  assert.ok(LISTE.dokunma[0].duzey < LISTE.carpma[0].duzey);
   // çarpma ve fırlatma için en az 4 seçenek (Sessiz dışında), adları ayrı
   for (const tur of ['carpma', 'kayma']) {
     const adlar = LISTE[tur].map((k) => k.ad);

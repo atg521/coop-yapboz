@@ -69,7 +69,7 @@ test('deneme modu: #deneme ile açılır, hazır resimle hemen başlar, ikinci e
   }, 8000, 'ikinci el vurunca parçam düşmedi');
   // vuruşta şaplak ve kayma sesi istenir (happy-dom'da ses çıkmaz, istek kaydı tutulur)
   x = await s.komut('bilgi');
-  assert.ok(x.sesCalinan.includes('saplak') && x.sesCalinan.includes('kayma'), `ses: ${x.sesCalinan}`);
+  assert.ok(x.sesCalinan.includes('carpma') && x.sesCalinan.includes('kayma'), `ses: ${x.sesCalinan}`);
   // sesi kapat düğmesi
   assert.equal(x.sesYazi, M.sesAcik);
   await s.komut('tikla', { el: 'd-ses' });

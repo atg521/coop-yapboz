@@ -943,7 +943,7 @@ export class OyunEkrani {
             if (dur > 0) setTimeout(savur, dur);
             else savur();
             this.sahne.sars(0.35 + 0.35 * (kat - 1), 220, an + dur);
-            ses.saplak(0.65 + 0.35 * (kat - 1));
+            ses.carpma(0.65 + 0.35 * (kat - 1));
             if (!o.kalan) {
               const sure = o.sure || E.carpmaKaymaSuresi;
               this.sahne.ertele(o.g, an + dur);

@@ -7,7 +7,8 @@
 import LISTE from '../../assets/ses/sesler.js';
 
 const ANAHTAR = 'cy:ses';
-const SECIM = 'cy:ses-secim';
+// ses listesi değişince eski seçimler başka seslere denk gelmesin diye anahtar yenilendi
+const SECIM = 'cy:ses-secim-2';
 
 function depoOku(k) {
   try {
@@ -142,9 +143,9 @@ export class Ses {
     return (this.sonDosya[tur] = aday[Math.floor(rnd() * aday.length)]);
   }
 
-  // Şaplak: el ele çarpınca
-  saplak(guc = 0.7) {
-    this.cal('saplak', guc);
+  // Çarpma: el ele çarpınca
+  carpma(guc = 0.7) {
+    this.cal('carpma', guc);
   }
 
   // Kayma: düşen parça masada kayarken (sure ms, gecikme ms)

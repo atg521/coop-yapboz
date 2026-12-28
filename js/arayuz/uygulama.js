@@ -737,6 +737,7 @@ class Oda {
     dugme.hidden = true;
     cubuk.hidden = true;
     $('kaplama-devam').hidden = true;
+    $('kaplama-tekrar').hidden = true;
     const hataVar = d.yapboz && ((this.rol !== 'host' && this.videoHata === d.yapboz.gorselHash) || (this.rol === 'host' && d.gorselHata && d.gorselHata.hash === d.yapboz.gorselHash));
     if (hataVar && (d.asama === 'aktarim' || !this.oyun.gorselHazirMi())) {
       goster = true;
@@ -761,12 +762,16 @@ class Oda {
       goster = true;
       yazi.textContent = M.durdu;
       $('kaplama-devam').hidden = false;
-    } else if (d.asama === 'bitti' && this.bittiYazisiBekle()) {
-      // az önce bitti: önce resim tek parça görünsün, yazı biraz sonra
+    } else if (d.asama === 'bitti' && (this.bittiYazisiBekle() || this.oyun.tekrarSuruyor() || this.oyun.tekrarBekliyor())) {
+      // az önce bitti: önce resim tek parça görünsün, yazı biraz sonra (hızlı tekrar oynayacaksa ondan sonra)
     } else if (d.asama === 'bitti') {
       goster = true;
       const sure = d.sure && d.sure.bitti ? ` ${M.bittiSure(M.sure(d.sure.birikmis))}` : '';
       yazi.textContent = this.rol === 'host' ? `${M.bitti}${sure}` : `${M.bitti}${sure} ${M.bittiMisafir}`;
+      if (this.oyun.tekrarVar()) {
+        $('kaplama-tekrar').hidden = false;
+        $('kaplama-tekrar').onclick = () => this.oyun.tekrarBaslat();
+      }
       if (this.rol === 'host') {
         dugme.hidden = false;
         dugme.onclick = () => {
@@ -923,6 +928,9 @@ class Oda {
       this.oda.oturum.istekGonder({ tur: s && s.durdu ? 'devam' : 'durdur' });
     };
     $('kaplama-devam').onclick = () => this.oda.oturum.istekGonder({ tur: 'devam' });
+    // hızlı tekrar: Geç; tekrar başlayınca ve bitince Bitti yazısı gizlenir ya da gelir
+    $('tekrar-gec').onclick = () => this.oyun.tekrarBitir();
+    this.oyun.tekrarDegisti = () => this.kaplamaGuncelle();
     // tam ekran: desteklemeyen tarayıcıda (iPhone Safari gibi) düğme görünmez
     const kok = document.documentElement;
     const destek = !!((document.fullscreenEnabled && kok.requestFullscreen) || (document.webkitFullscreenEnabled && kok.webkitRequestFullscreen));

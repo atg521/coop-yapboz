@@ -2,6 +2,7 @@
 
 import { olayUygula, birakmaSonucu, hepsiOturdu, yapbozKur, kopya, RENKLER, yuvarla, dondur, grupOrtasi, bosSure, gecenSure, sahipKilidi, sahteGrupMu } from './durum.js';
 import { AYARLAR } from '../ayarlar.js';
+import { TekrarKaydi, grupAnahtari } from './tekrar.js';
 
 const E = AYARLAR.eller;
 const F = AYARLAR.firlatma;
@@ -14,6 +15,7 @@ const EE = AYARLAR.elele;
 const SK = AYARLAR.saklama;
 const SN = AYARLAR.sinek;
 const OR = AYARLAR.ordek;
+const TK = AYARLAR.tekrar;
 // masaya gelen canlının türüne göre değerler (kelebek ya da karasinek)
 const sinekTuru = (tur = SN.tur) => (SN.turler && SN.turler[tur]) || { yuru: 0.45, ucus: [260, 600], kacis: [300, 420], gel: 900, git: 900, vurma: SN.vurma, boy: SN.boy };
 const aralikta = (rnd, [a, b]) => a + (b - a) * rnd();
@@ -24,7 +26,7 @@ export class HostMantik {
   // yayinla(olay): olayı herkese (kendisi dahil) dağıtır
   // ozel(oyuncuId, mesaj): tek oyuncuya mesaj
   // zamanla(ms, f): zamanlayıcı. pencere(): aynı anda gelen tutma isteklerini toplama süresi (ms)
-  constructor({ durum, saat, yayinla, ozel, hostId, zamanla, pencere }) {
+  constructor({ durum, saat, yayinla, ozel, hostId, zamanla, pencere, tekrar }) {
     this.durum = durum;
     this.hostId = hostId;
     // varsayılan zamanlayıcı Node'da süreci açık tutmasın (sineğin uzun zamanlayıcıları)
@@ -75,6 +77,9 @@ export class HostMantik {
     this.sinek = null; // { x, y, no, hareketBitis, omurBitis, tepki }
     this.sinekNo = 0;
     this.ordekNo = 0;
+    // hızlı tekrar kaydı (sayfa yenilendiyse ya da yarım kalana dönüldüyse kaldığı yerden)
+    this.tekrarKaydi = new TekrarKaydi(tekrar);
+    this.tekrarNo = 0;
     this.rnd = Math.random;
     this.srnd = Math.random; // 3. paket (sinek, saklama): öteki rastgelelerin sırasını bozmasın
   }
@@ -93,16 +98,22 @@ export class HostMantik {
   // olaydan sonra host'un kendi defterleri: süreyi başlat/durdur, ağır kısım taşıma süresi
   olaySonrasi(o) {
     const d = this.durum;
+    if (o.tip === 'yapboz') {
+      this.tekrarNo++;
+      this.tekrarKaydi.sifirla();
+    }
     if ((o.tip === 'yapboz' && o.asama === 'oyun') || (o.tip === 'asama' && o.asama === 'oyun' && d.sure && d.sure.basla === null && !d.sure.durdu && !d.sure.bitti)) {
       this.bastirma.clear();
       this.tasima.clear();
       this.olay({ tip: 'sure', sure: { ...bosSure(), birikmis: (d.sure && d.sure.birikmis) || 0, basla: Math.round(this.saat()), duvar: Date.now() } });
       this.sinekPlanla(aralikta(this.srnd, SN.ilk));
       this.ordekPlanla(aralikta(this.srnd, OR.ilk));
+      this.tekrarPlanla();
       return;
     }
     if (o.tip === 'asama' && o.asama === 'bitti' && d.sure && !d.sure.bitti) {
       this.olay({ tip: 'sure', sure: { ...d.sure, birikmis: Math.round(gecenSure(d.sure, this.saat())), basla: null, bitti: true } });
+      this.tekrarBitir();
       return;
     }
     if (o.tip === 'yapboz') {
@@ -206,6 +217,61 @@ export class HostMantik {
     // yenilemeden önce masada olan ördek kalmaz (zamanlayıcısı gitti)
     if (d.ordek) this.olay({ tip: 'ordek', h: 'git', sure: 0 });
     if (d.asama === 'oyun') this.ordekPlanla(aralikta(this.srnd, OR.ilk));
+    if (d.asama === 'oyun') this.tekrarPlanla();
+  }
+
+  // --- hızlı tekrar: oyun sürerken her TK.ara ms'de bir masanın ve ellerin hâli kayda (değişen kısmı) ---
+  tekrarPlanla() {
+    if (!TK.acik) return;
+    const no = ++this.tekrarNo;
+    if (!this.tekrarKaydi.kare.length) this.tekrarOrnek(true);
+    const adim = () => {
+      if (no !== this.tekrarNo || this.durum.asama !== 'oyun') return;
+      this.tekrarOrnek(false);
+      this.zamanla(TK.ara, adim);
+    };
+    this.zamanla(TK.ara, adim);
+  }
+
+  tekrarOrnek(zorla) {
+    const d = this.durum;
+    if (!d.yapboz) return;
+    const gruplar = [];
+    for (const g of Object.values(d.gruplar)) {
+      if (g.s) continue; // kolda saklı: masada görünmez
+      // tutulan grup elin yerinde (iki elle tutulursa iki elin ortasında)
+      const yerler = [];
+      for (const [h, ox, oy] of [
+        [g.t, g.ox, g.oy],
+        [g.t2, g.ox2, g.oy2],
+      ]) {
+        if (h === null || h === undefined) continue;
+        const e = this.elSon(h);
+        if (e && sonlu(ox) && sonlu(oy)) yerler.push([e.x - ox, e.y - oy]);
+      }
+      const x = yerler.length ? yerler.reduce((t, p) => t + p[0], 0) / yerler.length : g.x;
+      const y = yerler.length ? yerler.reduce((t, p) => t + p[1], 0) / yerler.length : g.y;
+      gruplar.push({ k: grupAnahtari(g), p: g.p, x, y, a: g.a || 0, o: g.o });
+    }
+    const eller = [];
+    for (const [oid, p] of Object.entries(d.oyuncular)) {
+      if (!p.bagli || typeof p.yer !== 'number') continue;
+      const e = this.elSon(oid);
+      if (!e) continue;
+      eller[p.yer] = { x: e.x, y: e.y, tut: this.tuttugu(oid) !== null };
+      if (p.renk) this.tekrarKaydi.renk[p.yer] = p.renk;
+    }
+    for (let i = 0; i < eller.length; i++) if (!eller[i]) eller[i] = null;
+    this.tekrarKaydi.ornek(gruplar, eller, this.saat(), zorla);
+  }
+
+  // yapboz bitti: son hâli de kaydet, kaydı iki ekrana gönder
+  tekrarBitir() {
+    this.tekrarNo++;
+    if (!TK.acik || !this.tekrarKaydi.kare.length) return;
+    this.tekrarOrnek(true);
+    if (this.tekrarKaydi.kare.length < 2) return;
+    this.olay({ tip: 'tekrar', kayit: this.tekrarKaydi.disa() });
   }
 
   oyuncuGeldi(oid) {

@@ -429,6 +429,41 @@ input[type='text'] {
   pointer-events: none;
 }
 
+/* hızlı tekrar oynarken altta ortada, masa düğmelerinin üstünde: yazı, ilerleme, Geç */
+.tekrar-cubuk {
+  position: absolute;
+  left: 50%;
+  bottom: 96px;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: rgba(43, 37, 32, 0.85);
+  color: #fff;
+  border-radius: 8px;
+  padding: 6px 8px 6px 12px;
+  font-size: 14px;
+}
+
+.tekrar-ilerleme {
+  width: 100px;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.25);
+  overflow: hidden;
+}
+
+.tekrar-ilerleme > div {
+  width: 0;
+  height: 100%;
+  background: #fff;
+}
+
+.tekrar-cubuk button {
+  padding: 4px 12px;
+}
+
 dialog {
   border: 1px solid var(--cizgi);
   border-radius: 12px;

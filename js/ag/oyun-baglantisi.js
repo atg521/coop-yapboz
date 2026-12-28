@@ -15,6 +15,18 @@ export const SON_ODA = 'cy:sonOda';
 export function kaliciAnahtar(odaId) {
   return `cy:kalici:${odaId}`;
 }
+// hızlı tekrar kaydı ayrı anahtarda: yalnız kayıt değişince yazılır
+export function tekrarAnahtari(odaId) {
+  return `cy:tekrar:${odaId}`;
+}
+function okuJson(depo, k) {
+  try {
+    const s = depo && depo.al(k);
+    return s ? JSON.parse(s) : null;
+  } catch (e) {
+    return null;
+  }
+}
 
 // kalıcı depodan geri açılan durum (kayıt: { d, gecen }): o oturumun oyuncuları yeni kimlikle gelecek,
 // eskileri silinir; süre kayıttaki geçen süreden sürer, kapalı kalınan zaman eklenmez
@@ -63,6 +75,7 @@ export function oyunBaglantisiKur({ rol, odaId, oyuncuId, Peer, secenek, depo, k
         kayitli = null;
       }
     }
+    let tekrar = kayitli ? okuJson(depo, tekrarAnahtari(odaId)) : null;
     let kalicidan = false;
     if (!kayitli && geriAc && kalici) {
       try {
@@ -70,11 +83,14 @@ export function oyunBaglantisiKur({ rol, odaId, oyuncuId, Peer, secenek, depo, k
         if (s) {
           kayitli = kalicidanAc(JSON.parse(s));
           kalicidan = true;
+          tekrar = okuJson(kalici, tekrarAnahtari(odaId));
         }
       } catch (e) {
         kayitli = null;
       }
     }
+    let tekrarSurum = -1;
+    let tekrarMetin = null;
     let kayitBekliyor = null;
     const kaydet = (d) => {
       if ((!depo && !kalici) || kayitBekliyor) return;
@@ -84,14 +100,22 @@ export function oyunBaglantisiKur({ rol, odaId, oyuncuId, Peer, secenek, depo, k
           const ds = oda.host.durum;
           const metin = JSON.stringify(ds);
           if (depo) depo.koy(odaAnahtari(odaId), metin);
-          if (kalici) kaliciKaydet(kalici, odaId, ds, gecenSure(ds.sure, saat()));
+          const tk = oda.host.tekrarKaydi;
+          let tekrarYeni = null;
+          if (tk && tk.surum !== tekrarSurum) {
+            tekrarSurum = tk.surum;
+            tekrarMetin = JSON.stringify(tk.disa());
+            tekrarYeni = tekrarMetin;
+            if (depo) depo.koy(tekrarAnahtari(odaId), tekrarMetin);
+          }
+          if (kalici) kaliciKaydet(kalici, odaId, ds, gecenSure(ds.sure, saat()), tekrarYeni);
         } catch (e) {
           /* kota dolu olabilir; oyun sürer */
         }
       }, 300);
       void d;
     };
-    const oda = new HostOda({ oyuncuId, saat, olayDinle, durum: kayitli, kaydet, zamanla: (ms, f) => setTimeout(f, ms) });
+    const oda = new HostOda({ oyuncuId, saat, olayDinle, durum: kayitli, kaydet, tekrar, zamanla: (ms, f) => setTimeout(f, ms) });
     sonuc.oda = oda;
     sonuc.geriYuklendi = !!kayitli;
     sonuc.kalicidan = kalicidan;
@@ -150,18 +174,23 @@ export function oyunBaglantisiKur({ rol, odaId, oyuncuId, Peer, secenek, depo, k
 }
 
 // Yalnız son oda saklanır. Yapboz sürerken durumu ve kısa bilgisi yazılır; bitince ya da yapboz yokken silinir.
-export function kaliciKaydet(kalici, odaId, d, gecen) {
+// tekrarMetin: hızlı tekrar kaydı değiştiyse yeni metni (yoksa önceki yazılı kalır)
+export function kaliciKaydet(kalici, odaId, d, gecen, tekrarMetin) {
   let once = null;
   try {
     once = JSON.parse(kalici.al(SON_ODA) || 'null');
   } catch (e) {
     once = null;
   }
-  if (once && once.odaId !== odaId) kalici.sil(kaliciAnahtar(once.odaId));
+  if (once && once.odaId !== odaId) {
+    kalici.sil(kaliciAnahtar(once.odaId));
+    kalici.sil(tekrarAnahtari(once.odaId));
+  }
   if (d.asama !== 'oyun' || !d.yapboz) {
     if (!once || once.odaId === odaId) {
       kalici.sil(SON_ODA);
       kalici.sil(kaliciAnahtar(odaId));
+      kalici.sil(tekrarAnahtari(odaId));
     }
     return;
   }
@@ -171,4 +200,10 @@ export function kaliciKaydet(kalici, odaId, d, gecen) {
   const yerinde = gs.filter((g) => g.o).reduce((t, g) => t + g.p.length, 0);
   kalici.koy(kaliciAnahtar(odaId), JSON.stringify({ an: Date.now(), gecen: Math.round(gecen || 0), d }));
   kalici.koy(SON_ODA, JSON.stringify({ odaId, zaman: Date.now(), yerinde, toplam }));
+  // tekrar kaydı sığmazsa yalnız o yazılmaz; oyun kaydı yerinde kalır
+  try {
+    if (tekrarMetin) kalici.koy(tekrarAnahtari(odaId), tekrarMetin);
+  } catch (e) {
+    /* kota */
+  }
 }

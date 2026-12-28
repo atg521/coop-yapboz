@@ -15,6 +15,7 @@ import { SinekGorunumu } from '../cizim/sinek.js';
 import { KelebekGorunumu } from '../cizim/kelebek.js';
 import { KarincaGorunumu, UgurGorunumu, KaplumbagaGorunumu } from '../cizim/karinca.js';
 import { OrdekGorunumu } from '../cizim/ordek.js';
+import { TekrarOynatici } from '../cekirdek/tekrar.js';
 import { ses } from '../ses/ses.js';
 import { SarkiPaneli } from './ortak-sarki.js';
 
@@ -611,6 +612,8 @@ export class OyunEkrani {
 
   bas(id, sx, sy, wx, wy) {
     const d = this.oda.durum;
+    // hızlı tekrar oynarken masaya basılmaz
+    if (this.tekrar) return;
     // çekişmedeysem her tık sayılır
     if (this.cekismeSayac && performance.now() < this.cekismeSayac.bitis) {
       this.cekismeSayac.sayi++;
@@ -1419,6 +1422,13 @@ export class OyunEkrani {
       this.ipucuGuncelle(simdi);
       return;
     }
+    // hızlı tekrar: yapboz bu sekmede bittiyse biraz sonra kendiliğinden oynar; yeni yapbozda durur
+    if (this.tekrar && (d.asama !== 'bitti' || !d.tekrar || d.yapbozNo !== this.tekrar.no)) this.tekrarBitir();
+    if (this.tekrarBekliyor() && simdi - this.bittiAn > AYARLAR.tekrar.bekle) this.tekrarBaslat();
+    if (this.tekrar && this.tekrarCiz(ctx, simdi, d)) {
+      this.sayacGuncelle(d);
+      return;
+    }
     if (d.yapboz && d.yapboz.sahip && d.asama === 'oyun') this.birKez(`paylasim${d.yapbozNo}`, M.paylasimBasi, 5000);
     // rastgele fotoğraf: resim bitene kadar gösterilmez (sağ üstteki küçük resim ve büyütme düğmesi)
     const gizli = !!(d.yapboz && d.yapboz.gizli && d.asama !== 'bitti');
@@ -1554,6 +1564,111 @@ export class OyunEkrani {
     this.ipucuGuncelle(simdi);
     this.sayacGuncelle(d);
     this.sarkiGuncelle(d);
+  }
+
+  // --- hızlı tekrar ---
+  // yapboz bu sekmede bitti, kayıt geldi, tekrar daha oynamadı
+  tekrarBekliyor() {
+    const d = this.oda.durum;
+    return !!(AYARLAR.tekrar.acik && d.asama === 'bitti' && d.tekrar && this.bittiAn !== undefined && this.tekrarIzlendi !== d.yapbozNo && !this.tekrar);
+  }
+
+  tekrarVar() {
+    const d = this.oda.durum;
+    return !!(d.asama === 'bitti' && d.tekrar && d.tekrar.kare && d.tekrar.kare.length >= 2);
+  }
+
+  tekrarSuruyor() {
+    return !!this.tekrar;
+  }
+
+  tekrarBaslat() {
+    const d = this.oda.durum;
+    this.tekrarIzlendi = d.yapbozNo;
+    if (!this.tekrarVar() || !d.yapboz || !this.resimler || !this.kesim) return false;
+    const T = AYARLAR.tekrar;
+    const oy = new TekrarOynatici(d.tekrar);
+    const sahne = new Sahne();
+    sahne.canli = this.sahne.canli;
+    sahne.canliAcik = this.sahne.canliAcik;
+    this.tekrar = { oy, no: d.yapbozNo, bas: performance.now(), sure: Math.min(T.sure, Math.max(T.enAzSure, (oy.n - 1) * T.kareBasina)), sahne, eller: [], kutu: oy.kutu(d.yapboz) };
+    if ($('tekrar-cubuk')) $('tekrar-cubuk').hidden = false;
+    if (this.tekrarDegisti) this.tekrarDegisti();
+    return true;
+  }
+
+  tekrarBitir() {
+    if (!this.tekrar) return;
+    this.tekrar = null;
+    if ($('tekrar-cubuk')) $('tekrar-cubuk').hidden = true;
+    if (this.tekrarDegisti) this.tekrarDegisti();
+  }
+
+  // tekrarın bu karesi: masa kaydın kapsadığı yere sığar; iki el kayıttaki renkleriyle. Bittiyse false.
+  tekrarCiz(ctx, simdi, d) {
+    const tk = this.tekrar;
+    const T = AYARLAR.tekrar;
+    const gecen = simdi - tk.bas;
+    if (gecen > T.basBekle + tk.sure + T.sonBekle) {
+      this.tekrarBitir();
+      return false;
+    }
+    const u = Math.max(0, Math.min(1, (gecen - T.basBekle) / tk.sure));
+    const an = tk.oy.durum(u * (tk.oy.n - 1));
+    const il = $('tekrar-ilerleme');
+    if (il) il.style.width = `${Math.round(u * 100)}%`;
+    const gen = this.alanGen || this.w;
+    const yuk = this.h - UST;
+    const b = tk.kutu;
+    const k = Math.min(gen / b.w, yuk / b.h) * 0.94;
+    const kam = { k, ox: gen / 2 - (b.x + b.w / 2) * k, oy: UST + yuk / 2 - (b.y + b.h / 2) * k };
+    const sahteDurum = { yapboz: d.yapboz, gruplar: an.gruplar, asama: 'oyun', elele: null, oyuncular: {} };
+    const sahteOturum = {
+      oyuncuId: '-',
+      el: { x: -1e9, y: -1e9 },
+      grupKonumu: (gid) => {
+        const g = an.gruplar[gid];
+        return g ? { x: g.x, y: g.y, a: g.a || 0, tutan: null } : null;
+      },
+    };
+    const dt = Math.min(100, simdi - (tk.son || simdi));
+    tk.son = simdi;
+    const a = 1 - Math.exp(-dt / T.elYumusak);
+    const eller = [];
+    an.eller.forEach((e, j) => {
+      if (!e) {
+        tk.eller[j] = null;
+        return;
+      }
+      const [sx, sy] = ekrana(kam, e.x, e.y);
+      const y = tk.eller[j] || { x: sx, y: sy };
+      y.x += (sx - y.x) * a;
+      y.y += (sy - y.y) * a;
+      tk.eller[j] = y;
+      const el = { oid: `tekrar-${j}`, yuzuk: null, x: y.x, y: y.y, poz: 'acik', renk: tk.oy.renk[j] || '#e8743b', ben: false, goreceliYer: j, yorgun: 0 };
+      // tutan el kapalı durur (tutulan grup kayıtta elin yerinde)
+      if (e.tut) el.tutulan = -1;
+      eller.push(el);
+    });
+    tk.sahne.ciz(ctx, {
+      karanlik: false,
+      durum: sahteDurum,
+      oturum: sahteOturum,
+      kesim: this.kesim,
+      resimler: this.resimler,
+      kam,
+      w: this.w,
+      h: this.h,
+      simdi,
+      eller,
+      // masanın tamamı göründüğü için el de parçalarla orantılı küçülür
+      elBoyu: Math.min(this.elBoyu, Math.max(28, 1.6 * d.yapboz.s * kam.k)),
+      uzakEl: () => null,
+      grupIcinde: () => false,
+      gorsel: this.gorsel && this.gorsel.kaynak,
+      yollar: this.yollar,
+    });
+    return true;
   }
 
   // ortak şarkı paneli (oda seçeneği açıksa)

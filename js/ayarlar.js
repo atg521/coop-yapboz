@@ -297,6 +297,10 @@ export const AYARLAR = {
   },
   // lastik ördek: ara ara masaya düşer (ilk: oyunun başından, ara: gittikten sonra ms); masada omur ms kalır,
   // sonra yavaşça kaybolur. Üstüne basınca sıkılır ve öter (sikAra ms'de bir). boy: parça boyunun katı.
+  // hızlı tekrar (js/cekirdek/tekrar.js): host her ara ms'de değişeni kaydeder (en çok enCokKare kare, yaklaşık
+  // enCokBayt; dolunca kareler birleşir). Bitince bekle ms sonra tekrar sure ms'de oynar (az kareli kısa oyunda
+  // kare başına kareBasina ms, en az enAzSure); başta basBekle, sonda sonBekle ms durur.
+  tekrar: { acik: true, ara: 1000, enCokKare: 600, enCokBayt: 200000, esik: 1, elEsik: 6, bekle: 4000, sure: 20000, enAzSure: 5000, kareBasina: 300, basBekle: 700, sonBekle: 1500, elYumusak: 90 },
   ordek: { acik: true, ilk: [90000, 180000], ara: [240000, 420000], omur: [90000, 150000], boy: 0.95, dusSure: 700, sikSure: 380, sikAra: 300, gitSure: 700 },
   saka: {
     // Tuşlu şakalar (kapma, vurma, fiske, gıdıklama, beşlik, ters çevirme) şimdilik kapalı:

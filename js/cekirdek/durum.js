@@ -23,6 +23,7 @@ export function bosDurum() {
     eleleAcan: null, // avuç açmada avucunu açan (a ya da b)
     sinek: null, // { x, y }  masadaki sinek (görüntü)
     ordek: null, // { x, y, no }  masadaki lastik ördek
+    tekrar: null, // yapboz bitince: hızlı tekrar kaydı (js/cekirdek/tekrar.js)
     sarki: null, // ortak şarkı: { id, no, oynuyor, konum, an } (ortak-sarki.js)
     sira: 0,
   };
@@ -239,6 +240,7 @@ export function olayUygula(d, o) {
       d.eleleAcan = null;
       d.sinek = null;
       d.ordek = null;
+      d.tekrar = null;
       d.gorselHata = null;
       break;
     }
@@ -311,6 +313,10 @@ export function olayUygula(d, o) {
         g.o = true;
         g.r = false;
       }
+      break;
+    case 'tekrar':
+      // yapboz bitti: oyunun kısa kaydı (iki ekranda da oynatılır)
+      d.tekrar = kopya(o.kayit);
       break;
     case 'ordek':
       // lastik ördek: masada durduğu yer (git: masadan kalktı)

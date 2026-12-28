@@ -50,7 +50,7 @@ class OdaTemel {
 }
 
 export class HostOda extends OdaTemel {
-  constructor({ oyuncuId, saat, olayDinle, durum, kaydet, zamanla }) {
+  constructor({ oyuncuId, saat, olayDinle, durum, kaydet, zamanla, tekrar }) {
     super({ oyuncuId, saat, olayDinle });
     this.kaydet = kaydet || (() => {});
     this.kanallar = new Map();
@@ -59,6 +59,7 @@ export class HostOda extends OdaTemel {
       hostId: oyuncuId,
       saat,
       zamanla,
+      tekrar,
       pencere: () => this.tutPenceresi(),
       yayinla: (o) => this.yayinla(o),
       ozel: (oid, m) => this.ozel(oid, m),

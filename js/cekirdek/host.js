@@ -408,7 +408,7 @@ export class HostMantik {
           this.ozel(oid, { t: 'ret', no: ist.no, g: ist.g });
           break;
         }
-        if (g && g.s) {
+        if (g && (g.s || g.k)) {
           this.ozel(oid, { t: 'ret', no: ist.no, g: ist.g });
           break;
         }
@@ -613,6 +613,8 @@ export class HostMantik {
     let y = py - ry;
     if (this.sakaHost) this.sakaHost.grupBirakildi(gid);
     const boy = this.elBoyuAl(oid);
+    // kaplumbağanın sırtına bırakılan tek parça: kaplumbağa onu arkadaşına götürür (fırlatılmadıysa)
+    if (this.kargoAl(oid, gid, x, y, hiz ? Math.hypot(hiz.vx, hiz.vy) / boy : 0)) return;
     let vEl = 0;
     let ux = 0;
     let uy = 0;
@@ -933,7 +935,7 @@ export class HostMantik {
     const kaymalar = [];
     for (const [gid, c] of ortalar) {
       const g = d.gruplar[gid];
-      if (g.t !== null || g.t2 !== null || g.p.length > S.enCokGrup || g.zr || g.s) continue;
+      if (g.t !== null || g.t2 !== null || g.p.length > S.enCokGrup || g.zr || g.s || g.k) continue;
       let enYakin = null;
       let L = Infinity;
       for (const p of darbe) {
@@ -1401,7 +1403,7 @@ export class HostMantik {
     for (const [k, g] of Object.entries(d.gruplar)) {
       if (g.s) continue;
       const gid = Number(k);
-      if (g.t === null && g.t2 === null && !g.o && !g.zr && g.p.length === 1) tekler.push(gid);
+      if (g.t === null && g.t2 === null && !g.o && !g.zr && !g.k && g.p.length === 1) tekler.push(gid);
       else for (const p of this.parcaOrtalari(g, g.x, g.y)) dolu.push(p);
     }
     tekler.sort((a, b) => a - b);
@@ -1477,7 +1479,7 @@ export class HostMantik {
     const adaylar = [];
     for (const [kk, g] of Object.entries(d.gruplar)) {
       const gid = Number(kk);
-      if (g.t !== null || g.t2 !== null || g.o || g.zr || g.s || g.p.length > SP.enCokParca) continue;
+      if (g.t !== null || g.t2 !== null || g.o || g.zr || g.s || g.k || g.p.length > SP.enCokParca) continue;
       const [cx, cy] = grupOrtasi(yb, g);
       const [rx, ry] = dondur(g.a || 0, cx, cy);
       const b = k.bekleyen.get(gid) || { x: g.x, y: g.y };
@@ -1531,7 +1533,7 @@ export class HostMantik {
     const kaymalar = [];
     for (const [g, p] of k.bekleyen) {
       const gr = this.durum.gruplar[g];
-      if (!gr || gr.t !== null || gr.o || gr.s) continue;
+      if (!gr || gr.t !== null || gr.o || gr.s || gr.k) continue;
       kaymalar.push({ g, x: yuvarla(p.x), y: yuvarla(p.y) });
     }
     k.bekleyen.clear();
@@ -1807,7 +1809,7 @@ export class HostMantik {
     const d = this.durum;
     if (d.asama !== 'oyun') return null;
     const gs = Object.entries(d.gruplar);
-    if (gs.some(([, g]) => g.t !== null || g.t2 || g.s)) return null;
+    if (gs.some(([, g]) => g.t !== null || g.t2 || g.s || g.k)) return null;
     // paylaşılmış parçalarda isteyenin kendi tutabileceği bir parça kalır
     // sahte parçalar yerine konmaz, masada kalır
     const tum = gs.filter(([, g]) => !g.o && g.p.length === 1 && !g.zr && !sahteGrupMu(d, g));
@@ -1963,6 +1965,94 @@ export class HostMantik {
     });
   }
 
+  // --- kaplumbağa kargo ---
+  // Kaplumbağanın sırtına bırakılan tek parça (fırlatılmadan): parça kaplumbağanın sırtına oturur, kaplumbağa
+  // ağır ağır arkadaşının eline doğru yürür, elin biraz önünde parçayı masaya bırakır. Yolda parça kimsede
+  // değildir ve tutulamaz (iki ekranda da sırtta görünür); başka bir şey onu kıpırdatmaz.
+  kargoAl(oid, gid, x, y, vEl) {
+    const sn = this.sinek;
+    const K = SN.kargo;
+    if (!K || !K.acik || !sn || this.durum.asama !== 'oyun') return false;
+    const T = sinekTuru(sn.tur);
+    if (!T.tasir || sn.kargo || vEl >= F.esik) return false;
+    const simdi = this.saat();
+    if (sn.hareket && simdi < sn.hareketBitis && (sn.hareket.h === 'gel' || sn.hareket.h === 'git' || sn.hareket.h === 'cik')) return false;
+    const d = this.durum;
+    const g = d.gruplar[gid];
+    if (!g || g.p.length > K.enCokParca || sahteGrupMu(d, g)) return false;
+    const yb = d.yapboz;
+    const [cx, cy] = grupOrtasi(yb, g);
+    const [rx, ry] = dondur(g.a || 0, cx, cy);
+    const p = this.sinekSimdi(sn, simdi);
+    const el = this.elSon(oid);
+    const yakin = Math.hypot(x + rx - p.x, y + ry - p.y) < K.mesafe * yb.s || (el && Math.hypot(el.x - p.x, el.y - p.y) < K.mesafe * yb.s);
+    if (!yakin) return false;
+    // götüreceği el: bağlı öbür oyuncunun eli (yoksa bırakılmaz, parça olağan bırakılır)
+    let alan = null;
+    for (const [o2, pl] of Object.entries(d.oyuncular)) {
+      if (o2 === oid || !pl.bagli) continue;
+      const e = this.elSon(o2);
+      if (e) alan = { o: o2, e };
+    }
+    if (!alan) return false;
+    const m = yb.masa;
+    const pay = 0.6 * yb.s;
+    const ex = Math.min(Math.max(alan.e.x, m.x + pay), m.x + m.w - pay);
+    const ey = Math.min(Math.max(alan.e.y, m.y + pay), m.y + m.h - pay);
+    const L = Math.hypot(ex - p.x, ey - p.y);
+    const dur = K.eldenUzak * this.elBoyuAl(alan.o);
+    const k = L > dur ? (L - dur) / L : 0;
+    const hedef = { x: yuvarla(p.x + (ex - p.x) * k), y: yuvarla(p.y + (ey - p.y) * k) };
+    const hx = yuvarla(p.x - rx);
+    const hy = yuvarla(p.y - ry);
+    // parça sırtta: o andan bırakılana kadar kimsede değil, tutulamaz
+    this.olay({ tip: 'birakildi', g: gid, hedef: gid, hx, hy, birlesen: [gid], oturdu: false, yukle: alan.o });
+    sn.kargo = { g: gid, o: alan.o };
+    const yola = () => {
+      // kaplumbağa bu arada gittiyse (parçayı bırakmıştır) yola koyulmaz
+      if (this.sinek !== sn || !sn.kargo || sn.kargo.g !== gid) return;
+      const sure = Math.min(K.enCokSure, this.yurumeSuresi(p, hedef, T.tasiHiz));
+      this.sinekHareket('tasi', yuvarla(p.x), yuvarla(p.y), hedef.x, hedef.y, sure, K.sonraDur, false, { g: gid, o: alan.o, a: oid });
+      this.zamanla(sure, () => this.kargoBirak(sn));
+    };
+    // kabuğundaysa önce çıkar, sonra yola koyulur
+    if (sn.saklandi) {
+      sn.saklandi = null;
+      sn.kargoSon = simdi + T.cikmaSure;
+      this.sinekHareket('cik', yuvarla(p.x), yuvarla(p.y), yuvarla(p.x), yuvarla(p.y), T.cikmaSure, 400);
+      this.zamanla(T.cikmaSure, yola);
+    } else yola();
+    return true;
+  }
+
+  // kaplumbağa parçayı olduğu yere bırakır (vardığında ya da masadan giderken)
+  kargoBirak(sn) {
+    if (!sn || !sn.kargo) return;
+    const { g: gid } = sn.kargo;
+    sn.kargo = null;
+    sn.kargoSon = this.saat();
+    const d = this.durum;
+    const g = d.gruplar[gid];
+    if (!g || !g.k) return;
+    const yb = d.yapboz;
+    const [cx, cy] = grupOrtasi(yb, g);
+    const [rx, ry] = dondur(g.a || 0, cx, cy);
+    const p = this.sinekSimdi(sn, this.saat());
+    // parçayı önüne bırakır (yürüdüğü yönde), masanın içinde
+    const h = sn.hareket;
+    const hx = h ? h.x - h.x0 : 0;
+    const hy = h ? h.y - h.y0 : 0;
+    const hl = Math.hypot(hx, hy);
+    const ileri = SN.kargo.onune * yb.s;
+    const m = yb.masa;
+    const pay = 0.5 * yb.s;
+    const bx = Math.min(Math.max(p.x + (hl > 1e-6 ? (hx / hl) * ileri : 0), m.x + pay), m.x + m.w - pay);
+    const by = Math.min(Math.max(p.y + (hl > 1e-6 ? (hy / hl) * ileri : 0), m.y + pay), m.y + m.h - pay);
+    const s = birakmaSonucu(d, gid, yuvarla(bx - rx), yuvarla(by - ry));
+    this.olay({ tip: 'birakildi', g: gid, ...s, kargo: true });
+    if (hepsiOturdu(d)) this.olay({ tip: 'asama', asama: 'bitti' });
+  }
+
   // kaplumbağa kabuğuna çekilir; bütün eller uzaklaşıp bir süre öyle kalınca yavaşça çıkar ve yoluna devam eder
   saklan(sn, oid) {
     const T = sinekTuru(sn.tur);
@@ -2060,6 +2150,7 @@ export class HostMantik {
   sinekGit() {
     const sn = this.sinek;
     if (!sn) return;
+    if (sn.kargo) this.kargoBirak(sn);
     if (sn.el !== undefined && sn.el !== null) {
       const e = this.elSon(sn.el);
       if (e) {
@@ -2141,6 +2232,8 @@ export class HostMantik {
       // kaplumbağa kaçmaz: el yaklaşınca (girerken de) olduğu yerde durur, başını ve bacaklarını kabuğuna
       // çeker; kabuktan çıkarken ve masadan giderken değil
       if (simdi < sn.hareketBitis && sn.hareket && (sn.hareket.h === 'cik' || sn.hareket.h === 'git')) return;
+      // parça getiren el (sırtına koyacak), taşırken ve parçayı bıraktıktan hemen sonra saklanmaz
+      if (this.tuttugu(oid) !== null || sn.kargo || (sn.kargoSon && simdi - sn.kargoSon < SN.kargo.saklanmaArasi)) return;
       const yer = this.sinekSimdi(sn, simdi);
       if (Math.hypot(son.x - yer.x, son.y - yer.y) < T.saklanMesafe * this.elBoyuAl(oid)) this.saklan(sn, oid);
       return;

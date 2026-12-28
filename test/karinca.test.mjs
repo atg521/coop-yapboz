@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { kur, ozetlerAyni } from './yardimci/kurulum.mjs';
 import { AYARLAR } from '../js/ayarlar.js';
 import { rastgeleUret } from '../js/cekirdek/rastgele.js';
+import { dondur as dondurT } from '../js/cekirdek/durum.js';
 
 const SN = AYARLAR.sinek;
 const T = SN.turler.karinca;
@@ -252,4 +253,83 @@ test('kaplumbağa: kaçmaz, ele çıkmaz; el yaklaşınca kabuğuna çekilir, el
   assert.ok(kayit.slice(n2).some((x) => x.tip === 'sinek' && x.h === 'yuru'), 'yürümeye devam etmedi');
   assert.ok(!sinekler().some((x) => x.h === 'kac' || x.h === 'kon' || x.h === 'vuruldu'), `kaçtı, ele çıktı ya da ezildi: ${sinekler().map((x) => x.h)}`);
   ozetlerAyni(o, 'kaplumbağa');
+});
+
+test('kaplumbağa kargo: sırtına bırakılan parçayı ağır ağır arkadaşının eline götürür; yolda tutulamaz, iki ekranda aynı', () => {
+  const T = SN.turler.kaplumbaga;
+  const K = SN.kargo;
+  const o = kur(721, 60);
+  o.sim.ilerle(1500);
+  const hm = o.host.host;
+  hm.srnd = rastgeleUret(47);
+  const d = hm.durum;
+  const yb = d.yapboz;
+  const m = yb.masa;
+  const L = yb.s * 0.8;
+  for (const oda of [o.host, o.misafir]) {
+    oda.elEk.b = L;
+    oda.oturum.elBoyu = L;
+  }
+  const ben = o.host.oturum.oyuncuId;
+  const o2 = o.misafir.oturum.oyuncuId;
+  // arkadaşın eli masanın öbür ucunda durur
+  o.misafir.oturum.elHareket(m.x + m.w - 1.5 * yb.s, m.y + m.h - 1.5 * yb.s);
+  o.host.oturum.elHareket(m.x - 3 * L, m.y - 3 * L);
+  const kayit = olayKaydi(hm);
+  hm.sinekGetir(true, 'kaplumbaga');
+  o.sim.ilerle(9000);
+  // masadaki tek bir parçayı al, kaplumbağanın üstüne yavaşça götürüp bırak (fırlatmadan)
+  const gid = Number(Object.keys(d.gruplar).find((k) => !d.gruplar[k].o && d.gruplar[k].p.length === 1));
+  const g = d.gruplar[gid];
+  const yerG = () => {
+    const pid = g.p[0];
+    const [x, y] = dondurT(g.a || 0, (pid % yb.sutun) * yb.pw + yb.pw / 2, Math.floor(pid / yb.sutun) * yb.ph + yb.ph / 2);
+    return { x: x + g.x, y: y + g.y };
+  };
+  const p0 = yerG();
+  o.host.oturum.elHareket(p0.x, p0.y);
+  o.sim.ilerle(60);
+  assert.ok(o.host.oturum.tut(gid, p0.x, p0.y));
+  o.sim.ilerle(200);
+  const ky = hm.sinekSimdi(hm.sinek, hm.saat());
+  eliGotur(o, o.host, ky.x, ky.y, 1.2 * L);
+  // kaplumbağa bu arada biraz yürüdü: elin onun üstüne gelir
+  for (let i = 0; i < 3; i++) {
+    const k2 = hm.sinekSimdi(hm.sinek, hm.saat());
+    eliGotur(o, o.host, k2.x, k2.y, 1.2 * L);
+  }
+  o.sim.ilerle(100);
+  assert.ok(!hm.sinek.saklandi, 'parça getiren el kaplumbağayı saklattı');
+  const n0 = kayit.length;
+  o.host.oturum.birak();
+  o.sim.ilerle(200);
+  const tasi = kayit.slice(n0).find((x) => x.tip === 'sinek' && x.h === 'tasi');
+  assert.ok(tasi, `taşımadı: ${kayit.slice(n0).map((x) => x.tip + ':' + x.h)}`);
+  assert.equal(tasi.g, gid);
+  assert.equal(tasi.o, o2);
+  assert.equal(tasi.a, ben);
+  assert.equal(d.gruplar[gid].k, o2);
+  assert.equal(d.gruplar[gid].t, null, 'parça birinde kilitli');
+  assert.ok(Math.abs(tasi.sure - Math.min(K.enCokSure, sureBekle(tasi, yb.s, T.tasiHiz))) <= 2, 'taşıma hızı yanlış');
+  // yolda: kimse tutamaz, arkadaşının eli değse de kaplumbağa saklanmaz
+  o.sim.ilerle(tasi.sure / 2);
+  assert.equal(o.misafir.oturum.tut(gid, o.misafir.oturum.el.x, o.misafir.oturum.el.y), false);
+  assert.deepEqual(o.misafir.durum.gruplar[gid], d.gruplar[gid], 'iki ekranda farklı');
+  // vardı: parça arkadaşının elinin önünde masada, artık tutulabilir
+  o.sim.ilerle(tasi.sure / 2 + 300);
+  const birak = kayit.slice(n0).filter((x) => x.tip === 'birakildi' && x.g === gid);
+  assert.equal(birak.length, 2);
+  assert.ok(birak[1].kargo);
+  assert.equal(d.gruplar[gid].k, undefined);
+  const e2 = hm.elSon(o2);
+  const varis = Math.hypot(tasi.x - e2.x, tasi.y - e2.y);
+  assert.ok(varis < K.eldenUzak * L + 0.2 * yb.s && varis > 0.5 * L, `elden uzakta durdu: ${varis}`);
+  // parça kaplumbağanın önüne, ele doğru bırakılır
+  const gb = d.gruplar[gid];
+  const pid = gb.p[0];
+  const [qx, qy] = dondurT(gb.a || 0, (pid % yb.sutun) * yb.pw + yb.pw / 2, Math.floor(pid / yb.sutun) * yb.ph + yb.ph / 2);
+  const parcaEl = Math.hypot(gb.x + qx - e2.x, gb.y + qy - e2.y);
+  assert.ok(parcaEl < varis, 'parça kaplumbağanın önüne bırakılmadı');
+  assert.ok(!kayit.some((x) => x.tip === 'sinek' && x.h === 'saklan'), 'taşırken ya da bırakınca saklandı');
+  ozetlerAyni(o, 'kaplumbağa kargo');
 });

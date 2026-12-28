@@ -312,6 +312,8 @@ export function olayUygula(d, o) {
       break;
     case 'sinek':
       d.sinek = o.h === 'git' ? null : { x: o.x, y: o.y, el: o.h === 'kon' ? o.o : null };
+      // kaplumbağa parçayı sırtında götürüyor: o yolda kimsede değil, tutulamaz
+      if (o.h === 'tasi' && d.gruplar[o.g]) d.gruplar[o.g].k = o.o;
       break;
     case 'zorla': {
       // parça tahtada uymadığı yere eğreti girdi: o yerde durur, oturmuş sayılmaz, birleşmez
@@ -417,6 +419,10 @@ export function olayUygula(d, o) {
       hedef.t = null;
       hedef.t2 = null;
       hedef.o = o.oturdu;
+      // kaplumbağa parçayı bıraktı
+      if (o.kargo) delete hedef.k;
+      // kaplumbağanın sırtına bırakıldı
+      if (o.yukle) hedef.k = o.yukle;
       break;
     }
     case 'durduruldu': {
@@ -510,7 +516,7 @@ export function birakmaSonucu(d, gid, x, y) {
         const kg = d.parcaGrup[k];
         if (kg === gid || kg === null || kg === undefined || !d.gruplar[kg]) continue;
         const n = d.gruplar[kg];
-        if (n.t !== null || n.r || n.zr || n.s) continue;
+        if (n.t !== null || n.r || n.zr || n.s || n.k) continue;
         // aynı açıda ve aynı ötelemedeyse birbirine oturur
         if ((n.a || 0) !== (g.a || 0)) continue;
         if (Math.abs(n.x - x) < esik && Math.abs(n.y - y) < esik) adaylar.add(kg);
@@ -571,7 +577,7 @@ export function durumOzeti(d) {
   for (const k of anahtarlar) {
     const g = d.gruplar[k];
     const konum = g.t === null ? `${g.x},${g.y}` : 'tutuluyor';
-    parcalar.push(`${k}:${konum}:${g.p.join('.')}:${g.t}:${g.t2 || null}:${g.o ? 1 : 0}:${g.r ? 1 : 0}:${g.a || 0}:${g.zr ? g.zr.h : '-'}:${g.s || '-'}`);
+    parcalar.push(`${k}:${konum}:${g.p.join('.')}:${g.t}:${g.t2 || null}:${g.o ? 1 : 0}:${g.r ? 1 : 0}:${g.a || 0}:${g.zr ? g.zr.h : '-'}:${g.s || '-'}:${g.k || '-'}`);
   }
   const oyuncular = Object.keys(d.oyuncular)
     .sort()

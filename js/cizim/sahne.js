@@ -53,6 +53,7 @@ export class Sahne {
     this.sonZaman = null;
     this.yavasBitis = new Map(); // gid -> {bitis, tau}  şakalarda yavaş kayma
     // 3. aşama, 1. paket (yalnız görüntü; olaylar iki ekranda aynı olduğu için iki ekranda aynı)
+    this.sirttan = new Map(); // gid -> kaplumbağanın sırtında son çizildiği an
     this.kaymalar = new Map(); // gid -> {bas, sure, x0, y0}  fırlatılan grup yavaşlayarak kayar
     this.ziplar = new Map(); // gid -> {bas, sure}  sarsılmada zıplayan grup
     this.birlesmeler = new Map(); // gid -> {bas, sure, guc}  birleşme ve oturma
@@ -209,7 +210,7 @@ export class Sahne {
       ctx.globalAlpha = 1;
     }
 
-    const sira = this.sirala(d);
+    let sira = this.sirala(d);
     const yk0 = 1 - Math.exp(-dt / 45);
     const konumlar = new Map();
     for (const gid of sira.hepsi) {
@@ -238,6 +239,10 @@ export class Sahne {
         if (el && !hedef.ikiEl) egimA = egim(rcx + hedef.x - el.x, rcy + hedef.y - el.y, g.x - hedef.x, g.y - hedef.y);
         g.egim = (g.egim || 0) + (egimA - (g.egim || 0)) * (1 - Math.exp(-dt / 60));
         egimA = g.egim;
+      } else if (d.gruplar[gid].k && o.kargoYeri && o.kargoYeri(gid)) {
+        // kaplumbağanın sırtında: kaplumbağanın bu ekranda çizildiği yerde
+        const p = o.kargoYeri(gid);
+        g = { x: p.x, y: p.y, a };
       } else if (!g || g.a !== a || g.tutulu) {
         // bırakılan grup çizildiği yerden (ağırsa geride kalmış olabilir) yerine kayar
         g = g && g.a === a ? { x: g.x, y: g.y, a } : { x: hedef.x, y: hedef.y, a };
@@ -371,6 +376,34 @@ export class Sahne {
       return l;
     };
     const kalkan = new Map();
+    // grubu kendi ortası çevresinde b kadar büyüterek çiz
+    const olcekli = (g, b, f) => {
+      const kp = konumlar.get(g);
+      const gr = d.gruplar[g];
+      if (!kp || !gr) return;
+      const [cx, cy] = grupOrtasi(yb, gr);
+      const [rcx, rcy] = dondur(kp.a || 0, cx, cy);
+      const mx = (kp.x + rcx) * kam.k + kam.ox;
+      const my = (kp.y + rcy) * kam.k + kam.oy;
+      ctx.save();
+      ctx.translate(mx, my);
+      ctx.scale(b, b);
+      ctx.translate(-mx, -my);
+      f();
+      ctx.restore();
+    };
+    // kaplumbağanın sırtından yeni inen parça: küçük boyundan büyür
+    const inen = [];
+    for (const [g, an] of this.sirttan) {
+      if (d.gruplar[g] && d.gruplar[g].k) continue;
+      const t = (simdi - an) / AYARLAR.sinek.kargo.kuculmeSure;
+      if (t >= 1 || !d.gruplar[g] || d.gruplar[g].t !== null) this.sirttan.delete(g);
+      else inen.push([g, t]);
+    }
+    if (inen.length) sira = { ...sira, serbest: sira.serbest.filter((g) => !inen.some(([x]) => x === g)) };
+    // kaplumbağanın sırtındaki parça kaplumbağanın üstünde çizilir
+    const sirtta = sira.serbest.filter((g) => d.gruplar[g].k);
+    if (sirtta.length) sira = { ...sira, serbest: sira.serbest.filter((g) => !d.gruplar[g].k) };
     for (const g of [...sira.otur, ...sira.serbest]) {
       let l = kalkis(g);
       // eğreti parça bir kenarı kalkık durur
@@ -380,6 +413,13 @@ export class Sahne {
     for (const g of sira.otur) if (!kalkan.has(g)) parca(g, false);
     for (const g of sira.serbest) if (!kalkan.has(g)) golge(g, 2, 0.35);
     for (const g of sira.serbest) if (!kalkan.has(g)) parca(g, false);
+    for (const [g, t] of inen) {
+      const b = AYARLAR.sinek.kargo.sirtBoy + (1 - AYARLAR.sinek.kargo.sirtBoy) * t * (2 - t);
+      olcekli(g, b, () => {
+        golge(g, 2, 0.35);
+        parca(g, false);
+      });
+    }
     // kalkanlar ötekilerin üstünde çizilir
     for (const [g, l] of kalkan) {
       const yuk = Math.max(3, yb.s * kam.k * 0.1) * l;
@@ -422,6 +462,18 @@ export class Sahne {
     }
     // sinek: parçaların üstünde, ellerin altında
     if (o.sinekCiz) o.sinekCiz(ctx);
+    // sırttaki parça küçülür (kaplumbağa altında görünsün); bırakınca yavaşça eski boyuna döner
+    const K = AYARLAR.sinek.kargo;
+    for (const g of sirtta) {
+      const t = o.kargoYeri ? o.kargoYeri(g)?.t ?? 1e9 : 1e9;
+      const e = Math.min(1, t / K.kuculmeSure);
+      const b = 1 - (1 - K.sirtBoy) * e * (2 - e);
+      olcekli(g, b, () => {
+        golge(g, 3, 0.35);
+        parca(g, false);
+      });
+      this.sirttan.set(g, simdi);
+    }
     // bak ne buldum: kaldıran elin parçası elin çevresinde büyür, gölgesi uzaklaşır (masadan kalktı)
     const kaldir = this.kaldirmaGuncelle(o, dt);
     const buyukler = [];

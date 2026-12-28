@@ -189,7 +189,7 @@ export class Oturum {
     if (this.tutma || d.asama !== 'oyun') return false;
     if (d.sure && d.sure.durdu) return false;
     const g = d.gruplar[gid];
-    if (!g || g.o || g.s) return false;
+    if (!g || g.o || g.s || g.k) return false; // k: kaplumbağanın sırtında
     // eğreti duran parça tutulmaz: değen el onu fırlatır (host karar verir)
     if (g.zr) {
       this.gonder({ t: 'istek', ist: { tur: 'tut', g: gid, no: ++this.istekNo, ox: hx - g.x, oy: hy - g.y, ts: Math.round(this.zamanDamgasi()), yn: d.yapbozNo } });

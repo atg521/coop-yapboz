@@ -6,7 +6,7 @@ import { AYARLAR } from '../ayarlar.js';
 import { M } from './metin.js';
 import { Sahne, kameraHesapla, ekrana, dunyaya } from '../cizim/sahne.js';
 import { kesimOlustur } from '../cekirdek/kesim.js';
-import { dondur, sahipKilidi } from '../cekirdek/durum.js';
+import { dondur, grupOrtasi, sahipKilidi } from '../cekirdek/durum.js';
 import { agirlik } from '../cekirdek/agirlik.js';
 import { parcaResimleri, parcaYollari } from '../cizim/parca-resim.js';
 import { VideoParcalar } from '../cizim/video-parca.js';
@@ -842,6 +842,7 @@ export class OyunEkrani {
     for (let i = liste.length - 1; i >= 0; i--) {
       const gid = liste[i];
       const gr = d.gruplar[gid];
+      if (gr.k) continue; // kaplumbağanın sırtında: tutulamaz
       const k = (this.sahne.konumlar && this.sahne.konumlar.get(gid)) || gr;
       // noktayı grubun doğru-yer koordinatına geri çevir
       const [px, py] = dondur(4 - (k.a || 0), wx - k.x, wy - k.y);
@@ -1180,6 +1181,10 @@ export class OyunEkrani {
         this.sinek.olay(o, simdi);
         if (o.h === 'gel') this.birKez('sinek-' + this.sinekTur, M[this.sinekTur + 'Geldi'] || M.sinekGeldi, 2400);
         if (o.h === 'kon' && this.sinekTur === 'kelebek') this.birKez('kelebek-kon', o.o === this.ben ? M.kelebekSana : M.kelebekArkadasa, 2600);
+        if (o.h === 'tasi') {
+          if (o.a === this.ben) this.ipucu(M.kaplumbagaGoturuyor, 2600);
+          else if (o.o === this.ben) this.ipucu(M.kaplumbagaGetiriyor, 2600);
+        }
         if (o.h === 'saklan' && this.sinekTur === 'kaplumbaga') this.birKez('kaplumbaga-saklan', M.kaplumbagaSaklandi, 2600);
         if (o.h === 'kon' && (this.sinekTur === 'karinca' || this.sinekTur === 'ugur')) {
           const t = this.sinekTur;
@@ -1491,6 +1496,17 @@ export class OyunEkrani {
       gorsel: this.gorsel && this.gorsel.kaynak,
       bittiAn: this.bittiAn,
       yollar: this.yollar,
+      // kaplumbağanın sırtındaki parça: grubun ortası kaplumbağanın bu ekranda çizildiği yerde
+      kargoYeri: (gid) => {
+        const sc = this.sinek instanceof KaplumbagaGorunumu && this.sinek.sonCizilen;
+        const gr = d.gruplar[gid];
+        if (!sc || !gr) return null;
+        const [cx, cy] = grupOrtasi(d.yapboz, gr);
+        const [rx, ry] = dondur(gr.a || 0, cx, cy);
+        // sırta konduğu an (küçülme için)
+        if (!this.kargoBas || this.kargoBas.g !== gid) this.kargoBas = { g: gid, an: simdi };
+        return { x: sc.x - rx, y: sc.y - ry, t: simdi - this.kargoBas.an };
+      },
       sinekCiz: (c) => {
         if (!this.sinek) return;
         if (this.sinek.bitti(simdi)) {

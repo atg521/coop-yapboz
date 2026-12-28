@@ -262,6 +262,10 @@ export const AYARLAR = {
     // her gelişte host 'cesit' listesinden birini seçer; tek tür istenirse adı yazılır ('kelebek', 'karinca', 'karasinek')
     tur: 'karisik',
     cesit: ['kelebek', 'karinca', 'ugur', 'kaplumbaga'],
+    // kaplumbağa kargo: sırtına (mesafe parça boyu içinde) bırakılan en çok enCokParca parçalık grubu arkadaşının
+    // eline götürür, elden eldenUzak el boyu önde bırakır; yol en çok enCokSure ms, bırakınca sonraDur ms durur,
+    // sonra saklanmaArasi ms elden saklanmaz
+    kargo: { acik: true, mesafe: 0.9, enCokParca: 1, eldenUzak: 2, enCokSure: 16000, sonraDur: 2500, saklanmaArasi: 3000, onune: 0.8, sirtBoy: 0.45, kuculmeSure: 380 },
     ilk: [240000, 420000],
     sonra: [480000, 840000],
     omur: [30000, 42000],
@@ -287,7 +291,7 @@ export const AYARLAR = {
       // uğur böceği: karınca gibi yürür ama daha ağır ve daha uzun durur; kaçarken de telaşsız
       // kaplumbağa: çok ağır yürür, kaçmaz, ele çıkmaz; el yaklaşınca (saklanMesafe el boyu) başını ve bacaklarını
       // kabuğuna çeker, eller uzaklaşıp cikmaBekle ms öyle kalınca cikmaSure ms'de çıkar
-      kaplumbaga: { yurur: true, hiz: 0.32, kacisHiz: 0.32, adim: [0.3, 1.2], dinlen: [1500, 4500], vurma: Infinity, boy: 1.0, tirmanmaz: true, saklanir: true, saklanMesafe: 1.6, cikmaBekle: 2200, cikmaSure: 900, cekilSure: 700 },
+      kaplumbaga: { yurur: true, tasir: true, tasiHiz: 0.55, hiz: 0.32, kacisHiz: 0.32, adim: [0.3, 1.2], dinlen: [1500, 4500], vurma: Infinity, boy: 1.0, tirmanmaz: true, saklanir: true, saklanMesafe: 1.6, cikmaBekle: 2200, cikmaSure: 900, cekilSure: 700 },
       ugur: { yurur: true, hiz: 0.8, kacisHiz: 2.4, adim: [0.4, 1.6], dinlen: [900, 3200], vurma: Infinity, boy: 0.46, tirmanMesafe: 3, elBoy: 0.3 },
     },
   },

@@ -281,7 +281,9 @@ export const AYARLAR = {
       kelebek: { yuru: 0, ucus: [1000, 1700], kacis: [700, 1000], gel: 2400, git: 2200, vurma: Infinity, boy: 1.3 },
       // karınca hiç uçmaz: masanın kenarından yürüyerek girer, dolaşır, durur, el yaklaşınca hızla uzaklaşır, kenardan çıkar.
       // hiz/kacisHiz: parça boyu/sn; adim: bir yürüyüşün uzunluğu (parça boyu); dinlen: duraklama (ms); boy: karenin boyu
-      karinca: { yurur: true, hiz: 1.3, kacisHiz: 3.2, adim: [0.6, 2.2], dinlen: [250, 1400], vurma: Infinity, boy: 0.5 },
+      // tirmanMesafe: kıpırdamayan el bu kadar el boyu yakınsa karınca yürüyüp parmağından eline tırmanır; elBoy: elde el boyuna oran.
+      // Hiçbir el karıncayı ezmez: el (yavaş da olsa) yaklaşınca kaçar.
+      karinca: { yurur: true, hiz: 1.3, kacisHiz: 3.2, adim: [0.6, 2.2], dinlen: [250, 1400], vurma: Infinity, boy: 0.5, tirmanMesafe: 3, elBoy: 0.32 },
     },
   },
   saka: {

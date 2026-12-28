@@ -459,7 +459,7 @@ export class Sahne {
     const simdi = typeof performance !== 'undefined' ? performance.now() : 0;
     if (n && simdi - n.an < 250) return n;
     const e = (o.eller || []).find((x) => x.oid === oid);
-    return e ? { sirt: [e.x, e.y], parmak: [e.x, e.y], ileri: -Math.PI / 2, parmakYon: -Math.PI / 2 } : null;
+    return e ? { sirt: [e.x, e.y], parmak: [e.x, e.y], uc: [e.x, e.y], ileri: -Math.PI / 2, parmakYon: -Math.PI / 2 } : null;
   }
 
   // Karanlık masa: masanın üstüne koyu bir katman; her elin çevresinde katman yumuşakça incelir (ışık).

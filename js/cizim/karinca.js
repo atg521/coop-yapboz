@@ -2,8 +2,13 @@
 // CC0) yukarıdan basılmış 9 yürüme karesi (assets/canli/karinca.png, araclar/karinca-bas.py).
 // Hareket sinekle aynı olaylarla gelir (gel, yuru, kac, git); karınca hiç uçmaz, hepsini yürüyerek yapar.
 // Bacaklar aldığı yola göre adım atar (yerinde sayıp kaymaz); dururken bacaklar durur.
+// Ele tırmanma ('kon' olayı): karınca kıpırdamayan ele yürür, işaret parmağının ucundan tırmanır, elin
+// üstünde parmak ucuyla el sırtı arasında yavaşça gidip gelir; el giderse elle gider. Elin yeri her ekranda
+// o elin bu karede çizildiği yerden alınır. Eldeyken ellerin üstünde çizilir, masadayken altında.
+// Karınca hiç ezilmez: el yaklaşınca kaçar (host), elin altında kalmaz.
 
 import { SinekGorunumu } from './sinek.js';
+import { AYARLAR } from '../ayarlar.js';
 
 let resim = null;
 let golge = null;
@@ -47,7 +52,50 @@ export class KarincaGorunumu extends SinekGorunumu {
     super();
     this.yol = 0; // toplam yürünen yol (dünya birimi), adım karesi buna göre
     this.sonYer = null;
+    this.el = null; // tırmandığı (ya da tırmanmak için yürüdüğü) elin oyuncusu
+    this.sonCizilen = null;
     yukle();
+  }
+
+  olay(o, simdi) {
+    // elden iniş: karıncanın çizildiği yerden başlar
+    if (this.el !== null && o.h !== 'kon' && this.sonCizilen) {
+      o = { ...o, x0: this.sonCizilen.x, y0: this.sonCizilen.y };
+      this.inis = simdi;
+    }
+    this.el = o.h === 'kon' ? o.o : null;
+    if (o.h === 'kon') this.konBas = this.sonCizilen ? { ...this.sonCizilen } : { x: o.x0, y: o.y0 };
+    super.olay(o, simdi);
+  }
+
+  // ele yürüyüş, parmaktan tırmanış ve elde gezinme. elde: 0 masada, 1 elin üstünde
+  elDurumu(simdi, kam, elNokta) {
+    const a = this.ad;
+    const n = elNokta && elNokta(this.el);
+    const dunya = (p) => ({ x: (p[0] - kam.ox) / kam.k, y: (p[1] - kam.oy) / kam.k });
+    const uc = n ? dunya(n.uc || n.parmak) : { x: a.x, y: a.y };
+    const sirt = n ? dunya(n.sirt) : uc;
+    const gecen = simdi - this.bas;
+    const yurume = Math.max(1, a.sure - 600); // son 600 ms: parmağa tırmanma
+    const b = this.konBas || { x: a.x0, y: a.y0 };
+    if (gecen < yurume) {
+      // parmak ucunun biraz önüne yürür
+      const t = gecen / yurume;
+      const e = t < 0.1 ? (t * t) / 0.18 : t > 0.9 ? 1 - ((1 - t) * (1 - t)) / 0.18 : (t - 0.05) / 0.9;
+      const dx = uc.x - b.x;
+      const dy = uc.y - b.y;
+      return { x: b.x + dx * e, y: b.y + dy * e, h: 0, yon: Math.atan2(dy, dx), is: 'yuru', t: gecen, elde: 0 };
+    }
+    // elin üstünde: parmak ucundan el sırtına doğru yavaşça gider gelir
+    const g = gecen - yurume;
+    const tirman = Math.min(1, g / 600);
+    const s = tirman < 1 ? 0.15 * tirman : 0.15 + 0.85 * (0.5 - 0.5 * Math.cos(((g - 600) / 5200) * Math.PI * 2 + 0));
+    const x = uc.x + (sirt.x - uc.x) * s;
+    const y = uc.y + (sirt.y - uc.y) * s;
+    // yürüdüğü yöne bakar (sırta giderken sırta, dönerken parmağa)
+    const ileri = Math.sin(((g - 600) / 5200) * Math.PI * 2) >= 0 || tirman < 1;
+    const yon = ileri ? Math.atan2(sirt.y - uc.y, sirt.x - uc.x) : Math.atan2(uc.y - sirt.y, uc.x - sirt.x);
+    return { x, y, h: 0, yon, is: 'yuru', t: gecen, elde: tirman };
   }
 
   // her hareket düz bir yürüyüş; başta ve sonda kısa hızlanma/yavaşlama
@@ -67,11 +115,22 @@ export class KarincaGorunumu extends SinekGorunumu {
     return { x: a.x, y: a.y, h: 0, yon: this.yon, is: 'dur', t: gecen - a.sure };
   }
 
-  // kam: dünya -> ekran; L: karenin boyu (px)
-  ciz(ctx, kam, L, simdi) {
+  // kam: dünya -> ekran; L: karenin boyu (px). katman: 'alt' ya da 'ust' (elin üstündeyken);
+  // elNokta(oid): elin çizildiği noktalar; u: el boyu (px)
+  ciz(ctx, kam, L, simdi, katman = 'alt', elNokta = null, u = 0) {
     if (!karincaHazir()) return;
-    const d = this.durum(simdi);
+    const d = this.el !== null && this.ad && this.ad.h === 'kon' ? this.elDurumu(simdi, kam, elNokta) : this.durum(simdi);
     if (!d) return;
+    if ((katman === 'ust') !== !!(d.elde > 0)) return;
+    this.sonCizilen = { x: d.x, y: d.y };
+    // elde: el boyuna göre küçük; elden inerken yavaşça masadaki boyuna döner
+    const tr = AYARLAR.sinek.turler && AYARLAR.sinek.turler.karinca;
+    const elL = u * ((tr && tr.elBoy) || 0.32);
+    if (u && d.elde > 0) L = L + (elL - L) * d.elde;
+    else if (u && this.inis !== undefined) {
+      const k = Math.min(1, (simdi - this.inis) / 500);
+      L = elL + (L - elL) * k;
+    }
     if (this.sonYer) this.yol += Math.hypot(d.x - this.sonYer.x, d.y - this.sonYer.y) * kam.k;
     this.sonYer = { x: d.x, y: d.y };
     const x = d.x * kam.k + kam.ox;

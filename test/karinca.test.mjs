@@ -135,3 +135,68 @@ test('karışık: host her gelişte kelebek ya da karınca seçer, tür olayla i
     SN.tur = eski;
   }
 });
+
+test('karınca ezilmez: yavaş gelen el de kaçırır; yanında kıpırdamadan duran ele tırmanır, el hızlı oynayınca iner', () => {
+  const o = kur(717, 60);
+  o.sim.ilerle(1500);
+  const hm = o.host.host;
+  hm.srnd = rastgeleUret(41);
+  const d = hm.durum;
+  const yb = d.yapboz;
+  const m = yb.masa;
+  const L = yb.s * 0.8;
+  for (const oda of [o.host, o.misafir]) {
+    oda.elEk.b = L;
+    oda.oturum.elBoyu = L;
+  }
+  const ben = o.host.oturum.oyuncuId;
+  o.misafir.oturum.elHareket(m.x - 3 * L, m.y - 3 * L);
+  o.host.oturum.elHareket(m.x - 3 * L, m.y + m.h / 2);
+  const kayit = olayKaydi(hm);
+  hm.sinekGetir(true, 'karinca');
+  o.sim.ilerle(6000);
+  // yavaş yaklaşan el (saniyede 0,5 el boyu): karınca yine kaçar, el üstüne gelemez
+  let kac = null;
+  for (let deneme = 0; deneme < 6 && !kac; deneme++) {
+    const sn = hm.sinek;
+    assert.ok(sn, 'karınca gitti');
+    const yer = hm.sinekSimdi(sn, hm.saat());
+    o.host.oturum.elHareket(yer.x + 1.2 * L, yer.y);
+    o.sim.ilerle(60);
+    const n0 = kayit.length;
+    eliGotur(o, o.host, yer.x + 0.9 * L, yer.y, 0.5 * L);
+    o.sim.ilerle(SN.tepki + 300);
+    kac = kayit.slice(n0).find((x) => x.tip === 'sinek' && x.h === 'kac');
+  }
+  assert.ok(kac, 'yavaş gelen elden kaçmadı');
+  // kaçtıktan sonra el yanında kıpırdamadan durursa karınca ona yürür ve tırmanır
+  o.sim.ilerle(kac.sure + 200);
+  const yer = hm.sinekSimdi(hm.sinek, hm.saat());
+  o.host.oturum.elHareket(yer.x + 1.8 * L, yer.y + 0.4 * L);
+  let kon = null;
+  for (let i = 0; i < 40 && !kon; i++) {
+    o.sim.ilerle(300);
+    kon = kayit.find((x) => x.tip === 'sinek' && x.h === 'kon');
+  }
+  assert.ok(kon, `ele tırmanmadı: ${kayit.filter((x) => x.tip === 'sinek').map((x) => x.h)}`);
+  assert.equal(kon.o, ben);
+  assert.equal(kon.tur, 'karinca');
+  o.sim.ilerle(kon.sure + 300);
+  assert.equal(d.sinek.el, ben);
+  assert.deepEqual(o.misafir.durum.sinek, d.sinek, 'iki ekranda farklı');
+  // yavaş giden el: karınca elde kalır
+  const n1 = kayit.length;
+  const e = hm.elSon(ben);
+  eliGotur(o, o.host, e.x + 0.8 * L, e.y, 0.6 * L);
+  o.sim.ilerle(300);
+  assert.ok(!kayit.slice(n1).some((x) => x.tip === 'sinek'), 'yavaş elden indi');
+  // hızlı oynayan el: karınca iner, yürüyerek uzaklaşır
+  const n2 = kayit.length;
+  eliGotur(o, o.host, e.x - 2 * L, e.y, 6 * L);
+  o.sim.ilerle(300);
+  const in_ = kayit.slice(n2).find((x) => x.tip === 'sinek' && x.h === 'kac');
+  assert.ok(in_, 'hızlı elden inmedi');
+  assert.ok(Math.abs(in_.sure - sureBekle(in_, yb.s, T.kacisHiz)) <= 2, 'iniş yürüyerek değil');
+  assert.ok(!kayit.some((x) => x.tip === 'sinek' && x.h === 'vuruldu'), 'karınca ezildi');
+  ozetlerAyni(o, 'karınca tırmandıktan sonra');
+});

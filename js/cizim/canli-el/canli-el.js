@@ -138,6 +138,7 @@ export class CanliEller {
     this.noktalar.set(oid, {
       sirt: [avuc[0] * 0.55 + orta[0] * 0.45, avuc[1] * 0.55 + orta[1] * 0.45],
       parmak: [(parmak[0] + parmakKok[0]) / 2, (parmak[1] + parmakKok[1]) / 2],
+      uc: ekran('index-finger-tip'),
       ileri: Math.atan2(orta[1] - bilek[1], orta[0] - bilek[0]),
       parmakYon: Math.atan2(parmak[1] - parmakKok[1], parmak[0] - parmakKok[0]),
       an: typeof performance !== 'undefined' ? performance.now() : 0,

@@ -2106,7 +2106,7 @@ export class HostMantik {
     const no = (this.topSayac = (this.topSayac || 0) + 1);
     this.top = { no, x: p.x, y: p.y, a, son: -Infinity, el: new Map() };
     this.olay({ tip: 'top', h: 'gel', no, x: p.x, y: p.y, a, sure: TP.gelSure });
-    this.zamanla(TP.omur, () => this.topGit(no));
+    this.zamanla(TP.omur, () => this.topSureDoldu(no));
   }
 
   topGit(no) {

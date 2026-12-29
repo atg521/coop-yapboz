@@ -5,8 +5,13 @@
 import { AYARLAR } from '../ayarlar.js';
 import { bitisBalonYeri } from './surpriz-balon.js';
 import { balonGorunen } from './balon.js';
+import { yavrularSuresi } from './surpriz-yavru.js';
 
 const SP = AYARLAR.surpriz;
+
+function aralikta(rnd, [a, b]) {
+  return a + rnd() * (b - a);
+}
 
 export const SurprizYontemleri = {
   surprizBas(ad, ek = {}) {
@@ -35,7 +40,11 @@ export const SurprizYontemleri = {
     if (o.tip === 'yapboz') {
       this.surpriz = null;
       this.bitisBalon = null;
+      this.ordekSikSayisi = 0;
+      this.yavruOldu = false;
+      this.topOrdekOldu = false;
     }
+    if (o.tip === 'ordek' && o.h === 'sik') this.yavruDenetle();
     if (o.tip === 'elele') this.kelebeklerBaslat(o);
     if (o.tip === 'eleleBitti' && this.surpriz && this.surpriz.ad === 'kelebekler') this.kelebeklerDagil();
     if (o.tip === 'asama' && o.asama === 'bitti') this.bitisBalonPlanla();
@@ -132,6 +141,57 @@ export const SurprizYontemleri = {
       bb.pat.add(i);
       this.surprizOlay('pat', { i, o: oid });
     }
+  },
+
+  // --- ördeğin yavruları ---
+  yavruDenetle() {
+    const Y = SP.yavrular;
+    const d = this.durum;
+    this.ordekSikSayisi = (this.ordekSikSayisi || 0) + 1;
+    if (!Y || !Y.acik || this.yavruOldu || this.ordekSikSayisi < Y.kac || !d.ordek || d.surpriz || d.asama !== 'oyun') return;
+    const yb = d.yapboz;
+    const s = yb.s;
+    const m = yb.masa;
+    // masanın en yakın yan kenarına doğru yürürler (model yandan görünür: sağa ya da sola)
+    const x0 = d.ordek.x;
+    const y0 = d.ordek.y;
+    const sola = x0 - m.x < m.x + m.w - x0;
+    const sap = Math.round((this.srnd() - 0.5) * 50) / 100;
+    const yon = Math.round(((sola ? Math.PI : 0) + (sola ? -sap : sap)) * 100) / 100;
+    this.yavruOldu = true;
+    const no = this.surprizBas('yavrular', { x0, y0, yon, n: Y.adet, ara: Y.ara, hiz: Y.hiz * s, yol: Y.yol * s });
+    if (no === null) return;
+    this.zamanla(yavrularSuresi({ n: Y.adet, ara: Y.ara, hiz: Y.hiz * s, yol: Y.yol * s }) + 300, () => this.surprizBit(no));
+  },
+
+  // --- kimsenin kullanmadığı top giderken bir lastik ördek ateşler; ördek masada kalır ---
+  topSureDoldu(no) {
+    const d = this.durum;
+    const tp = this.top;
+    const TO = SP.topOrdek;
+    if (!tp || !d.top || d.top.no !== no) return this.topGit(no);
+    if (!TO || !TO.acik || this.topOrdekOldu || tp.son !== -Infinity || d.ordek || d.surpriz || d.asama !== 'oyun' || this.durduMu()) return this.topGit(no);
+    this.topOrdekOldu = true;
+    const yb = d.yapboz;
+    const s = yb.s;
+    const m = yb.masa;
+    // baktığı yöne, birkaç parça boyu ötesine (masanın içinde)
+    const a = tp.a;
+    const ux = tp.x + Math.cos(a) * 0.5 * AYARLAR.top.boy * s;
+    const uy = tp.y + Math.sin(a) * 0.5 * AYARLAR.top.boy * s;
+    const L = TO.uzak * s;
+    const pay = 0.8 * s;
+    const x = Math.min(Math.max(ux + Math.cos(a) * L, m.x + pay), m.x + m.w - pay);
+    const y = Math.min(Math.max(uy + Math.sin(a) * L, m.y + pay), m.y + m.h - pay);
+    this.olay({ tip: 'top', h: 'ordekAt', a, x0: Math.round(ux), y0: Math.round(uy), x: Math.round(x), y: Math.round(y), sure: TO.sure });
+    this.zamanla(TO.sure, () => {
+      if (!this.durum.top || this.durum.top.no !== no) return;
+      // ördek yere iner (düşme görüntüsü yok: uçarak geldi), top gider
+      const on = (this.ordekSayac = (this.ordekSayac || 0) + 1);
+      this.olay({ tip: 'ordek', h: 'dus', x: Math.round(x), y: Math.round(y), no: on, sure: 0 });
+      this.zamanla(aralikta(this.srnd, AYARLAR.ordek.omur), () => this.ordekGit(on));
+      this.topGit(no);
+    });
   },
 
   kelebeklerDagil() {

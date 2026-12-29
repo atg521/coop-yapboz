@@ -124,6 +124,62 @@ if (S === 'bitisBalon') {
   sonuc.iyi = !!g && sonuc.pat.includes(g.i);
 }
 
+if (S === 'yavrular') {
+  await sayfa.evaluate(() => window.__yapboz.oyun.oda.host.ordekGetir(true));
+  await bekle(1200);
+  for (let i = 0; i < 5; i++) {
+    await sayfa.evaluate(() => {
+      const h = window.__yapboz.oyun.oda.host;
+      h.ordekSik(h.durum.oyuncular && Object.keys(h.durum.oyuncular)[0]);
+    });
+    await bekle(450);
+  }
+  // ördeğe yakından bak
+  await sayfa.evaluate(() => {
+    const o = window.__yapboz.oyun;
+    const dk = o.oda.durum.ordek;
+    if (o.gorus && dk) {
+      o.gorus.cx = dk.x;
+      o.gorus.cy = dk.y;
+      o.gorus.zoom = 2.2;
+    }
+  });
+  await bekle(1600);
+  await resim('1-cikti');
+  await bekle(1800);
+  await resim('2-yuruyor');
+  sonuc.surpriz = await sayfa.evaluate(() => window.__yapboz.oyun.oda.durum.surpriz);
+  await bekle(9000);
+  sonuc.sonra = await sayfa.evaluate(() => window.__yapboz.oyun.oda.durum.surpriz);
+  sonuc.iyi = !!sonuc.surpriz && sonuc.surpriz.ad === 'yavrular' && sonuc.sonra === null;
+}
+
+if (S === 'topOrdek') {
+  await sayfa.evaluate(() => window.__yapboz.oyun.oda.host.topGetir(true));
+  await bekle(1500);
+  await sayfa.evaluate(() => {
+    const o = window.__yapboz.oyun;
+    const h = o.oda.host;
+    if (o.gorus && h.durum.top) {
+      o.gorus.cx = h.durum.top.x;
+      o.gorus.cy = h.durum.top.y;
+      o.gorus.zoom = 1.6;
+    }
+  });
+  await bekle(600);
+  await sayfa.evaluate(() => {
+    const h = window.__yapboz.oyun.oda.host;
+    h.topSureDoldu(h.durum.top.no);
+  });
+  await bekle(480);
+  await resim('1-ucuyor');
+  await bekle(1600);
+  await resim('2-indi');
+  sonuc.ordek = await sayfa.evaluate(() => window.__yapboz.oyun.oda.durum.ordek);
+  sonuc.top = await sayfa.evaluate(() => window.__yapboz.oyun.oda.durum.top);
+  sonuc.iyi = !!sonuc.ordek && sonuc.top === null;
+}
+
 sonuc.olaylar = await sayfa.evaluate(() => window.__olay);
 console.log(JSON.stringify({ ...sonuc, hatalar }));
 await kapat();

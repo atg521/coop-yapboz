@@ -125,3 +125,61 @@ test('bitiş balonları: yapboz bitince (tekrardan sonra) yükselir, dokunan el 
   // yeni yapbozda kalmaz
   ozetlerAyni(o, 'balonlardan sonra');
 });
+
+test('yavrular: ördek bir yapbozda birkaç kez sıkılınca bir kez yavrular çıkar, yürüyüp gider', () => {
+  const o = kur(5154, 60);
+  o.sim.ilerle(1500);
+  const hm = o.host.host;
+  hm.srnd = rastgeleUret(11);
+  const d = hm.durum;
+  const kayit = olayKaydi(hm);
+  hm.ordekGetir(true);
+  o.sim.ilerle(1000);
+  const Y = SP.yavrular;
+  for (let i = 0; i < Y.kac - 1; i++) {
+    o.misafir.oturum.istekGonder({ tur: 'ordek', h: 'sik' });
+    o.sim.ilerle(500);
+  }
+  assert.equal(d.surpriz, null, 'erken çıktı');
+  o.misafir.oturum.istekGonder({ tur: 'ordek', h: 'sik' });
+  o.sim.ilerle(500);
+  const bas = kayit.find((x) => x.tip === 'surpriz' && x.ad === 'yavrular' && x.h === 'bas');
+  assert.ok(bas, 'yavrular çıkmadı');
+  assert.equal(bas.n, Y.adet);
+  assert.deepEqual(o.misafir.durum.surpriz, d.surpriz);
+  o.sim.ilerle(20000);
+  assert.equal(d.surpriz, null, 'gitmedi');
+  for (let i = 0; i < 2 * Y.kac; i++) {
+    o.misafir.oturum.istekGonder({ tur: 'ordek', h: 'sik' });
+    o.sim.ilerle(500);
+  }
+  assert.equal(kayit.filter((x) => x.tip === 'surpriz' && x.ad === 'yavrular' && x.h === 'bas').length, 1, 'ikinci kez çıktı');
+  ozetlerAyni(o, 'yavrulardan sonra');
+});
+
+test('kullanılmayan top giderken bir lastik ördek ateşler (yapbozda bir kez); kullanılan top ateşlemez', () => {
+  const o = kur(5155, 60);
+  o.sim.ilerle(1500);
+  const hm = o.host.host;
+  hm.srnd = rastgeleUret(12);
+  const d = hm.durum;
+  const kayit = olayKaydi(hm);
+  hm.topGetir(true);
+  o.sim.ilerle(AYARLAR.top.omur + 500);
+  const at = kayit.find((x) => x.tip === 'top' && x.h === 'ordekAt');
+  assert.ok(at, 'ördek atmadı');
+  o.sim.ilerle(SP.topOrdek.sure + 1500);
+  assert.equal(d.top, null, 'top gitmedi');
+  assert.ok(d.ordek, 'ördek masada değil');
+  assert.equal(d.ordek.x, at.x);
+  assert.deepEqual(o.misafir.durum.ordek, d.ordek);
+  const m = d.yapboz.masa;
+  assert.ok(d.ordek.x > m.x && d.ordek.x < m.x + m.w && d.ordek.y > m.y && d.ordek.y < m.y + m.h, 'ördek masanın dışında');
+  hm.ordekGit();
+  o.sim.ilerle(2000);
+  hm.topGetir(true);
+  o.sim.ilerle(AYARLAR.top.omur + SP.topOrdek.sure + 2000);
+  assert.equal(kayit.filter((x) => x.tip === 'top' && x.h === 'ordekAt').length, 1, 'ikinci kez attı');
+  assert.equal(d.top, null);
+  ozetlerAyni(o, 'top ördekten sonra');
+});

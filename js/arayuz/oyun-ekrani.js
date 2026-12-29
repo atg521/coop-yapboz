@@ -1236,6 +1236,7 @@ export class OyunEkrani {
         }
         if (!this.top) break;
         this.top.olay(o, simdi);
+        if (o.h === 'ordekAt') ses.cal('topAtis', 0.7);
         if (o.h === 'atis') {
           ses.cal('topAtis', 0.8);
           this.yorgunlukBitir([o.g]);
@@ -1692,6 +1693,7 @@ export class OyunEkrani {
         this.balon.golgeCiz(c, kam, d.yapboz.s, simdi, balonSiniri(d.yapboz));
       },
       balonUstCiz: (c) => {
+        if (this.top) this.top.ucanCiz(c, kam, d.yapboz.s, simdi);
         if (this.balon) this.balon.ciz(c, kam, d.yapboz.s, simdi, balonSiniri(d.yapboz));
       },
       ordekCiz: (c) => {

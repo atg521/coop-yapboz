@@ -3,6 +3,7 @@
 // baktığı yöne döndürülür. Gelince belirir, nişan alırken yavaşça döner, ateşleyince bir an geri teper, giderken solar.
 
 import { AYARLAR } from '../ayarlar.js';
+import { ordekTekCiz } from './ordek.js';
 
 const TP = AYARLAR.top;
 let resim = null;
@@ -63,14 +64,34 @@ export class TopGorunumu {
       this.gel = { bas: simdi, sure: o.sure };
       this.git = null;
     } else if (o.h === 'git') this.git = { bas: simdi, sure: o.sure };
-    else if (o.h === 'atis' || o.h === 'el') {
+    else if (o.h === 'ordekAt') {
+      this.hedefA = o.a;
+      this.tepme = { bas: simdi, sure: 260 };
+      this.ucan = { ...o, bas: simdi };
+    } else if (o.h === 'atis' || o.h === 'el') {
       this.hedefA = o.a;
       this.tepme = { bas: simdi, sure: 260 };
     }
   }
 
   bitti(simdi) {
-    return !this.yer || (this.git && simdi - this.git.bas >= this.git.sure);
+    return (!this.yer || (this.git && simdi - this.git.bas >= this.git.sure)) && !this.ucan;
+  }
+
+  // topun ateşlediği lastik ördek havada (ellerin üstünde): kavis çizerek uçar, döner, inince masadaki ördeğe geçer
+  ucanCiz(ctx, kam, s, simdi) {
+    const u = this.ucan;
+    if (!u) return;
+    const t = (simdi - u.bas) / u.sure;
+    if (t >= 1) {
+      this.ucan = null;
+      return;
+    }
+    const L = AYARLAR.ordek.boy * s * kam.k;
+    const x = (u.x0 + (u.x - u.x0) * t) * kam.k + kam.ox;
+    const y = (u.y0 + (u.y - u.y0) * t) * kam.k + kam.oy;
+    const yuk = Math.sin(t * Math.PI) * L * 2.2;
+    ordekTekCiz(ctx, x, y, L * (1 + 0.25 * Math.sin(t * Math.PI)), 1, Math.cos(u.a) < 0, t * Math.PI * 3, yuk);
   }
 
   ciz(ctx, kam, s, simdi) {

@@ -330,6 +330,12 @@ export const AYARLAR = {
     kelebekler: { acik: true, adet: 3, ara: 120000, enCok: 45000, dagilma: 2400 },
     // bitisBalon: yapboz bitince (hızlı tekrar bittikten sonra) adet balon tahtadan yükselir (gecikme aralığı ms,
     // yukselme ms'de yukseklik'e çıkar), omur ms kalır; el değince (yaricap parça boyu) yumuşakça patlar.
+    // yavrular: lastik ördek bir yapbozda kac kez sıkılınca (yapbozda bir kez) adet yavru (boy: ördeğe göre)
+    // ördeğin arkasından çıkar, ara ms arayla, hiz parça/sn ile yol parça boyu yürüyüp masadan gider.
+    yavrular: { acik: true, kac: 5, adet: 3, boy: 0.5, ara: 800, hiz: 0.75, yol: 6 },
+    // topOrdek: hiç kullanılmayan top (yapbozda bir kez) giderken baktığı yöne uzak parça boyu ötesine bir lastik
+    // ördek ateşler (sure ms uçar); ördek inerken öter ve masada her zamanki ördek olarak kalır.
+    topOrdek: { acik: true, uzak: 3.5, sure: 1100 },
     bitisBalon: { acik: true, adet: 5, aralik: 750, yukselme: [2600, 3800], yukseklik: 1.0, omur: 20000, salinim: 18, kayma: [10, 26], yaricap: 0.8, tekrarsizBekle: 3200 },
   },
   ordek: { acik: true, ilk: [90000, 180000], ara: [240000, 420000], omur: [90000, 150000], boy: 0.95, dusSure: 700, sikSure: 380, sikAra: 300, gitSure: 700 },

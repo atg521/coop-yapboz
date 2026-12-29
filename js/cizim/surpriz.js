@@ -5,10 +5,12 @@
 
 import { KelebeklerGorunumu } from './surpriz-kelebek.js';
 import { BitisBalonGorunumu } from './surpriz-balon.js';
+import { YavrularGorunumu } from './surpriz-yavru.js';
 
 const TURLER = {
   kelebekler: KelebeklerGorunumu,
   bitisBalon: BitisBalonGorunumu,
+  yavrular: YavrularGorunumu,
 };
 
 export class SurprizEkrani {

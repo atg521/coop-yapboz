@@ -113,3 +113,23 @@ export class OrdekGorunumu {
     ctx.restore();
   }
 }
+
+// Tek bir ördek karesi (yavrular gibi başka ördekler için). (x, y) ekran px, L boy (px), sola giderken aynalanır
+// (model sağa bakar), egim radyan, dy yukarı sıçrama (px).
+export function ordekTekCiz(ctx, x, y, L, alfa = 1, sola = false, egim = 0, dy = 0) {
+  if (!ordekHazir()) return;
+  const W = bilgi.kareGen;
+  const H = bilgi.kareYuk;
+  const s = L / Math.max(W, H);
+  const k = bilgi.dur;
+  ctx.save();
+  ctx.globalAlpha = alfa * 0.22;
+  ctx.translate(x, y);
+  if (sola) ctx.scale(-1, 1);
+  ctx.drawImage(golge, k * W, 0, W, H, (-W * s) / 2 + L * 0.05, (-H * s) / 2 + L * 0.07, W * s, H * s);
+  ctx.globalAlpha = alfa;
+  ctx.translate(0, -dy);
+  ctx.rotate(egim);
+  ctx.drawImage(resim, k * W, 0, W, H, (-W * s) / 2, (-H * s) / 2, W * s, H * s);
+  ctx.restore();
+}

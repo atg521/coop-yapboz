@@ -25,6 +25,7 @@ export function bosDurum() {
     ordek: null, // { x, y, no }  masadaki lastik ördek
     tekrar: null, // yapboz bitince: hızlı tekrar kaydı (js/cekirdek/tekrar.js)
     balon: null, // { b: { x, y, h, vx, vy, vh }, no }  havadaki balon (son vuruştaki hâli)
+    yapisKullanan: {}, // yer -> bu yapbozda sürdüğü yapıştırıcı sayısı
     sarki: null, // ortak şarkı: { id, no, oynuyor, konum, an } (ortak-sarki.js)
     sira: 0,
   };
@@ -243,6 +244,7 @@ export function olayUygula(d, o) {
       d.ordek = null;
       d.tekrar = null;
       d.balon = null;
+      d.yapisKullanan = {};
       d.gorselHata = null;
       break;
     }
@@ -316,6 +318,20 @@ export function olayUygula(d, o) {
         g.r = false;
       }
       break;
+    case 'yapis': {
+      // yapıştırıcı: sur (g.yz = süren), yapisti (g.yp = eli yapışan), kurtuldu
+      const g = d.gruplar[o.g];
+      if (o.h === 'sur') {
+        const p = d.oyuncular[o.o];
+        if (!d.yapisKullanan) d.yapisKullanan = {};
+        if (p) d.yapisKullanan[p.yer] = (d.yapisKullanan[p.yer] || 0) + 1;
+        if (g) g.yz = o.o;
+      } else if (o.h === 'yapisti' && g) {
+        delete g.yz;
+        g.yp = o.o;
+      } else if (o.h === 'kurtuldu' && g) delete g.yp;
+      break;
+    }
     case 'balon':
       // balon: gel/vur son hâlini yazar; pat: yanındaki gevşek parçalar dağılır; git/pat: masadan kalkar
       if (o.h === 'gel') d.balon = { b: { ...o.b }, no: o.no };
@@ -369,6 +385,7 @@ export function olayUygula(d, o) {
       if (!g) break;
       g.t = null;
       g.t2 = null;
+      delete g.yp;
       g.x = o.x;
       g.y = o.y;
       break;
@@ -425,6 +442,7 @@ export function olayUygula(d, o) {
       if (!g) break;
       g.t = null;
       g.t2 = null;
+      delete g.yp;
       if (o.x !== undefined) {
         g.x = o.x;
         g.y = o.y;
@@ -448,6 +466,7 @@ export function olayUygula(d, o) {
       hedef.t = null;
       hedef.t2 = null;
       hedef.o = o.oturdu;
+      delete hedef.yp;
       // kaplumbağa parçayı bıraktı
       if (o.kargo) delete hedef.k;
       // kaplumbağanın sırtına bırakıldı
@@ -606,7 +625,7 @@ export function durumOzeti(d) {
   for (const k of anahtarlar) {
     const g = d.gruplar[k];
     const konum = g.t === null ? `${g.x},${g.y}` : 'tutuluyor';
-    parcalar.push(`${k}:${konum}:${g.p.join('.')}:${g.t}:${g.t2 || null}:${g.o ? 1 : 0}:${g.r ? 1 : 0}:${g.a || 0}:${g.zr ? g.zr.h : '-'}:${g.s || '-'}:${g.k || '-'}`);
+    parcalar.push(`${k}:${konum}:${g.p.join('.')}:${g.t}:${g.t2 || null}:${g.o ? 1 : 0}:${g.r ? 1 : 0}:${g.a || 0}:${g.zr ? g.zr.h : '-'}:${g.s || '-'}:${g.k || '-'}:${g.yz || '-'}:${g.yp || '-'}`);
   }
   const oyuncular = Object.keys(d.oyuncular)
     .sort()

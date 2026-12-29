@@ -18,6 +18,7 @@ const SN = AYARLAR.sinek;
 const OR = AYARLAR.ordek;
 const TK = AYARLAR.tekrar;
 const BL = AYARLAR.balon;
+const YP = AYARLAR.yapis;
 // masaya gelen canlının türüne göre değerler (kelebek ya da karasinek)
 const sinekTuru = (tur = SN.tur) => (SN.turler && SN.turler[tur]) || { yuru: 0.45, ucus: [260, 600], kacis: [300, 420], gel: 900, git: 900, vurma: SN.vurma, boy: SN.boy };
 const aralikta = (rnd, [a, b]) => a + (b - a) * rnd();
@@ -141,6 +142,7 @@ export class HostMantik {
     switch (o.tip) {
       case 'tutuldu':
         if (agir(d.gruplar[o.g])) this.tasima.set(o.g, { oid: o.o, bas: this.saat(), uyarildi: false });
+        this.yapisDenetle(o);
         break;
       case 'elCekti':
       case 'cekismeSonu':
@@ -151,6 +153,10 @@ export class HostMantik {
         else this.tasima.delete(o.g);
         break;
       case 'tutuldu2':
+        this.tasima.delete(o.g);
+        // yapışık parçayı arkadaşı da tuttu: el kurtulur
+        if (d.gruplar[o.g] && d.gruplar[o.g].yp && d.gruplar[o.g].yp !== o.o) this.olay({ tip: 'yapis', h: 'kurtuldu', g: o.g, o: d.gruplar[o.g].yp, k: o.o });
+        break;
       case 'serbest':
       case 'dusurdu':
       case 'kaydir':
@@ -558,6 +564,8 @@ export class HostMantik {
           return;
         }
         if (g.t !== oid) return;
+        // eline yapışık: bırakamaz (kendi ekranı da bırakmaz)
+        if (g.yp === oid) return;
         this.birakIsle(oid, ist.g, ist.x, ist.y, sonlu(ist.vx) && sonlu(ist.vy) ? { vx: ist.vx, vy: ist.vy } : null);
         break;
       }
@@ -621,6 +629,10 @@ export class HostMantik {
       case 'ordek':
         if (ist.h === 'sik') this.ordekSik(oid);
         break;
+      case 'yapis':
+        // bir parçaya gizlice yapıştırıcı sürdü
+        this.yapisSur(oid, ist.g);
+        break;
       case 'balon':
         // balona basıldı (telefonda dokunuş): eli oradaysa vurur
         if (ist.h === 'vur') this.balonDenetle(oid, null, true);
@@ -683,7 +695,10 @@ export class HostMantik {
 
   tutVer(t) {
     const { oid, ist } = t;
+    // tutma kesinleşmeden bırakılmışsa parça yapışmaz (yapıştırıcı yerinde kalır)
+    this.tutBirakli = !!t.birak;
     this.olay({ tip: 'tutuldu', g: ist.g, o: oid, no: ist.no, ox: yuvarla(ist.ox), oy: yuvarla(ist.oy) });
+    this.tutBirakli = false;
     if (t.birak) this.birakIsle(oid, ist.g, t.birak.x, t.birak.y);
   }
 
@@ -1230,6 +1245,7 @@ export class HostMantik {
   yorgunlukKontrol(gid, oid) {
     const k = this.tasima.get(gid);
     if (!k || k.oid !== oid) return;
+    if (this.durum.gruplar[gid] && this.durum.gruplar[gid].yp === oid) return;
     if (this.bagliSayisi() < 2) {
       k.bas = this.saat();
       return;
@@ -1343,7 +1359,8 @@ export class HostMantik {
       }
       if (!carpabilir || hizEl < E.carpmaHizi * 0.5) continue;
       const korumali = (this.durum.koruma[hedef] || 0) > simdi;
-      if (hizEl >= E.carpmaHizi && gid !== null && !korumali && gid !== benim) {
+      const yapisik = gid !== null && this.durum.gruplar[gid] && this.durum.gruplar[gid].yp === hedef;
+      if (hizEl >= E.carpmaHizi && gid !== null && !korumali && gid !== benim && !yapisik) {
         this.carpmaUygula(oid, hedef, gid, hiz);
         return;
       }
@@ -1995,6 +2012,36 @@ export class HostMantik {
     if (this.ordekSon && simdi - this.ordekSon < OR.sikAra) return;
     this.ordekSon = simdi;
     this.olay({ tip: 'ordek', h: 'sik', o: oid, sure: OR.sikSure });
+  }
+
+  // --- yapıştırıcı ---
+  // oid'in yapıştırıcı hakkı kaldı mı (yerine göre sayılır: yeniden girse de aynı)
+  yapisHakki(oid) {
+    const d = this.durum;
+    const p = d.oyuncular[oid];
+    if (!YP || !YP.acik || !p) return false;
+    return ((d.yapisKullanan || {})[p.yer] || 0) < YP.hak;
+  }
+
+  yapisSur(oid, gid) {
+    const d = this.durum;
+    const g = d.gruplar[gid];
+    if (d.asama !== 'oyun' || this.durduMu() || !g || g.o || g.t !== null || g.s || g.k || g.yz || g.yp || !this.yapisHakki(oid)) return;
+    this.olay({ tip: 'yapis', h: 'sur', g: gid, o: oid });
+  }
+
+  // yapıştırıcılı parçayı süren dışında biri tuttu: eline yapışır
+  yapisDenetle(o) {
+    const g = this.durum.gruplar[o.g];
+    if (!g || !g.yz || g.yz === o.o || this.tutBirakli) return;
+    const no = (this.yapisNo = (this.yapisNo || 0) + 1);
+    this.olay({ tip: 'yapis', h: 'yapisti', g: o.g, o: o.o, a: g.yz });
+    // kimse kurtarmazsa bir süre sonra kendiliğinden kurtulur
+    this.zamanla(YP.enCok, () => {
+      const gg = this.durum.gruplar[o.g];
+      if (no !== this.yapisNo || !gg || gg.yp !== o.o) return;
+      this.olay({ tip: 'yapis', h: 'kurtuldu', g: o.g, o: o.o, k: null });
+    });
   }
 
   // --- balon ---

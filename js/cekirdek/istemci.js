@@ -249,6 +249,9 @@ export class Oturum {
   birak(yer, sakla = false) {
     const t = this.tutma;
     if (!t) return null;
+    // eline yapışık parça bırakılmaz (arkadaşı tutunca kurtulur)
+    const gy = this.durum.gruplar[t.g];
+    if (gy && gy.yp === this.oyuncuId && t.onayli) return null;
     const gr = this.tutmaGorunumu();
     const g0 = this.durum.gruplar[t.g];
     const x = Math.round((yer ? yer.x : this.el.x - gr.ox) * 1000) / 1000;

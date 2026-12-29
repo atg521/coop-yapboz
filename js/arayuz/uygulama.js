@@ -362,6 +362,25 @@ class Oda {
     $('de-kelebek').onclick = kelebek;
     $('de-karinca').onclick = karinca;
     $('de-ordek').onclick = () => this.oda.host && this.oda.host.ordekGetir(true);
+    $('de-yapis').onclick = () => {
+      // ikinci el (deneme) senin elinin yanındaki gevşek bir parçaya yapıştırıcı sürer
+      const h = this.oda.host;
+      const ot = this.oda.oturum;
+      const ikinci = this.deneme && this.deneme.el && this.deneme.el.m && this.deneme.el.m.oturum.oyuncuId;
+      if (!h || !ikinci) return;
+      const d = h.durum;
+      let en = null;
+      for (const [k, g] of Object.entries(d.gruplar)) {
+        if (g.o || g.t !== null || g.s || g.k || g.yz) continue;
+        const c = h.parcaOrtalari(g, g.x, g.y)[0];
+        const l = Math.hypot(c.x - ot.el.x, c.y - ot.el.y);
+        if (!en || l < en.l) en = { k: Number(k), l };
+      }
+      if (en) {
+        h.yapisSur(ikinci, en.k);
+        this.oyun.ipucu(M.denemeYapis, 3000);
+      }
+    };
     $('de-balon').onclick = () => this.oda.host && this.oda.host.balonGetir(true);
     $('de-kaplumbaga').onclick = () => this.oda.host && this.oda.host.sinekGetir(true, 'kaplumbaga');
     $('de-ugur').onclick = () => this.oda.host && this.oda.host.sinekGetir(true, 'ugur');

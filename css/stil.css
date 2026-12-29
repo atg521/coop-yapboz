@@ -513,6 +513,19 @@ dialog form {
   #d-tuslar {
     display: none;
   }
+  /* masa düğmeleri dar ekrana sığmazsa ikinci satıra iner (soldan taşmasın) */
+  .masa-dugmeler {
+    left: 6px;
+    right: 6px;
+    bottom: 8px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 4px;
+  }
+  .masa-dugmeler button {
+    padding: 5px 8px;
+    font-size: 14px;
+  }
 }
 
 /* tek kişilik deneme: ikinci elin düğmeleri (yalnız bu modda görünür) */

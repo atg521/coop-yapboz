@@ -528,6 +528,7 @@ export class OyunEkrani {
       }
       const s = ot.birak(yer, sakla);
       if (s) this.sahne.uste(s.g);
+      else if (ot.tutma && this.oda.durum.gruplar[ot.tutma.g] && this.oda.durum.gruplar[ot.tutma.g].yp === this.ben) this.ipucu(M.yapisBirakamaz, 2200);
     };
     t.addEventListener('pointerup', birak);
     t.addEventListener('pointercancel', birak);
@@ -606,6 +607,11 @@ export class OyunEkrani {
         yaz();
       };
     }
+    if ($('d-yapis')) $('d-yapis').onclick = () => {
+      this.yapisModu = !this.yapisModu;
+      if (this.yapisModu) this.ipucu(M.yapisSec, 3000);
+      this.yapisDugmesi(this.oda.durum);
+    };
     if ($('d-ayir')) $('d-ayir').onclick = () => {
       if (this.oda.durum.asama === 'oyun') this.oda.oturum.istekGonder({ tur: 'ayir' });
     };
@@ -616,12 +622,29 @@ export class OyunEkrani {
     const d = this.oda.durum;
     // hızlı tekrar oynarken masaya basılmaz
     if (this.tekrar) return;
+    // eline yapışık parça var: basış onu taşımaya devam eder (masayı kaydırmaz, başka parça tutmaz)
+    const ty = this.oda.oturum.tutma;
+    if (ty && d.gruplar[ty.g] && d.gruplar[ty.g].yp === this.ben) {
+      this.basis = { id, sx0: sx, sy0: sy, wx0: wx, wy0: wy, g: null, tur: 'tutus' };
+      this.oda.oturum.elHareket(wx, wy);
+      return;
+    }
     // çekişmedeysem her tık sayılır
     if (this.cekismeSayac && performance.now() < this.cekismeSayac.bitis) {
       this.cekismeSayac.sayi++;
       return;
     }
     const oyunda = d.asama === 'oyun' && this.gorselHazirMi();
+    // yapıştırıcı sürme: basılan gevşek parçaya sürülür; boş yere basınca vazgeçilir. Parça tutulmaz.
+    if (this.yapisModu) {
+      this.yapisModu = false;
+      const g = oyunda && !this.oda.oturum.tutma ? this.isabet(wx, wy, false) : null;
+      const gr = g !== null ? d.gruplar[g] : null;
+      if (gr && gr.t === null && !gr.o) this.oda.oturum.istekGonder({ tur: 'yapis', g });
+      else this.ipucu(M.yapisVazgecti, 1800);
+      this.yapisDugmesi(d);
+      return;
+    }
     // balona basıldı: parça tutulmaz, el balona vurur
     if (oyunda && d.balon && this.balon && !this.oda.oturum.tutma) {
       const g = this.balon.gorunen(performance.now(), d.yapboz.s, balonSiniri(d.yapboz));
@@ -1177,6 +1200,19 @@ export class OyunEkrani {
         if (o.neden === 'bulundu' && o.bulan === this.ben) this.ipucu(M.buldun, 2400);
         else if (o.o === this.ben) this.ipucu(o.neden === 'bulundu' ? M.bulundu : M.avucundanDustu, 2400);
         else this.ipucu(M.arkadasindanDustu, 2000);
+        break;
+      case 'yapis':
+        // sürülen yapıştırıcı yalnız sürene söylenir (arkadaşı bilmez)
+        if (o.h === 'sur' && o.o === this.ben) this.ipucu(M.yapisSurdun, 3200);
+        if (o.h === 'yapisti') this.ipucu(o.o === this.ben ? M.yapisti : M.arkadasYapisti, 4000);
+        if (o.h === 'kurtuldu') {
+          if (o.o === this.ben) {
+            this.ipucu(o.k ? M.yapisKurtardi : M.yapisKurtuldu, 2600);
+            // parmak ya da fare basılı değilse parça şimdi bırakılır
+            if (!this.imlecler.size && this.oda.oturum.tutma && this.oda.oturum.tutma.g === o.g) this.oda.oturum.birak();
+          }
+          else if (o.k === this.ben) this.ipucu(M.arkadasiKurtardin, 2600);
+        }
         break;
       case 'balon':
         if (o.h === 'gel') {
@@ -1738,8 +1774,21 @@ export class OyunEkrani {
     this.oda.oturum.istekGonder({ tur: 'yuzuk', yuzuk: v });
   }
 
+  // yapıştırıcı düğmesi: hakkı varken oyunda görünür; sürme seçilince "Parçaya bas" yazar
+  yapisDugmesi(d) {
+    const el = $('d-yapis');
+    if (!el) return;
+    const p = d.oyuncular && d.oyuncular[this.ben];
+    const hak = !!(AYARLAR.yapis.acik && d.asama === 'oyun' && p && ((d.yapisKullanan || {})[p.yer] || 0) < AYARLAR.yapis.hak);
+    if (!hak) this.yapisModu = false;
+    if (el.hidden !== !hak) el.hidden = !hak;
+    const yazi = this.yapisModu ? M.yapisParcayaBas : M.yapisDugme;
+    if (el.textContent !== yazi) el.textContent = yazi;
+  }
+
   // üst çubukta: yerine oturan parça sayısı / toplam
   sayacGuncelle(d) {
+    this.yapisDugmesi(d);
     const el = $('parca-sayac');
     if (!el || !d.yapboz) return;
     let n = 0;

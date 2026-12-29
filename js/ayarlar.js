@@ -297,6 +297,12 @@ export const AYARLAR = {
   },
   // lastik ördek: ara ara masaya düşer (ilk: oyunun başından, ara: gittikten sonra ms); masada omur ms kalır,
   // sonra yavaşça kaybolur. Üstüne basınca sıkılır ve öter (sikAra ms'de bir). boy: parça boyunun katı.
+  // balon (js/cekirdek/balon.js): ilk/ara ms'de bir, iki kişi bağlıyken masaya iner (basH yüksekten). Yükseklik h:
+  // düşüş hızı dusus/sn, vurulunca vurH ile yukarı; ancak h <= vurMax iken ele değer (çizildiği yerin yaricap
+  // parça boyu içinde). Vuruşta balon elin hızının elKat'ı ve elden uzağa itme kadar kayar (en çok enCokHiz parça/sn).
+  // Masaya değerse patlar: patR parça boyu içindeki tek, gevşek parçalar patMesafe parça boyu öteye kayar.
+  // omur ms havada tutulursa uçup gider. boy: masadaki çapı (parça boyu), yükseldikçe buyume kadar büyür.
+  balon: { acik: true, ilk: [150000, 270000], ara: [360000, 540000], omur: 45000, basH: 1.6, dusus: 0.26, tau: 0.55, vurH: 0.95, vurMax: 0.8, yaricap: 0.8, elKat: 0.3, itme: 1.3, tauX: 1.1, enCokHiz: 5, vurAra: 250, patR: 2.4, patMesafe: [1.4, 2.4], patSure: 650, gitSure: 1800, kontrol: 50, boy: 1.4, buyume: 0.35, kaldir: 1.1, basSure: 260 },
   // hızlı tekrar (js/cekirdek/tekrar.js): host her ara ms'de değişeni kaydeder (en çok enCokKare kare, yaklaşık
   // enCokBayt; dolunca kareler birleşir). Bitince bekle ms sonra tekrar sure ms'de oynar (az kareli kısa oyunda
   // kare başına kareBasina ms, en az enAzSure); başta basBekle, sonda sonBekle ms durur.

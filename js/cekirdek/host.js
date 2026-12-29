@@ -3,6 +3,7 @@
 import { olayUygula, birakmaSonucu, hepsiOturdu, yapbozKur, kopya, RENKLER, yuvarla, dondur, grupOrtasi, bosSure, gecenSure, sahipKilidi, sahteGrupMu } from './durum.js';
 import { AYARLAR } from '../ayarlar.js';
 import { TekrarKaydi, grupAnahtari } from './tekrar.js';
+import { balonAn, balonGorunen, balonSiniri } from './balon.js';
 
 const E = AYARLAR.eller;
 const F = AYARLAR.firlatma;
@@ -16,6 +17,7 @@ const SK = AYARLAR.saklama;
 const SN = AYARLAR.sinek;
 const OR = AYARLAR.ordek;
 const TK = AYARLAR.tekrar;
+const BL = AYARLAR.balon;
 // masaya gelen canlının türüne göre değerler (kelebek ya da karasinek)
 const sinekTuru = (tur = SN.tur) => (SN.turler && SN.turler[tur]) || { yuru: 0.45, ucus: [260, 600], kacis: [300, 420], gel: 900, git: 900, vurma: SN.vurma, boy: SN.boy };
 const aralikta = (rnd, [a, b]) => a + (b - a) * rnd();
@@ -80,6 +82,8 @@ export class HostMantik {
     // hızlı tekrar kaydı (sayfa yenilendiyse ya da yarım kalana dönüldüyse kaldığı yerden)
     this.tekrarKaydi = new TekrarKaydi(tekrar);
     this.tekrarNo = 0;
+    this.balon = null; // { b, an, no, gelis, vur: Map oid -> son vuruş }
+    this.balonNo = 0;
     this.rnd = Math.random;
     this.srnd = Math.random; // 3. paket (sinek, saklama): öteki rastgelelerin sırasını bozmasın
   }
@@ -101,6 +105,8 @@ export class HostMantik {
     if (o.tip === 'yapboz') {
       this.tekrarNo++;
       this.tekrarKaydi.sifirla();
+      this.balon = null;
+      this.balonNo++;
     }
     if ((o.tip === 'yapboz' && o.asama === 'oyun') || (o.tip === 'asama' && o.asama === 'oyun' && d.sure && d.sure.basla === null && !d.sure.durdu && !d.sure.bitti)) {
       this.bastirma.clear();
@@ -108,6 +114,7 @@ export class HostMantik {
       this.olay({ tip: 'sure', sure: { ...bosSure(), birikmis: (d.sure && d.sure.birikmis) || 0, basla: Math.round(this.saat()), duvar: Date.now() } });
       this.sinekPlanla(aralikta(this.srnd, SN.ilk));
       this.ordekPlanla(aralikta(this.srnd, OR.ilk));
+      this.balonPlanla(aralikta(this.srnd, BL.ilk));
       this.tekrarPlanla();
       return;
     }
@@ -218,6 +225,9 @@ export class HostMantik {
     if (d.ordek) this.olay({ tip: 'ordek', h: 'git', sure: 0 });
     if (d.asama === 'oyun') this.ordekPlanla(aralikta(this.srnd, OR.ilk));
     if (d.asama === 'oyun') this.tekrarPlanla();
+    // balonun zamanlayıcısı da gitti: masadan kalkar, sonra yine gelir
+    if (d.balon) this.olay({ tip: 'balon', h: 'git', sure: 0 });
+    if (d.asama === 'oyun') this.balonPlanla(aralikta(this.srnd, BL.ilk));
   }
 
   // --- hızlı tekrar: oyun sürerken her TK.ara ms'de bir masanın ve ellerin hâli kayda (değişen kısmı) ---
@@ -610,6 +620,10 @@ export class HostMantik {
         break;
       case 'ordek':
         if (ist.h === 'sik') this.ordekSik(oid);
+        break;
+      case 'balon':
+        // balona basıldı (telefonda dokunuş): eli oradaysa vurur
+        if (ist.h === 'vur') this.balonDenetle(oid, null, true);
         break;
       case 'iste':
         if (d.asama === 'oyun' && d.gruplar[ist.g] && sahipKilidi(d, oid, ist.g)) this.istedi(oid, ist.g);
@@ -1981,6 +1995,156 @@ export class HostMantik {
     if (this.ordekSon && simdi - this.ordekSon < OR.sikAra) return;
     this.ordekSon = simdi;
     this.olay({ tip: 'ordek', h: 'sik', o: oid, sure: OR.sikSure });
+  }
+
+  // --- balon ---
+  balonPlanla(ms) {
+    const no = ++this.balonNo;
+    if (!BL || !BL.acik) return;
+    this.zamanla(ms, () => {
+      if (no !== this.balonNo) return;
+      this.balonGetir();
+    });
+  }
+
+  // iki el de son zamanlarda kıpırdadı mı (kimse yokken balon inip patlamasın)
+  ikisiDeBasinda() {
+    const simdi = this.saat();
+    const ids = Object.entries(this.durum.oyuncular).filter(([, p]) => p.bagli).map(([k]) => k);
+    return ids.length >= 2 && ids.every((k) => {
+      const kp = this.elKipir && this.elKipir.get(k);
+      return kp && simdi - kp.an < 20000;
+    });
+  }
+
+  // masaya bir balon iner: gevşek parçaların arasında bir yerin üstüne (zorla: deneme modunun düğmesi)
+  balonGetir(zorla = false) {
+    const d = this.durum;
+    if (d.balon || this.balon) return;
+    if (!zorla && (!this.sinekUygun() || !this.ikisiDeBasinda())) {
+      this.balonPlanla(30000);
+      return;
+    }
+    const yb = d.yapboz;
+    const m = yb.masa;
+    const pay = 1.2 * yb.s;
+    const ortalar = [];
+    for (const g of Object.values(d.gruplar)) if (!g.o && !g.s && g.t === null && g.p.length === 1) for (const c of this.parcaOrtalari(g, g.x, g.y)) ortalar.push(c);
+    let x;
+    let y;
+    if (ortalar.length) {
+      const c = ortalar[Math.floor(this.srnd() * ortalar.length)];
+      x = c.x + (this.srnd() - 0.5) * yb.s;
+      y = c.y + (this.srnd() - 0.5) * yb.s;
+    } else {
+      x = m.x + m.w / 2;
+      y = m.y + m.h / 2;
+    }
+    x = Math.max(m.x + pay, Math.min(m.x + m.w - pay, x));
+    y = Math.max(m.y + pay, Math.min(m.y + m.h - pay, y));
+    const b = { x: yuvarla(x), y: yuvarla(y), h: BL.basH, vx: 0, vy: 0, vh: -BL.dusus };
+    const no = (this.balonSayac = (this.balonSayac || 0) + 1);
+    this.balon = { b, an: this.saat(), no, gelis: this.saat(), vur: new Map(), temas: new Map(), son: -Infinity };
+    this.olay({ tip: 'balon', h: 'gel', b, no });
+    this.balonAdim(no);
+  }
+
+  balonSimdi() {
+    const bl = this.balon;
+    return balonAn(bl.b, (this.saat() - bl.an) / 1000, balonSiniri(this.durum.yapboz));
+  }
+
+  // her BL.kontrol ms'de: değen el var mı, masaya değdi mi, süresi doldu mu
+  balonAdim(no) {
+    this.zamanla(BL.kontrol, () => {
+      const bl = this.balon;
+      if (!bl || bl.no !== no || this.durum.asama !== 'oyun') return;
+      const p = this.balonSimdi();
+      if (p.h <= 0) return this.balonPat(p);
+      if (this.saat() - bl.gelis > BL.omur && p.h > 0.3) return this.balonGit();
+      if (!this.durduMu()) for (const [oid, pl] of Object.entries(this.durum.oyuncular)) if (pl.bagli) this.balonDenetle(oid, p);
+      this.balonAdim(no);
+    });
+  }
+
+  // oid'in eli balona değiyorsa vurur: balon yukarı fırlar, elin gidişi ve elden uzağa doğru kayar
+  // basti: balona basıldı (dokunuş): el zaten değiyor olsa da vurur
+  balonDenetle(oid, p, basti = false) {
+    const bl = this.balon;
+    if (!bl || this.durduMu()) return;
+    p = p || this.balonSimdi();
+    if (p.h > BL.vurMax || p.h <= 0) return;
+    const simdi = this.saat();
+    const e = this.elSon(oid);
+    if (!e || simdi - e.ts > 400) return;
+    const s = this.durum.yapboz.s;
+    const g = balonGorunen(p, s);
+    const dx = g.x - e.x;
+    const dy = g.y - e.y;
+    const l = Math.hypot(dx, dy);
+    // bir el balona bir kez değer: yeniden vurmak için önce ayrılmalı (eli balonda bekletmek vurmaz)
+    const degiyor = l <= BL.yaricap * s;
+    const once0 = bl.temas.get(oid);
+    bl.temas.set(oid, degiyor);
+    if (!degiyor || (once0 && !basti)) return;
+    if (simdi - (bl.vur.get(oid) ?? -Infinity) < BL.vurAra || simdi - bl.son < BL.vurAra / 2) return;
+    const once = this.elZamaninda(oid, simdi - 120);
+    const hx = once ? ((e.x - once.x) / Math.max(0.03, (e.ts - once.ts) / 1000 || 0.12)) : 0;
+    const hy = once ? ((e.y - once.y) / Math.max(0.03, (e.ts - once.ts) / 1000 || 0.12)) : 0;
+    const a = l > 1e-6 ? Math.atan2(dy, dx) : this.srnd() * Math.PI * 2;
+    let vx = hx * BL.elKat + Math.cos(a) * BL.itme * s;
+    let vy = hy * BL.elKat + Math.sin(a) * BL.itme * s;
+    const v = Math.hypot(vx, vy);
+    const en = BL.enCokHiz * s;
+    if (v > en) {
+      vx *= en / v;
+      vy *= en / v;
+    }
+    const b = { x: yuvarla(p.x), y: yuvarla(p.y), h: Math.round(p.h * 1000) / 1000, vx: yuvarla(vx), vy: yuvarla(vy), vh: BL.vurH };
+    bl.b = b;
+    bl.an = simdi;
+    bl.son = simdi;
+    bl.vur.set(oid, simdi);
+    this.olay({ tip: 'balon', h: 'vur', o: oid, b, sure: BL.basSure });
+  }
+
+  // masaya değdi: patlar; yakındaki tek, gevşek parçalar dağılır (oturmuş ve birleşmiş olanlar yerinde kalır)
+  balonPat(p) {
+    const d = this.durum;
+    const yb = d.yapboz;
+    const s = yb.s;
+    const m = yb.masa;
+    const kaymalar = [];
+    for (const [k, g] of Object.entries(d.gruplar)) {
+      if (g.o || g.t !== null || g.t2 || g.s || g.k || g.p.length !== 1) continue;
+      const c = this.parcaOrtalari(g, g.x, g.y)[0];
+      const dx = c.x - p.x;
+      const dy = c.y - p.y;
+      const l = Math.hypot(dx, dy);
+      if (l > BL.patR * s) continue;
+      const a = l > 1e-6 ? Math.atan2(dy, dx) : this.srnd() * Math.PI * 2;
+      const u = aralikta(this.srnd, BL.patMesafe) * s * (1 - (0.4 * l) / (BL.patR * s));
+      let x = g.x + Math.cos(a) * u;
+      let y = g.y + Math.sin(a) * u;
+      // parçanın ortası masada kalsın
+      const cx = Math.max(m.x + 0.5 * s, Math.min(m.x + m.w - 0.5 * s, c.x + (x - g.x)));
+      const cy = Math.max(m.y + 0.5 * s, Math.min(m.y + m.h - 0.5 * s, c.y + (y - g.y)));
+      x = g.x + (cx - c.x);
+      y = g.y + (cy - c.y);
+      kaymalar.push({ g: Number(k), x: yuvarla(x), y: yuvarla(y) });
+    }
+    this.balon = null;
+    this.olay({ tip: 'balon', h: 'pat', x: yuvarla(p.x), y: yuvarla(p.y), kaymalar, sure: BL.patSure });
+    this.balonPlanla(aralikta(this.srnd, BL.ara));
+  }
+
+  // uzun süre havada tutuldu: uçup gider
+  balonGit() {
+    if (!this.balon && !this.durum.balon) return;
+    const p = this.balon ? this.balonSimdi() : null;
+    this.balon = null;
+    this.olay({ tip: 'balon', h: 'git', b: p ? { x: yuvarla(p.x), y: yuvarla(p.y), h: Math.round(p.h * 1000) / 1000, vx: 0, vy: 0, vh: 0 } : undefined, sure: BL.gitSure });
+    this.balonPlanla(aralikta(this.srnd, BL.ara));
   }
 
   // sineğin gelebileceği an mı: oyun sürüyor, iki kişi bağlı, yapbozun sonu değil

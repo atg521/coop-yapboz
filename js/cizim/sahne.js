@@ -462,6 +462,7 @@ export class Sahne {
     }
     // sinek: parçaların üstünde, ellerin altında
     if (o.ordekCiz) o.ordekCiz(ctx);
+    if (o.balonAltCiz) o.balonAltCiz(ctx);
     if (o.sinekCiz) o.sinekCiz(ctx);
     // sırttaki parça küçülür (kaplumbağa altında görünsün); bırakınca yavaşça eski boyuna döner
     const K = AYARLAR.sinek.kargo;
@@ -504,6 +505,8 @@ export class Sahne {
     this.elleriCiz(ctx, o, dt);
     // ele konan ya da havadaki kelebek: ellerin üstünde
     if (o.sinekUstCiz) o.sinekUstCiz(ctx, (oid) => this.elNokta(oid, o));
+    // balon havada: ellerin de üstünde
+    if (o.balonUstCiz) o.balonUstCiz(ctx);
   }
 
   // ele konan kelebek için elin bu karede çizildiği noktalar (ekran px)

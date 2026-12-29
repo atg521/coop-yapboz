@@ -16,6 +16,8 @@ import { KelebekGorunumu } from '../cizim/kelebek.js';
 import { KarincaGorunumu, UgurGorunumu, KaplumbagaGorunumu } from '../cizim/karinca.js';
 import { OrdekGorunumu } from '../cizim/ordek.js';
 import { TekrarOynatici } from '../cekirdek/tekrar.js';
+import { BalonGorunumu } from '../cizim/balon.js';
+import { balonSiniri } from '../cekirdek/balon.js';
 import { ses } from '../ses/ses.js';
 import { SarkiPaneli } from './ortak-sarki.js';
 
@@ -620,6 +622,14 @@ export class OyunEkrani {
       return;
     }
     const oyunda = d.asama === 'oyun' && this.gorselHazirMi();
+    // balona basıldı: parça tutulmaz, el balona vurur
+    if (oyunda && d.balon && this.balon && !this.oda.oturum.tutma) {
+      const g = this.balon.gorunen(performance.now(), d.yapboz.s, balonSiniri(d.yapboz));
+      if (Math.hypot(wx - g.x, wy - g.y) < g.r) {
+        this.oda.oturum.istekGonder({ tur: 'balon', h: 'vur' });
+        return;
+      }
+    }
     // lastik ördeğe basıldı: parça tutulmaz, ördek öter
     if (oyunda && d.ordek && this.ordek && !this.oda.oturum.tutma && Math.hypot(wx - d.ordek.x, wy - d.ordek.y) < this.ordek.yaricap(d.yapboz.s)) {
       this.oda.oturum.istekGonder({ tur: 'ordek', h: 'sik' });
@@ -873,6 +883,7 @@ export class OyunEkrani {
       this.bittiAn = undefined;
       this.yorgunlar.clear();
       this.sinek = null;
+      this.balon = null;
     }
     const ust = (oid, poz, sure) => this.pozUst.set(oid, { poz, bitis: simdi + sure });
     if (o.tip === 'asama' && o.asama === 'bitti') this.bittiAn = simdi;
@@ -1166,6 +1177,24 @@ export class OyunEkrani {
         if (o.neden === 'bulundu' && o.bulan === this.ben) this.ipucu(M.buldun, 2400);
         else if (o.o === this.ben) this.ipucu(o.neden === 'bulundu' ? M.bulundu : M.avucundanDustu, 2400);
         else this.ipucu(M.arkadasindanDustu, 2000);
+        break;
+      case 'balon':
+        if (o.h === 'gel') {
+          this.balon = new BalonGorunumu();
+          this.birKez('balon', M.balonGeldi, 3600);
+        }
+        if (!this.balon) break;
+        this.balon.olay(o, simdi);
+        if (o.h === 'vur') ses.cal('balonVur', 0.7);
+        if (o.h === 'pat') {
+          ses.cal('balonPat', 0.8);
+          this.ipucu(o.kaymalar && o.kaymalar.length ? M.balonPatladi : M.balonPatladiBos, 2400);
+          for (const k of o.kaymalar || []) {
+            this.sahne.uste(k.g);
+            this.sahne.kaydir(k.g, o.sure, simdi);
+          }
+        }
+        if (o.h === 'git' && o.sure) this.ipucu(M.balonGitti, 2400);
         break;
       case 'ordek':
         if (o.h === 'dus') {
@@ -1532,6 +1561,17 @@ export class OyunEkrani {
         // sırta konduğu an (küçülme için)
         if (!this.kargoBas || this.kargoBas.g !== gid) this.kargoBas = { g: gid, an: simdi };
         return { x: sc.x - rx, y: sc.y - ry, t: simdi - this.kargoBas.an };
+      },
+      balonAltCiz: (c) => {
+        if (!this.balon) return;
+        if (this.balon.bitti(simdi) && !d.balon) {
+          this.balon = null;
+          return;
+        }
+        this.balon.golgeCiz(c, kam, d.yapboz.s, simdi, balonSiniri(d.yapboz));
+      },
+      balonUstCiz: (c) => {
+        if (this.balon) this.balon.ciz(c, kam, d.yapboz.s, simdi, balonSiniri(d.yapboz));
       },
       ordekCiz: (c) => {
         if (!this.ordek) return;

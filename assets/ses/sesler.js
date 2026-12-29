@@ -49,6 +49,17 @@ export default {
     { ad: 'Karışık', duzey: 0.32, dosyalar: n('bart-ordek', 1, 2, 3, 5) },
     SESSIZ,
   ],
+  // balona el vurunca: yumuşak bir vuruş, kısık
+  balonVur: [
+    { ad: 'Yumuşak vuruş', duzey: K * 0.8, dosyalar: [0, 1, 2, 3, 4].map((i) => `kenney-impactSoft_medium_00${i}.mp3`) },
+    SESSIZ,
+  ],
+  // balon masaya değip patlayınca: ağızla yapılmış yumuşak "pop" kayıtları (sert patlama kaydı değil)
+  balonPat: [
+    { ad: 'Yumuşak patlama', duzey: D * 0.8, dosyalar: n('wubitog-pop', 1, 2, 3) },
+    { ad: 'Tek patlama', duzey: D * 0.8, dosyalar: ['wubitog-pop-1.mp3'] },
+    SESSIZ,
+  ],
   // beşlik (şu an kapalı)
   alkis: [{ ad: 'Deri', duzey: K, dosyalar: ['kenney-handleSmallLeather.mp3', 'kenney-dropLeather.mp3'] }],
   // boş el öbür ele yavaşça değince (dürtme), kayan parça elde durunca (fırlatmayı durdurma). İlki oyunda çalar:

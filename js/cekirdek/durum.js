@@ -24,6 +24,7 @@ export function bosDurum() {
     sinek: null, // { x, y }  masadaki sinek (görüntü)
     ordek: null, // { x, y, no }  masadaki lastik ördek
     tekrar: null, // yapboz bitince: hızlı tekrar kaydı (js/cekirdek/tekrar.js)
+    balon: null, // { b: { x, y, h, vx, vy, vh }, no }  havadaki balon (son vuruştaki hâli)
     sarki: null, // ortak şarkı: { id, no, oynuyor, konum, an } (ortak-sarki.js)
     sira: 0,
   };
@@ -241,6 +242,7 @@ export function olayUygula(d, o) {
       d.sinek = null;
       d.ordek = null;
       d.tekrar = null;
+      d.balon = null;
       d.gorselHata = null;
       break;
     }
@@ -312,6 +314,20 @@ export function olayUygula(d, o) {
         g.a = 0;
         g.o = true;
         g.r = false;
+      }
+      break;
+    case 'balon':
+      // balon: gel/vur son hâlini yazar; pat: yanındaki gevşek parçalar dağılır; git/pat: masadan kalkar
+      if (o.h === 'gel') d.balon = { b: { ...o.b }, no: o.no };
+      else if (o.h === 'vur' && d.balon) d.balon = { ...d.balon, b: { ...o.b } };
+      else if (o.h === 'pat' || o.h === 'git') {
+        d.balon = null;
+        for (const k of o.kaymalar || []) {
+          const g = d.gruplar[k.g];
+          if (!g || g.t !== null || g.o || g.s) continue;
+          g.x = k.x;
+          g.y = k.y;
+        }
       }
       break;
     case 'tekrar':

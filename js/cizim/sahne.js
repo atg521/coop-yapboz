@@ -461,6 +461,7 @@ export class Sahne {
       }
     }
     // sinek: parçaların üstünde, ellerin altında
+    if (o.muzCiz) o.muzCiz(ctx);
     if (o.ordekCiz) o.ordekCiz(ctx);
     if (o.balonAltCiz) o.balonAltCiz(ctx);
     if (o.sinekCiz) o.sinekCiz(ctx);

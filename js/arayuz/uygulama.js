@@ -362,6 +362,15 @@ class Oda {
     $('de-kelebek').onclick = kelebek;
     $('de-karinca').onclick = karinca;
     $('de-ordek').onclick = () => this.oda.host && this.oda.host.ordekGetir(true);
+    $('de-muz').onclick = () => {
+      // ikinci el (deneme) senin elinin yanına bir muz kabuğu koyar
+      const h = this.oda.host;
+      const ot = this.oda.oturum;
+      const ikinci = this.deneme && this.deneme.el && this.deneme.el.m && this.deneme.el.m.oturum.oyuncuId;
+      if (!h || !ikinci || !h.durum.yapboz) return;
+      h.muzKoy(ikinci, ot.el.x + 1.8 * h.durum.yapboz.s, ot.el.y);
+      this.oyun.ipucu(M.denemeMuz, 3200);
+    };
     $('de-yapis').onclick = () => {
       // ikinci el (deneme) senin elinin yanındaki gevşek bir parçaya yapıştırıcı sürer
       const h = this.oda.host;

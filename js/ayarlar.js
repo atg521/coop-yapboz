@@ -307,6 +307,11 @@ export const AYARLAR = {
   // yapışır, bırakamaz. Sürenin kendisi tutarsa yapışmaz. Arkadaşı (sürmüş olan) parçayı ikinci el olarak tutunca
   // kurtulur; kimse kurtarmazsa enCok ms sonra kendiliğinden kurtulur.
   yapis: { acik: true, hak: 1, enCok: 25000 },
+  // muz kabuğu: her oyuncu bir yapbozda hak kez masaya bir kabuk koyar. Arkadaşı elinde parçayla kabuğun
+  // (yaricap parça boyu) üstünden en az hizEsik parça boyu/sn hızla geçerse el kayar: parça elinden kaçar,
+  // elin gittiği yöne yol parça boyu kayar; kabuk gider. Boş el, iki elle ya da yapışık tutulan parça kaymaz.
+  // boy: masadaki uzunluğu (parça boyu).
+  muz: { acik: true, hak: 1, yaricap: 0.6, hizEsik: 1.2, yol: [1.6, 2.6], sure: 760, boy: 1.6 },
   // hızlı tekrar (js/cekirdek/tekrar.js): host her ara ms'de değişeni kaydeder (en çok enCokKare kare, yaklaşık
   // enCokBayt; dolunca kareler birleşir). Bitince bekle ms sonra tekrar sure ms'de oynar (az kareli kısa oyunda
   // kare başına kareBasina ms, en az enAzSure); başta basBekle, sonda sonBekle ms durur.

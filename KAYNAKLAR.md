@@ -116,6 +116,10 @@ ARASTIRMA.md'de linkleriyle. Kod kopyalanmadı (Puzz GPL, diğerlerinin lisansı
 - `assets/ses/kenney-impactSoft_medium_000.mp3`, `kenney-impactSoft_medium_001.mp3`, `kenney-impactSoft_medium_002.mp3`, `kenney-impactSoft_medium_003.mp3`, `kenney-impactSoft_medium_004.mp3`: Kenney, "Impact Sounds" (https://kenney.nl/assets/impact-sounds, CC0), yukarıdaki npm `game-sound-effects` 0.2.6 paketinden olduğu gibi.
 - Bakılıp alınmayanlar (29 Aralık): "War on Water" pop kayıtları (çok kısa, tık gibi), "Various Sound Effects" pop.wav (uzun, oyun sesi gibi), "bubbles pop" (çok kısa). Ses dosyası olarak sert, gerçek balon patlaması kaydı bilerek alınmadı (kulağı tırmalar).
 
+## Muz kabuğu
+- `assets/canli/muz.png`, `muz.json`: Teh_Bucket, "Banana" (https://opengameart.org/content/banana-1) modelindeki `banana_peel` nesnesi (soyulmuş muzun kabuğu; içindeki muz basılmadı). Yalnız CC0 girişleri tutan zuujis-cc0/opengameart-3d-art-23 aynasından `banana-1/banana.blend` alındı (OpenGameArt'ta CC0). `araclar/muz-bas.py` ile Blender'da masaya neredeyse yukarıdan tek kare basıldı; biçim ve malzeme modelin kendisi.
+- Bakılıp alınmayan (29 Aralık): Kenney "Toy Car Kit" içindeki `item-banana` (CC0) çok köşeli, öbür modellerin yanında kaba duruyor.
+
 ## Bakılıp konmayanlar (25 Aralık)
 - Kedi: Quaternius "Animal Pack Vol.2" kedisi (CC0; nrknithin/html-anime deposundaki kopyası) yukarıdan bakınca bacaksız gri bir çubuk gibi görünüyor, eğik bakınca da kaba köşeli. Drummyfish "Simple Cat" (CC0) dokusu bozuk. "Cat pilot" (gözlüklü, başlıklı), "Toon cat humanoid" (insan gibi ayakta) şaka gibi duruyor. Hiçbiri konmadı.
 - Arı: MarshReaper "Bee" (CC0) ve Quaternius arısı (CC0) çizgi film karakteri (yüz, kol, diş). Eşekarısı modelleri (MikeMoon, Gary Monsey; CC0) ya hareketsiz ya köşeli, üstelik masaya gelen eşekarısı korkutucu. miziziziz "Butterfly mesh" iki dörtgenlik, çok kaba. Konmadı.

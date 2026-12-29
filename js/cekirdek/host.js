@@ -19,6 +19,7 @@ const OR = AYARLAR.ordek;
 const TK = AYARLAR.tekrar;
 const BL = AYARLAR.balon;
 const YP = AYARLAR.yapis;
+const MZ = AYARLAR.muz;
 // masaya gelen canlının türüne göre değerler (kelebek ya da karasinek)
 const sinekTuru = (tur = SN.tur) => (SN.turler && SN.turler[tur]) || { yuru: 0.45, ucus: [260, 600], kacis: [300, 420], gel: 900, git: 900, vurma: SN.vurma, boy: SN.boy };
 const aralikta = (rnd, [a, b]) => a + (b - a) * rnd();
@@ -629,6 +630,10 @@ export class HostMantik {
       case 'ordek':
         if (ist.h === 'sik') this.ordekSik(oid);
         break;
+      case 'muz':
+        // masaya muz kabuğu koydu
+        this.muzKoy(oid, ist.x, ist.y);
+        break;
       case 'yapis':
         // bir parçaya gizlice yapıştırıcı sürdü
         this.yapisSur(oid, ist.g);
@@ -1198,6 +1203,7 @@ export class HostMantik {
       if (gid === null && this.elPoz.get(oid) === 'supuren') this.supurIsle(oid, once, son);
       this.sallamaKontrol(oid, once, son);
       this.sinekElKontrol(oid, once, son);
+      this.muzKontrol(oid, once, son);
     }
     if (this.durum.asama === 'oyun') this.eleleKontrol(oid);
   }
@@ -2042,6 +2048,60 @@ export class HostMantik {
       if (no !== this.yapisNo || !gg || gg.yp !== o.o) return;
       this.olay({ tip: 'yapis', h: 'kurtuldu', g: o.g, o: o.o, k: null });
     });
+  }
+
+  // --- muz kabuğu ---
+  muzHakki(oid) {
+    const d = this.durum;
+    const p = d.oyuncular[oid];
+    if (!MZ || !MZ.acik || !p) return false;
+    return ((d.muzKullanan || {})[p.yer] || 0) < MZ.hak;
+  }
+
+  muzKoy(oid, x, y) {
+    const d = this.durum;
+    if (d.asama !== 'oyun' || this.durduMu() || !sonlu(x) || !sonlu(y) || !this.muzHakki(oid)) return;
+    const m = d.yapboz.masa;
+    const p = 0.5 * d.yapboz.s;
+    if (x < m.x + p || y < m.y + p || x > m.x + m.w - p || y > m.y + m.h - p) return;
+    const no = (this.muzSayac = (this.muzSayac || 0) + 1);
+    this.olay({ tip: 'muz', h: 'koy', no, o: oid, x: yuvarla(x), y: yuvarla(y), a: Math.round(this.srnd() * 628) / 100 });
+  }
+
+  // elin son yolu (once -> son) bir kabuğun üstünden geçti mi: elinde parça varsa kayar
+  muzKontrol(oid, once, son) {
+    const d = this.durum;
+    if (!d.muzlar || d.asama !== 'oyun') return;
+    const ks = Object.entries(d.muzlar);
+    if (!ks.length) return;
+    const gid = this.tuttugu(oid);
+    if (gid === null) return;
+    const g = d.gruplar[gid];
+    if (!g || g.t2 !== null || g.yp || g.t !== oid) return;
+    const s = d.yapboz.s;
+    const dt = Math.max(1, son.ts - once.ts) / 1000;
+    const vx = (son.x - once.x) / dt;
+    const vy = (son.y - once.y) / dt;
+    const v = Math.hypot(vx, vy);
+    if (v < MZ.hizEsik * s) return;
+    for (const [no, k] of ks) {
+      if (k.o === oid) continue; // koyan kendi kabuğuna basmaz
+      // kabuğun elin yoluna uzaklığı
+      const ux = son.x - once.x;
+      const uy = son.y - once.y;
+      const l2 = ux * ux + uy * uy || 1;
+      const t = Math.max(0, Math.min(1, ((k.x - once.x) * ux + (k.y - once.y) * uy) / l2));
+      const l = Math.hypot(once.x + ux * t - k.x, once.y + uy * t - k.y);
+      if (l > MZ.yaricap * s) continue;
+      // parça elden kaçar: tutulduğu yerden, elin gidişi yönünde kayar
+      const x0 = son.x - g.ox;
+      const y0 = son.y - g.oy;
+      const yol = aralikta(this.srnd, MZ.yol) * s;
+      const hedef = this.kaymaSonu(g, x0, y0, vx / v, vy / v, yol);
+      this.tasima.delete(gid);
+      this.olay({ tip: 'muz', h: 'kaydi', no: Number(no), o: oid, g: gid, x0: yuvarla(x0), y0: yuvarla(y0), x: hedef.x, y: hedef.y, sure: MZ.sure, don: this.srnd() < 0.5 ? -1 : 1, k: { x: k.x, y: k.y, a: k.a } });
+      return;
+    }
   }
 
   // --- balon ---

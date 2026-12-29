@@ -26,6 +26,8 @@ export function bosDurum() {
     tekrar: null, // yapboz bitince: hızlı tekrar kaydı (js/cekirdek/tekrar.js)
     balon: null, // { b: { x, y, h, vx, vy, vh }, no }  havadaki balon (son vuruştaki hâli)
     yapisKullanan: {}, // yer -> bu yapbozda sürdüğü yapıştırıcı sayısı
+    muzlar: {}, // no -> { x, y, a, o }  masadaki muz kabukları
+    muzKullanan: {}, // yer -> bu yapbozda koyduğu muz kabuğu sayısı
     sarki: null, // ortak şarkı: { id, no, oynuyor, konum, an } (ortak-sarki.js)
     sira: 0,
   };
@@ -245,6 +247,8 @@ export function olayUygula(d, o) {
       d.tekrar = null;
       d.balon = null;
       d.yapisKullanan = {};
+      d.muzlar = {};
+      d.muzKullanan = {};
       d.gorselHata = null;
       break;
     }
@@ -318,6 +322,26 @@ export function olayUygula(d, o) {
         g.r = false;
       }
       break;
+    case 'muz': {
+      // muz kabuğu: koy (masaya), kaydi (elinde parçayla üstünden geçen elin parçası kaçtı, kabuk gitti)
+      if (!d.muzlar) d.muzlar = {};
+      if (o.h === 'koy') {
+        d.muzlar[o.no] = { x: o.x, y: o.y, a: o.a, o: o.o };
+        const p = d.oyuncular[o.o];
+        if (!d.muzKullanan) d.muzKullanan = {};
+        if (p) d.muzKullanan[p.yer] = (d.muzKullanan[p.yer] || 0) + 1;
+      } else if (o.h === 'kaydi') {
+        delete d.muzlar[o.no];
+        const g = d.gruplar[o.g];
+        if (g) {
+          g.t = null;
+          g.t2 = null;
+          g.x = o.x;
+          g.y = o.y;
+        }
+      }
+      break;
+    }
     case 'yapis': {
       // yapıştırıcı: sur (g.yz = süren), yapisti (g.yp = eli yapışan), kurtuldu
       const g = d.gruplar[o.g];

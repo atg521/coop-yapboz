@@ -17,6 +17,7 @@ import { KarincaGorunumu, UgurGorunumu, KaplumbagaGorunumu } from '../cizim/kari
 import { OrdekGorunumu } from '../cizim/ordek.js';
 import { TekrarOynatici } from '../cekirdek/tekrar.js';
 import { BalonGorunumu } from '../cizim/balon.js';
+import { MuzGorunumu } from '../cizim/muz.js';
 import { balonSiniri } from '../cekirdek/balon.js';
 import { ses } from '../ses/ses.js';
 import { SarkiPaneli } from './ortak-sarki.js';
@@ -82,6 +83,7 @@ export class OyunEkrani {
     this.yorgunlar = new Map(); // oid -> {g, bas, kalan}  ağır kısmı tek başına taşıyan yorgun el
     this.supuruyor = false; // sağ tuşla boş yeri sürükleyip avuçla parça itiyorum
     this.sinek = null; // SinekGorunumu
+    this.muz = new MuzGorunumu();
     this.denetim = document.createElement('canvas').getContext('2d'); // isPointInPath için
     this.patlar = []; // çarpma anındaki "şap" çizgileri: {x, y, dx, dy, bas, guc}
     this.temasBekleyen = []; // ekranda eller değince oynayacak etkiler (çarpma, beşlik, dürtme, sinek)
@@ -607,7 +609,14 @@ export class OyunEkrani {
         yaz();
       };
     }
+    if ($('d-muz')) $('d-muz').onclick = () => {
+      this.muzModu = !this.muzModu;
+      this.yapisModu = false;
+      if (this.muzModu) this.ipucu(M.muzSec, 3000);
+      this.yapisDugmesi(this.oda.durum);
+    };
     if ($('d-yapis')) $('d-yapis').onclick = () => {
+      this.muzModu = false;
       this.yapisModu = !this.yapisModu;
       if (this.yapisModu) this.ipucu(M.yapisSec, 3000);
       this.yapisDugmesi(this.oda.durum);
@@ -635,6 +644,13 @@ export class OyunEkrani {
       return;
     }
     const oyunda = d.asama === 'oyun' && this.gorselHazirMi();
+    // muz kabuğu koyma: basılan yere konur. Parça tutulmaz.
+    if (this.muzModu) {
+      this.muzModu = false;
+      if (oyunda && !this.oda.oturum.tutma) this.oda.oturum.istekGonder({ tur: 'muz', x: wx, y: wy });
+      this.yapisDugmesi(d);
+      return;
+    }
     // yapıştırıcı sürme: basılan gevşek parçaya sürülür; boş yere basınca vazgeçilir. Parça tutulmaz.
     if (this.yapisModu) {
       this.yapisModu = false;
@@ -1201,6 +1217,18 @@ export class OyunEkrani {
         else if (o.o === this.ben) this.ipucu(o.neden === 'bulundu' ? M.bulundu : M.avucundanDustu, 2400);
         else this.ipucu(M.arkadasindanDustu, 2000);
         break;
+      case 'muz':
+        this.muz.olay(o, simdi);
+        if (o.h === 'koy') this.ipucu(o.o === this.ben ? M.muzKoydun : M.arkadasMuzKoydu, 3200);
+        if (o.h === 'kaydi') {
+          this.yorgunlukBitir([o.g]);
+          this.sahne.uste(o.g);
+          this.sahne.kaydir(o.g, o.sure, simdi);
+          this.sahne.zipla(o.g, o.sure * 0.8, simdi);
+          this.sahne.dondurerekAt(o.g, o.sure, o.don || 1, simdi);
+          this.ipucu(o.o === this.ben ? M.muzaBastin : M.arkadasMuzaBasti, 2800);
+        }
+        break;
       case 'yapis':
         // sürülen yapıştırıcı yalnız sürene söylenir (arkadaşı bilmez)
         if (o.h === 'sur' && o.o === this.ben) this.ipucu(M.yapisSurdun, 3200);
@@ -1598,6 +1626,7 @@ export class OyunEkrani {
         if (!this.kargoBas || this.kargoBas.g !== gid) this.kargoBas = { g: gid, an: simdi };
         return { x: sc.x - rx, y: sc.y - ry, t: simdi - this.kargoBas.an };
       },
+      muzCiz: (c) => this.muz.ciz(c, kam, d, simdi),
       balonAltCiz: (c) => {
         if (!this.balon) return;
         if (this.balon.bitti(simdi) && !d.balon) {
@@ -1784,6 +1813,14 @@ export class OyunEkrani {
     if (el.hidden !== !hak) el.hidden = !hak;
     const yazi = this.yapisModu ? M.yapisParcayaBas : M.yapisDugme;
     if (el.textContent !== yazi) el.textContent = yazi;
+    // muz kabuğu düğmesi de aynı kurala göre
+    const mz = $('d-muz');
+    if (!mz) return;
+    const mhak = !!(AYARLAR.muz.acik && d.asama === 'oyun' && p && ((d.muzKullanan || {})[p.yer] || 0) < AYARLAR.muz.hak);
+    if (!mhak) this.muzModu = false;
+    if (mz.hidden !== !mhak) mz.hidden = !mhak;
+    const myazi = this.muzModu ? M.muzYereBas : M.muzDugme;
+    if (mz.textContent !== myazi) mz.textContent = myazi;
   }
 
   // üst çubukta: yerine oturan parça sayısı / toplam

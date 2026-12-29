@@ -401,7 +401,7 @@ test('sinek: gelir, kısa uçar ve yürür; el yaklaşınca kaçar, çok hızlı
   // kendiliğinden erken gelmez
   o.sim.ilerle(SN.ilk[0] - 5000);
   assert.ok(!kayit.some((x) => x.tip === 'sinek'), 'erken geldi');
-  hm.sinekGetir();
+  hm.sinekGetir(true); // ördek masada olabilir: aynı anda bir tane kuralını bu test sınamıyor
   o.sim.ilerle(8000);
   const s1 = kayit.filter((x) => x.tip === 'sinek');
   assert.ok(s1.length >= 3 && s1[0].h === 'gel', `sinek hareket etmedi: ${s1.map((x) => x.h)}`);
@@ -451,7 +451,7 @@ test('sinek: gelir, kısa uçar ve yürür; el yaklaşınca kaçar, çok hızlı
   assert.equal(d.sinek, null);
   assert.equal(o.misafir.durum.sinek, null);
   // yeniden gelir, durdurunca gider
-  hm.sinekGetir();
+  hm.sinekGetir(true);
   o.sim.ilerle(1500);
   assert.ok(d.sinek);
   o.host.oturum.istekGonder({ tur: 'durdur' });
@@ -460,7 +460,7 @@ test('sinek: gelir, kısa uçar ve yürür; el yaklaşınca kaçar, çok hızlı
   o.host.oturum.istekGonder({ tur: 'devam' });
   o.sim.ilerle(800);
   // ömrü dolunca kendiliğinden gider
-  hm.sinekGetir();
+  hm.sinekGetir(true);
   o.sim.ilerle(SN.omur[1] + 6000);
   assert.equal(d.sinek, null, 'ömrü dolunca gitmedi');
   ozetlerAyni(o, 'sinekten sonra');

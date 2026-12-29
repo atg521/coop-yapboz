@@ -321,6 +321,17 @@ export const AYARLAR = {
   // enCokBayt; dolunca kareler birleşir). Bitince bekle ms sonra tekrar sure ms'de oynar (az kareli kısa oyunda
   // kare başına kareBasina ms, en az enAzSure); başta basBekle, sonda sonBekle ms durur.
   tekrar: { acik: true, ara: 1000, enCokKare: 600, enCokBayt: 200000, esik: 1, elEsik: 6, bekle: 4000, sure: 20000, enAzSure: 5000, kareBasina: 300, basBekle: 700, sonBekle: 1500, elYumusak: 90 },
+  // kendiliğinden gelenler (hayvanlar, ördek, balon, top, sürprizler): masada aynı anda en çok biri olur; biri
+  // gidince yenisi en az bosluk ms bekler; sırası gelen dolu masaya denk gelirse bekle ms sonra yeniden dener.
+  kendiliginden: { bosluk: 90000, bekle: 45000 },
+  // sürprizler (oyunda yazıyla söylenmez). kelebekler: el ele tutuşunca adet kelebek iki elin çevresinde uçar
+  // (en az ara ms'de bir, masada başka bir şey yokken); eller ayrılınca ya da enCok ms sonra dağılma ms'de gider.
+  surpriz: {
+    kelebekler: { acik: true, adet: 3, ara: 120000, enCok: 45000, dagilma: 2400 },
+    // bitisBalon: yapboz bitince (hızlı tekrar bittikten sonra) adet balon tahtadan yükselir (gecikme aralığı ms,
+    // yukselme ms'de yukseklik'e çıkar), omur ms kalır; el değince (yaricap parça boyu) yumuşakça patlar.
+    bitisBalon: { acik: true, adet: 5, aralik: 750, yukselme: [2600, 3800], yukseklik: 1.0, omur: 20000, salinim: 18, kayma: [10, 26], yaricap: 0.8, tekrarsizBekle: 3200 },
+  },
   ordek: { acik: true, ilk: [90000, 180000], ara: [240000, 420000], omur: [90000, 150000], boy: 0.95, dusSure: 700, sikSure: 380, sikAra: 300, gitSure: 700 },
   saka: {
     // Tuşlu şakalar (kapma, vurma, fiske, gıdıklama, beşlik, ters çevirme) şimdilik kapalı:

@@ -140,3 +140,36 @@ export class BalonGorunumu {
     ctx.restore();
   }
 }
+
+// Tek bir balon (başka yerlerde uçan balonlar için). p: { x, y, h } dünya; s: parça boyu; alfa saydamlık;
+// ton: renk tonu kaydırma (derece; modelin kendi rengi 0). golge true ise yalnız masadaki gölgesi çizilir.
+export function balonTekCiz(ctx, kam, s, p, alfa = 1, ton = 0, golgeMi = false) {
+  if (!balonHazir()) return;
+  const W = bilgi.kareGen;
+  const H = bilgi.kareYuk;
+  const h = Math.max(0, p.h);
+  if (golgeMi) {
+    const L = BL.boy * s * kam.k;
+    const k = L / W;
+    const x = p.x * kam.k + kam.ox;
+    const y = p.y * kam.k + kam.oy;
+    ctx.save();
+    ctx.globalAlpha = alfa * 0.2 * Math.max(0.25, 1 - h * 0.45);
+    const gw = W * k * (0.9 + 0.15 * h);
+    const gh = H * k * 0.45 * (0.9 + 0.15 * h);
+    ctx.drawImage(golge, 0, 0, W, H, x - gw / 2 + L * 0.08, y - gh / 2 + L * 0.1, gw, gh);
+    ctx.restore();
+    return;
+  }
+  const g = balonGorunen(p, s);
+  const r = 0.5 * BL.boy * s * (1 + BL.buyume * h);
+  const L = 2 * r * kam.k;
+  const k = L / W;
+  const x = g.x * kam.k + kam.ox;
+  const y = g.y * kam.k + kam.oy;
+  ctx.save();
+  ctx.globalAlpha = alfa;
+  if (ton) ctx.filter = `hue-rotate(${ton}deg)`;
+  ctx.drawImage(resim, bilgi.dur * W, 0, W, H, x - (W * k) / 2, y - (H * k) / 2, W * k, H * k);
+  ctx.restore();
+}

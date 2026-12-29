@@ -29,6 +29,7 @@ export function bosDurum() {
     muzlar: {}, // no -> { x, y, a, o }  masadaki muz kabukları
     muzKullanan: {}, // yer -> bu yapbozda koyduğu muz kabuğu sayısı
     top: null, // { x, y, a, no }  masadaki top (a: baktığı yön, radyan)
+    surpriz: null, // { ad, no }  süren sürpriz (bkz. cekirdek/surpriz.js)
     sarki: null, // ortak şarkı: { id, no, oynuyor, konum, an } (ortak-sarki.js)
     sira: 0,
   };
@@ -251,6 +252,7 @@ export function olayUygula(d, o) {
       d.muzlar = {};
       d.muzKullanan = {};
       d.top = null;
+      d.surpriz = null;
       d.gorselHata = null;
       break;
     }
@@ -323,6 +325,11 @@ export function olayUygula(d, o) {
         g.o = true;
         g.r = false;
       }
+      break;
+    case 'surpriz':
+      // sürprizler: başladı / bitti (ara olaylar görüntü içindir; masayı değiştirenler kendi alanlarını yazar)
+      if (o.h === 'bas') d.surpriz = { ad: o.ad, no: o.no };
+      else if (o.h === 'bit') d.surpriz = null;
       break;
     case 'top': {
       // top: gel/git; atis: üstüne bırakılan parça arkadaşa doğru uçtu (yeri hemen yazılır); el: görüntü

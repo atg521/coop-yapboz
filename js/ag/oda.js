@@ -171,7 +171,8 @@ export class HostOda extends OdaTemel {
   yayinla(o) {
     const m = { t: 'olay', olay: o };
     for (const kn of this.kanallar.values()) if (kn.hazir) kn.gonder(m);
-    this.oturum.olayAl(o);
+    // yenilemeden hemen sonra (oturum kurulmadan) çıkan olaylar: oturum kurulunca tam durumu alır
+    if (this.oturum) this.oturum.olayAl(o);
     this.kaydet(this.host.durum);
   }
 

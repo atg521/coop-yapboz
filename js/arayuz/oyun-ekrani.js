@@ -19,6 +19,7 @@ import { TekrarOynatici } from '../cekirdek/tekrar.js';
 import { BalonGorunumu } from '../cizim/balon.js';
 import { MuzGorunumu } from '../cizim/muz.js';
 import { TopGorunumu } from '../cizim/top.js';
+import { SurprizEkrani } from '../cizim/surpriz.js';
 import { balonSiniri } from '../cekirdek/balon.js';
 import { ses } from '../ses/ses.js';
 import { SarkiPaneli } from './ortak-sarki.js';
@@ -929,6 +930,7 @@ export class OyunEkrani {
       this.sinek = null;
       this.balon = null;
       this.top = null;
+      this.surpriz = null;
     }
     const ust = (oid, poz, sure) => this.pozUst.set(oid, { poz, bitis: simdi + sure });
     if (o.tip === 'asama' && o.asama === 'bitti') this.bittiAn = simdi;
@@ -1222,6 +1224,10 @@ export class OyunEkrani {
         if (o.neden === 'bulundu' && o.bulan === this.ben) this.ipucu(M.buldun, 2400);
         else if (o.o === this.ben) this.ipucu(o.neden === 'bulundu' ? M.bulundu : M.avucundanDustu, 2400);
         else this.ipucu(M.arkadasindanDustu, 2000);
+        break;
+      case 'surpriz':
+        if (!this.surpriz) this.surpriz = new SurprizEkrani();
+        this.surpriz.olay(o, simdi, this);
         break;
       case 'top':
         if (o.h === 'gel') {
@@ -1707,6 +1713,9 @@ export class OyunEkrani {
         this.sinek.ciz(c, kam, Math.max(16, sb * d.yapboz.s * kam.k), simdi, 'alt', this.sahne.elNokta ? (oid) => this.sahne.elNokta(oid, { eller }) : null, this.elBoyu);
       },
       // kelebek ele konmuşken ya da havadayken ellerin üstünde
+      surprizCiz: (c, katman, elNokta) => {
+        if (this.surpriz) this.surpriz.ciz(c, katman, { simdi, kam, d, elNokta, elBoyu: this.elBoyu, w: this.w, h: this.h });
+      },
       sinekUstCiz: (c, elNokta) => {
         if (!(this.sinek instanceof KelebekGorunumu) && !(this.sinek instanceof KarincaGorunumu)) return;
         const tr = AYARLAR.sinek.turler && AYARLAR.sinek.turler[this.sinekTur || AYARLAR.sinek.tur];

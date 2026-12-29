@@ -167,3 +167,28 @@ export class KelebekGorunumu extends SinekGorunumu {
     ciz(resim, 0, 0);
   }
 }
+
+// Tek bir kelebek karesi (başka yerlerde serbest uçan kelebekler için): (x, y) ekran px, yon baş yönü,
+// L kanat açıklığı (px), h yükseklik (0-1, gölge uzaklığı), t uçuş süresi (ms, kanat çırpma karesi)
+export function kelebekCiz(ctx, x, y, yon, L, h, t) {
+  if (!kelebekHazir()) return;
+  const W = bilgi.kareGen;
+  const H = bilgi.kareYuk;
+  const s = (L / W) * (1 + 0.12 * h);
+  const k = bilgi.ucus[Math.floor(((t % 330) / 330) * 10)];
+  const a = yon - Math.PI / 2;
+  const ciz = (kaynak, dx, dy) => {
+    ctx.save();
+    ctx.translate(x + dx, y + dy);
+    ctx.rotate(a);
+    ctx.scale(s, s);
+    ctx.drawImage(kaynak, k * W, 0, W, H, -W / 2, -H * bilgi.govdeY, W, H);
+    ctx.restore();
+  };
+  ctx.save();
+  ctx.globalAlpha = 0.22 * (1 - 0.45 * h);
+  const go = L * (0.06 + 0.5 * h);
+  ciz(golge, go * 0.8, go);
+  ctx.restore();
+  ciz(resim, 0, 0);
+}

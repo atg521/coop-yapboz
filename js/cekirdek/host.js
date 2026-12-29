@@ -4,6 +4,7 @@ import { olayUygula, birakmaSonucu, hepsiOturdu, yapbozKur, kopya, RENKLER, yuva
 import { AYARLAR } from '../ayarlar.js';
 import { TekrarKaydi, grupAnahtari } from './tekrar.js';
 import { balonAn, balonGorunen, balonSiniri } from './balon.js';
+import { surprizKur } from './surpriz.js';
 
 const E = AYARLAR.eller;
 const F = AYARLAR.firlatma;
@@ -20,6 +21,7 @@ const TK = AYARLAR.tekrar;
 const BL = AYARLAR.balon;
 const YP = AYARLAR.yapis;
 const MZ = AYARLAR.muz;
+const KG = AYARLAR.kendiliginden;
 const TP = AYARLAR.top;
 // masaya gelen canlının türüne göre değerler (kelebek ya da karasinek)
 const sinekTuru = (tur = SN.tur) => (SN.turler && SN.turler[tur]) || { yuru: 0.45, ucus: [260, 600], kacis: [300, 420], gel: 900, git: 900, vurma: SN.vurma, boy: SN.boy };
@@ -93,9 +95,22 @@ export class HostMantik {
     this.srnd = Math.random; // 3. paket (sinek, saklama): öteki rastgelelerin sırasını bozmasın
   }
 
+  // kendiliğinden gelenlerden (hayvan, ördek, balon, top...) şu an masada olanların sayısı
+  kendiSayisi() {
+    const d = this.durum;
+    return (d.sinek ? 1 : 0) + (d.ordek ? 1 : 0) + (d.balon || this.balon ? 1 : 0) + (d.top ? 1 : 0) + (d.surpriz ? 1 : 0);
+  }
+
+  // kendiliğinden yeni bir şey gelebilir mi: aynı anda en çok bir tane, biri gidince bir süre boşluk
+  kendiBos() {
+    return this.kendiSayisi() === 0 && this.saat() - (this.kendiSon ?? -Infinity) >= KG.bosluk;
+  }
+
   olay(o) {
     o.sira = this.durum.sira + 1;
+    const kendiOnce = this.kendiSayisi();
     olayUygula(this.durum, o);
+    if (this.kendiSayisi() < kendiOnce) this.kendiSon = this.saat();
     if (o.tip === 'tutuldu2') this.ikiElBaslangic.set(o.g, this.saat());
     if (o.tip === 'tutuldu' || o.tip === 'tutuldu2' || o.tip === 'elCekti' || (o.tip === 'cekismeSonu' && !o.iptal)) this.tutulduSira[o.g] = o.sira;
     this.yayinla(o);
@@ -107,6 +122,7 @@ export class HostMantik {
   // olaydan sonra host'un kendi defterleri: süreyi başlat/durdur, ağır kısım taşıma süresi
   olaySonrasi(o) {
     const d = this.durum;
+    this.surprizOlaySonrasi(o);
     if (o.tip === 'yapboz') {
       this.tekrarNo++;
       this.tekrarKaydi.sifirla();
@@ -242,6 +258,7 @@ export class HostMantik {
     if (d.balon) this.olay({ tip: 'balon', h: 'git', sure: 0 });
     if (d.asama === 'oyun') this.balonPlanla(aralikta(this.srnd, BL.ilk));
     if (d.top) this.olay({ tip: 'top', h: 'git', sure: 0 });
+    this.surprizYenileme();
     if (d.asama === 'oyun') this.topPlanla(aralikta(this.srnd, TP.ilk));
   }
 
@@ -1217,6 +1234,7 @@ export class HostMantik {
       this.topElKontrol(oid, son);
     }
     if (this.durum.asama === 'oyun') this.eleleKontrol(oid);
+    this.surprizEl(oid, { ts: zaman, x, y });
   }
 
   // Kayan (fırlatılmış) parçanın şimdiki yeri: sabit sürtünmeyle yavaşlar (görüntüdeki kaymayla aynı eğri)
@@ -1981,8 +1999,8 @@ export class HostMantik {
   ordekGetir(zorla = false) {
     const d = this.durum;
     if (d.ordek) return;
-    if (!zorla && !this.sinekUygun()) {
-      this.ordekPlanla(60000);
+    if (!zorla && (!this.sinekUygun() || !this.kendiBos())) {
+      this.ordekPlanla(this.sinekUygun() ? KG.bekle : 60000);
       return;
     }
     const p = this.ordekYeri();
@@ -2078,8 +2096,8 @@ export class HostMantik {
   topGetir(zorla = false) {
     const d = this.durum;
     if (d.top) return;
-    if (!zorla && (!this.sinekUygun() || !this.ikisiDeBasinda())) {
-      this.topPlanla(30000);
+    if (!zorla && (!this.sinekUygun() || !this.ikisiDeBasinda() || !this.kendiBos())) {
+      this.topPlanla(this.sinekUygun() ? KG.bekle : 30000);
       return;
     }
     const yb = d.yapboz;
@@ -2276,8 +2294,8 @@ export class HostMantik {
   balonGetir(zorla = false) {
     const d = this.durum;
     if (d.balon || this.balon) return;
-    if (!zorla && (!this.sinekUygun() || !this.ikisiDeBasinda())) {
-      this.balonPlanla(30000);
+    if (!zorla && (!this.sinekUygun() || !this.ikisiDeBasinda() || !this.kendiBos())) {
+      this.balonPlanla(this.sinekUygun() ? KG.bekle : 30000);
       return;
     }
     const yb = d.yapboz;
@@ -2448,8 +2466,8 @@ export class HostMantik {
     const d = this.durum;
     if (this.sinek) return;
     if (!tur) tur = SN.tur === 'karisik' && SN.cesit && SN.cesit.length ? SN.cesit[Math.floor(this.srnd() * SN.cesit.length)] : SN.tur;
-    if (!zorla && !this.sinekUygun()) {
-      this.sinekPlanla(60000);
+    if (!zorla && (!this.sinekUygun() || !this.kendiBos())) {
+      this.sinekPlanla(this.sinekUygun() ? KG.bekle : 60000);
       return;
     }
     const yb = d.yapboz;
@@ -2889,3 +2907,5 @@ export class HostMantik {
     return kopya(this.durum);
   }
 }
+
+surprizKur(HostMantik);

@@ -28,6 +28,7 @@ export function bosDurum() {
     yapisKullanan: {}, // yer -> bu yapbozda sürdüğü yapıştırıcı sayısı
     muzlar: {}, // no -> { x, y, a, o }  masadaki muz kabukları
     muzKullanan: {}, // yer -> bu yapbozda koyduğu muz kabuğu sayısı
+    top: null, // { x, y, a, no }  masadaki top (a: baktığı yön, radyan)
     sarki: null, // ortak şarkı: { id, no, oynuyor, konum, an } (ortak-sarki.js)
     sira: 0,
   };
@@ -249,6 +250,7 @@ export function olayUygula(d, o) {
       d.yapisKullanan = {};
       d.muzlar = {};
       d.muzKullanan = {};
+      d.top = null;
       d.gorselHata = null;
       break;
     }
@@ -322,6 +324,22 @@ export function olayUygula(d, o) {
         g.r = false;
       }
       break;
+    case 'top': {
+      // top: gel/git; atis: üstüne bırakılan parça arkadaşa doğru uçtu (yeri hemen yazılır); el: görüntü
+      if (o.h === 'gel') d.top = { x: o.x, y: o.y, a: o.a, no: o.no };
+      else if (o.h === 'git') d.top = null;
+      else if (o.h === 'atis') {
+        if (d.top) d.top = { ...d.top, a: o.a };
+        const g = d.gruplar[o.g];
+        if (g) {
+          g.t = null;
+          g.t2 = null;
+          g.x = o.x;
+          g.y = o.y;
+        }
+      } else if (o.h === 'el' && d.top) d.top = { ...d.top, a: o.a };
+      break;
+    }
     case 'muz': {
       // muz kabuğu: koy (masaya), kaydi (elinde parçayla üstünden geçen elin parçası kaçtı, kabuk gitti)
       if (!d.muzlar) d.muzlar = {};

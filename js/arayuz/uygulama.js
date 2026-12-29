@@ -230,7 +230,7 @@ class Oda {
   sesSecimKur() {
     const yer = $('de-sesler');
     yer.textContent = '';
-    const adlar = { carpma: 'Çarpma', kayma: 'Fırlatma', vak: 'Ördek', balonVur: 'Balon vuruş', balonPat: 'Balon patlama', oturma: 'Oturma', alkis: 'Beşlik', dokunma: 'Durdurma' };
+    const adlar = { carpma: 'Çarpma', kayma: 'Fırlatma', vak: 'Ördek', balonVur: 'Balon vuruş', balonPat: 'Balon patlama', topAtis: 'Top', oturma: 'Oturma', alkis: 'Beşlik', dokunma: 'Durdurma' };
     let var_ = false;
     for (const [tur, liste] of Object.entries(ses.liste)) {
       if (!liste.length) continue;
@@ -362,6 +362,10 @@ class Oda {
     $('de-kelebek').onclick = kelebek;
     $('de-karinca').onclick = karinca;
     $('de-ordek').onclick = () => this.oda.host && this.oda.host.ordekGetir(true);
+    $('de-top').onclick = () => {
+      if (!this.oda.host) return;
+      this.oda.host.topGetir(true);
+    };
     $('de-muz').onclick = () => {
       // ikinci el (deneme) senin elinin yanına bir muz kabuğu koyar
       const h = this.oda.host;

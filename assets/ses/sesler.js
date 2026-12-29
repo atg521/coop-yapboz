@@ -60,6 +60,11 @@ export default {
     { ad: 'Tek patlama', duzey: D * 0.8, dosyalar: ['wubitog-pop-1.mp3'] },
     SESSIZ,
   ],
+  // top ateşlenince: yumuşak, boğuk bir gümleme (sert patlama kaydı değil)
+  topAtis: [
+    { ad: 'Boğuk gümleme', duzey: K, dosyalar: [0, 1, 2, 3, 4].map((i) => `kenney-impactSoft_heavy_00${i}.mp3`) },
+    SESSIZ,
+  ],
   // beşlik (şu an kapalı)
   alkis: [{ ad: 'Deri', duzey: K, dosyalar: ['kenney-handleSmallLeather.mp3', 'kenney-dropLeather.mp3'] }],
   // boş el öbür ele yavaşça değince (dürtme), kayan parça elde durunca (fırlatmayı durdurma). İlki oyunda çalar:

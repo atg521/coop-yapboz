@@ -126,6 +126,12 @@ export class Oturum {
         delete this.birakilan[o.g];
         if (t && t.g === o.g && t.onayli) this.tutma = null;
         break;
+      case 'top':
+        if (o.h === 'atis') {
+          delete this.birakilan[o.g];
+          if (t && t.g === o.g) this.tutma = null;
+        }
+        break;
       case 'muz':
         // muz kabuğunda kayan elin parçası elinden kaçtı
         if (o.h === 'kaydi') {

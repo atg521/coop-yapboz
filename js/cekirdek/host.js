@@ -20,6 +20,7 @@ const TK = AYARLAR.tekrar;
 const BL = AYARLAR.balon;
 const YP = AYARLAR.yapis;
 const MZ = AYARLAR.muz;
+const TP = AYARLAR.top;
 // masaya gelen canlının türüne göre değerler (kelebek ya da karasinek)
 const sinekTuru = (tur = SN.tur) => (SN.turler && SN.turler[tur]) || { yuru: 0.45, ucus: [260, 600], kacis: [300, 420], gel: 900, git: 900, vurma: SN.vurma, boy: SN.boy };
 const aralikta = (rnd, [a, b]) => a + (b - a) * rnd();
@@ -86,6 +87,8 @@ export class HostMantik {
     this.tekrarNo = 0;
     this.balon = null; // { b, an, no, gelis, vur: Map oid -> son vuruş }
     this.balonNo = 0;
+    this.top = null; // { no, x, y, a, son: son atış, el: Map oid -> { bas, son } }
+    this.topNo = 0;
     this.rnd = Math.random;
     this.srnd = Math.random; // 3. paket (sinek, saklama): öteki rastgelelerin sırasını bozmasın
   }
@@ -109,6 +112,8 @@ export class HostMantik {
       this.tekrarKaydi.sifirla();
       this.balon = null;
       this.balonNo++;
+      this.top = null;
+      this.topNo++;
     }
     if ((o.tip === 'yapboz' && o.asama === 'oyun') || (o.tip === 'asama' && o.asama === 'oyun' && d.sure && d.sure.basla === null && !d.sure.durdu && !d.sure.bitti)) {
       this.bastirma.clear();
@@ -117,6 +122,7 @@ export class HostMantik {
       this.sinekPlanla(aralikta(this.srnd, SN.ilk));
       this.ordekPlanla(aralikta(this.srnd, OR.ilk));
       this.balonPlanla(aralikta(this.srnd, BL.ilk));
+      this.topPlanla(aralikta(this.srnd, TP.ilk));
       this.tekrarPlanla();
       return;
     }
@@ -235,6 +241,8 @@ export class HostMantik {
     // balonun zamanlayıcısı da gitti: masadan kalkar, sonra yine gelir
     if (d.balon) this.olay({ tip: 'balon', h: 'git', sure: 0 });
     if (d.asama === 'oyun') this.balonPlanla(aralikta(this.srnd, BL.ilk));
+    if (d.top) this.olay({ tip: 'top', h: 'git', sure: 0 });
+    if (d.asama === 'oyun') this.topPlanla(aralikta(this.srnd, TP.ilk));
   }
 
   // --- hızlı tekrar: oyun sürerken her TK.ara ms'de bir masanın ve ellerin hâli kayda (değişen kısmı) ---
@@ -724,6 +732,8 @@ export class HostMantik {
     const boy = this.elBoyuAl(oid);
     // kaplumbağanın sırtına bırakılan tek parça: kaplumbağa onu arkadaşına götürür (fırlatılmadıysa)
     if (this.kargoAl(oid, gid, x, y, hiz ? Math.hypot(hiz.vx, hiz.vy) / boy : 0)) return;
+    // topun üstüne bırakılan tek parça: top onu arkadaşına ateşler
+    if (this.topaKoy(oid, gid, x, y)) return;
     let vEl = 0;
     let ux = 0;
     let uy = 0;
@@ -1204,6 +1214,7 @@ export class HostMantik {
       this.sallamaKontrol(oid, once, son);
       this.sinekElKontrol(oid, once, son);
       this.muzKontrol(oid, once, son);
+      this.topElKontrol(oid, son);
     }
     if (this.durum.asama === 'oyun') this.eleleKontrol(oid);
   }
@@ -1989,16 +2000,19 @@ export class HostMantik {
     const ortalar = [];
     for (const g of Object.values(d.gruplar)) if (!g.o && !g.s && g.t === null) for (const c of this.parcaOrtalari(g, g.x, g.y)) ortalar.push(c);
     let en = null;
-    for (let i = 0; i < 60; i++) {
+    let tahtaEn = null;
+    for (let i = 0; i < 240; i++) {
       const x = m.x + pay + this.srnd() * (m.w - 2 * pay);
       const y = m.y + pay + this.srnd() * (m.h - 2 * pay);
-      // yapboz tahtasının üstüne düşmez (parçaların gideceği yeri örtmesin)
+      // yapboz tahtasının üstüne düşmez (parçaların gideceği yeri örtmesin); tahtanın dışında hiç yer yoksa düşer
       const tahtada = x > -pay && y > -pay && x < yb.gen + pay && y < yb.yuk + pay;
-      if (tahtada && i < 50) continue;
       let l = Infinity;
       for (const c of ortalar) l = Math.min(l, Math.hypot(c.x - x, c.y - y));
-      if (!en || l > en.l) en = { x, y, l };
+      if (tahtada) {
+        if (!tahtaEn || l > tahtaEn.l) tahtaEn = { x, y, l };
+      } else if (!en || l > en.l) en = { x, y, l };
     }
+    if (!en) en = tahtaEn;
     if (!en) return { x: yuvarla(m.x + pay), y: yuvarla(m.y + pay) };
     return { x: yuvarla(en.x), y: yuvarla(en.y) };
   }
@@ -2048,6 +2062,119 @@ export class HostMantik {
       if (no !== this.yapisNo || !gg || gg.yp !== o.o) return;
       this.olay({ tip: 'yapis', h: 'kurtuldu', g: o.g, o: o.o, k: null });
     });
+  }
+
+  // --- top ---
+  topPlanla(ms) {
+    const no = ++this.topNo;
+    if (!TP || !TP.acik) return;
+    this.zamanla(ms, () => {
+      if (no !== this.topNo) return;
+      this.topGetir();
+    });
+  }
+
+  // masanın boş bir yerine bir top gelir, yapbozun ortasına bakar (zorla: deneme modunun düğmesi)
+  topGetir(zorla = false) {
+    const d = this.durum;
+    if (d.top) return;
+    if (!zorla && (!this.sinekUygun() || !this.ikisiDeBasinda())) {
+      this.topPlanla(30000);
+      return;
+    }
+    const yb = d.yapboz;
+    const p = this.ordekYeri();
+    const a = Math.round(Math.atan2(yb.yuk / 2 - p.y, yb.gen / 2 - p.x) * 100) / 100;
+    const no = (this.topSayac = (this.topSayac || 0) + 1);
+    this.top = { no, x: p.x, y: p.y, a, son: -Infinity, el: new Map() };
+    this.olay({ tip: 'top', h: 'gel', no, x: p.x, y: p.y, a, sure: TP.gelSure });
+    this.zamanla(TP.omur, () => this.topGit(no));
+  }
+
+  topGit(no) {
+    const d = this.durum;
+    if (!d.top || (no !== undefined && d.top.no !== no)) return;
+    this.top = null;
+    this.olay({ tip: 'top', h: 'git', sure: TP.gitSure });
+    this.topPlanla(aralikta(this.srnd, TP.ara));
+  }
+
+  // arkadaşının eli (yoksa null)
+  arkadasEli(oid) {
+    for (const [o2, pl] of Object.entries(this.durum.oyuncular)) {
+      if (o2 === oid || !pl.bagli) continue;
+      const e = this.elSon(o2);
+      if (e) return { o: o2, e };
+    }
+    return null;
+  }
+
+  // topun üstüne bırakılan tek parça: top arkadaşının eline döner ve parçayı ona ateşler
+  topaKoy(oid, gid, x, y) {
+    const tp = this.top;
+    const d = this.durum;
+    if (!tp || d.asama !== 'oyun' || this.saat() - tp.son < TP.atisAra) return false;
+    const g = d.gruplar[gid];
+    if (!g || g.p.length !== 1 || sahteGrupMu(d, g) || g.yp) return false;
+    const yb = d.yapboz;
+    const s = yb.s;
+    const [cx, cy] = grupOrtasi(yb, g);
+    const [rx, ry] = dondur(g.a || 0, cx, cy);
+    const el = this.elSon(oid);
+    const yakin = Math.hypot(x + rx - tp.x, y + ry - tp.y) < TP.yaricap * s || (el && Math.hypot(el.x - tp.x, el.y - tp.y) < TP.yaricap * s);
+    if (!yakin) return false;
+    const m = yb.masa;
+    const pay = 0.6 * s;
+    const alan = this.arkadasEli(oid);
+    let hx;
+    let hy;
+    if (alan) {
+      hx = Math.min(Math.max(alan.e.x, m.x + pay), m.x + m.w - pay);
+      hy = Math.min(Math.max(alan.e.y, m.y + pay), m.y + m.h - pay);
+    } else {
+      // arkadaşı yoksa baktığı yöne
+      hx = tp.x + Math.cos(tp.a) * 5 * s;
+      hy = tp.y + Math.sin(tp.a) * 5 * s;
+    }
+    const a = Math.atan2(hy - tp.y, hx - tp.x);
+    // namlunun ucu
+    const ux = tp.x + Math.cos(a) * 0.5 * TP.boy * s;
+    const uy = tp.y + Math.sin(a) * 0.5 * TP.boy * s;
+    const L = Math.hypot(hx - ux, hy - uy);
+    const dur = alan ? TP.eldenUzak * this.elBoyuAl(alan.o) : 0;
+    const k = L > dur ? (L - dur) / L : 0;
+    let tx = Math.min(Math.max(ux + (hx - ux) * k, m.x + pay), m.x + m.w - pay);
+    let ty = Math.min(Math.max(uy + (hy - uy) * k, m.y + pay), m.y + m.h - pay);
+    tp.son = this.saat();
+    tp.a = Math.round(a * 100) / 100;
+    // parçayı koyan el topun üstünde kalsa da hemen fırlamaz
+    tp.el.set(oid, { bas: null, son: tp.son });
+    this.tasima.delete(gid);
+    this.olay({ tip: 'top', h: 'atis', o: oid, k: alan ? alan.o : null, g: gid, a: tp.a, x0: yuvarla(ux - rx), y0: yuvarla(uy - ry), x: yuvarla(tx - rx), y: yuvarla(ty - ry), sure: TP.sure, don: this.srnd() < 0.5 ? -1 : 1 });
+    return true;
+  }
+
+  // boş el topun üstünde bekledi: top eli fırlatır
+  topElKontrol(oid, son) {
+    const tp = this.top;
+    if (!tp || this.durum.asama !== 'oyun') return;
+    const s = this.durum.yapboz.s;
+    const icinde = this.tuttugu(oid) === null && Math.hypot(son.x - tp.x, son.y - tp.y) < TP.yaricap * s;
+    const k = tp.el.get(oid) || { bas: null, son: -Infinity };
+    tp.el.set(oid, k);
+    if (!icinde) {
+      k.bas = null;
+      return;
+    }
+    const simdi = this.saat();
+    if (k.bas === null) k.bas = simdi;
+    if (simdi - k.bas < TP.elBekle || simdi - k.son < TP.elAra || simdi - tp.son < TP.atisAra / 2) return;
+    k.son = simdi;
+    k.bas = null;
+    tp.son = simdi;
+    // eli topun baktığı yönün tersine değil, ağzından dışarı savurur
+    const a = tp.a;
+    this.olay({ tip: 'top', h: 'el', o: oid, a, dx: Math.round(Math.cos(a) * 100) / 100, dy: Math.round(Math.sin(a) * 100) / 100 });
   }
 
   // --- muz kabuğu ---

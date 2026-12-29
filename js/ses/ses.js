@@ -6,7 +6,7 @@
 
 // SURUM: ses listesi ya da kayıtlar değişince artar; tarayıcı önbellekteki eski listeyi ve eski kayıtları
 // kullanmasın diye adreslerin sonuna eklenir
-export const SURUM = 8;
+export const SURUM = 9;
 import LISTE from '../../assets/ses/sesler.js?s=7';
 
 const ANAHTAR = 'cy:ses';

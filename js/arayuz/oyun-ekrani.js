@@ -18,6 +18,7 @@ import { OrdekGorunumu } from '../cizim/ordek.js';
 import { TekrarOynatici } from '../cekirdek/tekrar.js';
 import { BalonGorunumu } from '../cizim/balon.js';
 import { MuzGorunumu } from '../cizim/muz.js';
+import { TopGorunumu } from '../cizim/top.js';
 import { balonSiniri } from '../cekirdek/balon.js';
 import { ses } from '../ses/ses.js';
 import { SarkiPaneli } from './ortak-sarki.js';
@@ -923,6 +924,7 @@ export class OyunEkrani {
       this.yorgunlar.clear();
       this.sinek = null;
       this.balon = null;
+      this.top = null;
     }
     const ust = (oid, poz, sure) => this.pozUst.set(oid, { poz, bitis: simdi + sure });
     if (o.tip === 'asama' && o.asama === 'bitti') this.bittiAn = simdi;
@@ -1217,9 +1219,37 @@ export class OyunEkrani {
         else if (o.o === this.ben) this.ipucu(o.neden === 'bulundu' ? M.bulundu : M.avucundanDustu, 2400);
         else this.ipucu(M.arkadasindanDustu, 2000);
         break;
+      case 'top':
+        if (o.h === 'gel') {
+          this.top = new TopGorunumu();
+          this.birKez('top', M.topGeldi, 3600);
+        }
+        if (!this.top) break;
+        this.top.olay(o, simdi);
+        if (o.h === 'atis') {
+          ses.cal('topAtis', 0.8);
+          this.yorgunlukBitir([o.g]);
+          this.sahne.uste(o.g);
+          this.sahne.kaydir(o.g, o.sure, simdi);
+          this.sahne.zipla(o.g, o.sure * 0.9, simdi);
+          this.sahne.dondurerekAt(o.g, o.sure, o.don || 1, simdi);
+          if (o.o === this.ben) this.ipucu(M.topAttin, 2400);
+          else if (o.k === this.ben) this.ipucu(M.topSanaAtti, 2400);
+        }
+        if (o.h === 'el') {
+          // el topun ağzından dışarı savrulur (eli oynatan ekranda da, öbüründe de)
+          ses.cal('topAtis', 0.6);
+          const L = (this.elBoyu || 60) * AYARLAR.top.elItme;
+          this.sahne.darbe(o.o, o.dx * L, o.dy * L, 260);
+          this.sahne.elAnim(o.o).sarsinti = 1;
+          this.sahne.elDondur(o.o, (o.dx >= 0 ? 1 : -1) * 0.9, 320);
+          this.ipucu(o.o === this.ben ? M.topEliniAtti : M.topArkadasEliniAtti, 2600);
+        }
+        break;
       case 'muz':
         this.muz.olay(o, simdi);
-        if (o.h === 'koy') this.ipucu(o.o === this.ben ? M.muzKoydun : M.arkadasMuzKoydu, 3200);
+        // kabuk masada görünür ama konduğu arkadaşa söylenmez (şaka bozulmasın)
+        if (o.h === 'koy' && o.o === this.ben) this.ipucu(M.muzKoydun, 3200);
         if (o.h === 'kaydi') {
           this.yorgunlukBitir([o.g]);
           this.sahne.uste(o.g);
@@ -1626,7 +1656,15 @@ export class OyunEkrani {
         if (!this.kargoBas || this.kargoBas.g !== gid) this.kargoBas = { g: gid, an: simdi };
         return { x: sc.x - rx, y: sc.y - ry, t: simdi - this.kargoBas.an };
       },
-      muzCiz: (c) => this.muz.ciz(c, kam, d, simdi),
+      muzCiz: (c) => {
+        this.muz.ciz(c, kam, d, simdi);
+        if (!this.top) return;
+        if (this.top.bitti(simdi) && !d.top) {
+          this.top = null;
+          return;
+        }
+        this.top.ciz(c, kam, d.yapboz.s, simdi);
+      },
       balonAltCiz: (c) => {
         if (!this.balon) return;
         if (this.balon.bitti(simdi) && !d.balon) {

@@ -312,6 +312,11 @@ export const AYARLAR = {
   // elin gittiği yöne yol parça boyu kayar; kabuk gider. Boş el, iki elle ya da yapışık tutulan parça kaymaz.
   // boy: masadaki uzunluğu (parça boyu).
   muz: { acik: true, hak: 1, yaricap: 0.6, hizEsik: 1.2, yol: [1.6, 2.6], sure: 760, boy: 1.6 },
+  // top: ilk/ara ms'de bir, iki kişi bağlıyken masanın boş bir yerine bir top gelir, omur ms kalır. Üstüne
+  // (yaricap parça boyu) bırakılan tek parçayı arkadaşının eline doğru ateşler (elinin eldenUzak el boyu önüne,
+  // sure ms'de uçar); iki atış arası en az atisAra ms. Boş el topun üstünde elBekle ms durursa top eli
+  // fırlatır (elItme el boyu geri savrulur; aynı ele en az elAra ms'de bir). boy: uzunluğu (parça boyu).
+  top: { acik: true, ilk: [240000, 420000], ara: [420000, 660000], omur: 90000, boy: 2.2, yaricap: 0.9, atisAra: 1500, sure: 1100, eldenUzak: 1.5, elBekle: 700, elAra: 3000, elItme: 2.2, gelSure: 600, gitSure: 700 },
   // hızlı tekrar (js/cekirdek/tekrar.js): host her ara ms'de değişeni kaydeder (en çok enCokKare kare, yaklaşık
   // enCokBayt; dolunca kareler birleşir). Bitince bekle ms sonra tekrar sure ms'de oynar (az kareli kısa oyunda
   // kare başına kareBasina ms, en az enAzSure); başta basBekle, sonda sonBekle ms durur.

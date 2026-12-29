@@ -120,6 +120,11 @@ ARASTIRMA.md'de linkleriyle. Kod kopyalanmadı (Puzz GPL, diğerlerinin lisansı
 - `assets/canli/muz.png`, `muz.json`: Teh_Bucket, "Banana" (https://opengameart.org/content/banana-1) modelindeki `banana_peel` nesnesi (soyulmuş muzun kabuğu; içindeki muz basılmadı). Yalnız CC0 girişleri tutan zuujis-cc0/opengameart-3d-art-23 aynasından `banana-1/banana.blend` alındı (OpenGameArt'ta CC0). `araclar/muz-bas.py` ile Blender'da masaya neredeyse yukarıdan tek kare basıldı; biçim ve malzeme modelin kendisi.
 - Bakılıp alınmayan (29 Aralık): Kenney "Toy Car Kit" içindeki `item-banana` (CC0) çok köşeli, öbür modellerin yanında kaba duruyor.
 
+## Top
+- `assets/canli/top.png`, `top.json`: JamesWhite, "Ship Cannon" (https://opengameart.org/content/ship-cannon) modeli ve kendi dokusu `cannon_diffuse.png`. Yalnız CC0 girişleri tutan zuujis-cc0/opengameart-3d-art-27 aynasından `ship-cannon/002_ship_cannon_0/Mesh/cannon_mesh.blend` ve `Texture/cannon_diffuse.png` alındı (OpenGameArt'ta CC0). `araclar/top-bas.py` ile Blender'da masaya neredeyse yukarıdan tek kare basıldı; eski malzeme yerine modelin kendi dokusunu kullanan bir malzeme kuruldu, yüzeyler yumuşak gölgelendi.
+- `assets/ses/kenney-impactSoft_heavy_000.mp3`, `kenney-impactSoft_heavy_001.mp3`, `kenney-impactSoft_heavy_002.mp3`, `kenney-impactSoft_heavy_003.mp3`, `kenney-impactSoft_heavy_004.mp3`: Kenney, "Impact Sounds" (CC0), npm `game-sound-effects` 0.2.6 paketinden olduğu gibi. Topun sesi olarak boğuk, yumuşak bir gümleme; sert top patlaması kaydı bilerek alınmadı.
+- Bakılıp alınmayanlar (29 Aralık): Kenney "Pirate Kit" ve "Tower Defense Kit" topları (CC0) oyuncak gibi köşeli; "Low-poly cannon" (TMPxyz) top gibi durmuyor.
+
 ## Bakılıp konmayanlar (25 Aralık)
 - Kedi: Quaternius "Animal Pack Vol.2" kedisi (CC0; nrknithin/html-anime deposundaki kopyası) yukarıdan bakınca bacaksız gri bir çubuk gibi görünüyor, eğik bakınca da kaba köşeli. Drummyfish "Simple Cat" (CC0) dokusu bozuk. "Cat pilot" (gözlüklü, başlıklı), "Toon cat humanoid" (insan gibi ayakta) şaka gibi duruyor. Hiçbiri konmadı.
 - Arı: MarshReaper "Bee" (CC0) ve Quaternius arısı (CC0) çizgi film karakteri (yüz, kol, diş). Eşekarısı modelleri (MikeMoon, Gary Monsey; CC0) ya hareketsiz ya köşeli, üstelik masaya gelen eşekarısı korkutucu. miziziziz "Butterfly mesh" iki dörtgenlik, çok kaba. Konmadı.

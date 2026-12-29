@@ -55,6 +55,9 @@ export function tutarlilik(d) {
 }
 
 export function ozetlerAyni(o, mesaj = '') {
+  // yolda olay varken (host az önce bir şey yaptı) karşılaştırmak yarışı değil gecikmeyi ölçer: yetişmesini bekle
+  // (en çok 1 sn; yetişmezse karşılaştırma yine yapılır ve fark varsa düşer)
+  for (let i = 0; i < 20 && (o.host.durum.sira !== o.host.host.durum.sira || o.misafir.durum.sira !== o.host.host.durum.sira); i++) o.sim.ilerle(50);
   const a = durumOzeti(o.host.host.durum);
   const b = durumOzeti(o.host.durum);
   const c = durumOzeti(o.misafir.durum);

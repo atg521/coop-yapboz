@@ -47,8 +47,7 @@ export class MuzGorunumu {
     if (o.h === 'koy') this.gelis.set(o.no, simdi);
     else if (o.h === 'kaydi' && o.k) {
       // kabuk elin gidişi yönünde biraz kayar, solar
-      const l = Math.hypot(o.x - o.x0, o.y - o.y0) || 1;
-      this.gidenler.push({ ...o.k, bas: simdi, dx: (o.x - o.x0) / l, dy: (o.y - o.y0) / l });
+      this.gidenler.push({ ...o.k, bas: simdi, dx: o.dx || 0, dy: o.dy || 0 });
     }
   }
 

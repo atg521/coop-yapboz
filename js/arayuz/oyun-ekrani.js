@@ -648,7 +648,11 @@ export class OyunEkrani {
     // muz kabuğu koyma: basılan yere konur. Parça tutulmaz.
     if (this.muzModu) {
       this.muzModu = false;
-      if (oyunda && !this.oda.oturum.tutma) this.oda.oturum.istekGonder({ tur: 'muz', x: wx, y: wy });
+      if (oyunda && !this.oda.oturum.tutma) {
+        // el kabuğun konduğu yere gelir (telefonda parmak başka yerden kalkmış olabilir)
+        this.oda.oturum.elHareket(wx, wy);
+        this.oda.oturum.istekGonder({ tur: 'muz', x: wx, y: wy });
+      }
       this.yapisDugmesi(d);
       return;
     }
@@ -1250,7 +1254,15 @@ export class OyunEkrani {
         this.muz.olay(o, simdi);
         // kabuk masada görünür ama konduğu arkadaşa söylenmez (şaka bozulmasın)
         if (o.h === 'koy' && o.o === this.ben) this.ipucu(M.muzKoydun, 3200);
-        if (o.h === 'kaydi') {
+        if (o.h === 'kaydi' && o.el) {
+          // boş el kabukta kaydı: el kayma yönüne savrulup geri gelir
+          ses.cal('kayma', 0.6);
+          const L = (this.elBoyu || 60) * AYARLAR.muz.elItme;
+          this.sahne.darbe(o.o, o.dx * L, o.dy * L, 240);
+          this.sahne.elAnim(o.o).sarsinti = 1;
+          this.sahne.elDondur(o.o, (o.dx >= 0 ? 1 : -1) * 0.8, 300);
+          this.ipucu(o.o === this.ben ? M.muzElKaydi : M.arkadasMuzaBasti, 2600);
+        } else if (o.h === 'kaydi') {
           this.yorgunlukBitir([o.g]);
           this.sahne.uste(o.g);
           this.sahne.kaydir(o.g, o.sure, simdi);

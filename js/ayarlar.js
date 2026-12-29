@@ -311,7 +311,7 @@ export const AYARLAR = {
   // (yaricap parça boyu) üstünden en az hizEsik parça boyu/sn hızla geçerse el kayar: parça elinden kaçar,
   // elin gittiği yöne yol parça boyu kayar; kabuk gider. Boş el, iki elle ya da yapışık tutulan parça kaymaz.
   // boy: masadaki uzunluğu (parça boyu).
-  muz: { acik: true, hak: 1, yaricap: 0.6, hizEsik: 1.2, yol: [1.6, 2.6], sure: 760, boy: 1.6 },
+  muz: { acik: true, hak: 1, yaricap: 0.7, hizEsik: 0.45, bosHizEsik: 0.6, koyanPay: 1.1, koyanSure: 800, elItme: 1.6, yol: [1.6, 2.6], sure: 760, boy: 1.6 },
   // top: ilk/ara ms'de bir, iki kişi bağlıyken masanın boş bir yerine bir top gelir, omur ms kalır. Üstüne
   // (yaricap parça boyu) bırakılan tek parçayı arkadaşının eline doğru ateşler (elinin eldenUzak el boyu önüne,
   // sure ms'de uçar); iki atış arası en az atisAra ms. Boş el topun üstünde elBekle ms durursa top eli

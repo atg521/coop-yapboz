@@ -65,7 +65,7 @@ await sayfa.evaluate(() => {
   window.__olay = [];
   const ilk = h.olay.bind(h);
   h.olay = (ol) => {
-    if (ol.tip === 'muz') window.__olay.push({ h: ol.h, o: ol.o });
+    if (ol.tip === 'muz') window.__olay.push({ h: ol.h, o: ol.o, el: !!ol.el });
     return ilk(ol);
   };
 });
@@ -133,10 +133,36 @@ if (!D) {
 }
 await bekle(600);
 await sayfa.screenshot({ path: path.join(cikti, `muz-${on}3-kendi.png`) });
+// koyduğun yerde kıpırdarken kaymaz; uzaklaşıp boş elle hızla geri geçince elin kayar
+const kendiX = Math.round(p.sx);
+const kendiY = Math.round(p.sy + 2 * p.s);
+await elKoy(kendiX + 6, kendiY);
+await bekle(300);
+await elKoy(kendiX, kendiY + 4 * p.s);
+await bekle(300);
+sonuc.koyanKaydi = await sayfa.evaluate(() => window.__olay.filter((x) => x.h === 'kaydi').length);
+await elKoy(kendiX - 3 * p.s, kendiY);
+await bekle(200);
+if (D) {
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: Math.round(kendiX - 3 * p.s), y: kendiY, id: 1 }] });
+  for (let i = 1; i <= 8; i++) {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: Math.round(kendiX - 3 * p.s + (i * 6 * p.s) / 8), y: kendiY, id: 1 }] });
+    await bekle(25);
+  }
+} else {
+  for (let i = 1; i <= 8; i++) {
+    await sayfa.mouse.move(Math.round(kendiX - 3 * p.s + (i * 6 * p.s) / 8), kendiY);
+    await bekle(25);
+  }
+}
+await bekle(120);
+await sayfa.screenshot({ path: path.join(cikti, `muz-${on}4-el.png`) });
+if (D) await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+await bekle(500);
 sonuc.olaylar = await sayfa.evaluate(() => window.__olay);
 sonuc.dugme = await sayfa.evaluate(() => !document.getElementById('d-muz').hidden);
 console.log(JSON.stringify({ ...sonuc, hatalar }));
 await tarayici.close();
 sunucu.close();
-const iyi = sonuc.olaylar.filter((x) => x.h === 'koy').length === 2 && sonuc.olaylar.some((x) => x.h === 'kaydi') && sonuc.tutma === null && !sonuc.dugme && !hatalar.length;
+const iyi = sonuc.olaylar.filter((x) => x.h === 'koy').length === 2 && sonuc.olaylar.some((x) => x.h === 'kaydi' && !x.el) && sonuc.koyanKaydi === 1 && sonuc.olaylar.some((x) => x.h === 'kaydi' && x.el) && sonuc.tutma === null && !sonuc.dugme && !hatalar.length;
 if (!iyi) process.exit(1);

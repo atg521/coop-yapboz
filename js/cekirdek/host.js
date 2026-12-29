@@ -2192,6 +2192,8 @@ export class HostMantik {
     const p = 0.5 * d.yapboz.s;
     if (x < m.x + p || y < m.y + p || x > m.x + m.w - p || y > m.y + m.h - p) return;
     const no = (this.muzSayac = (this.muzSayac || 0) + 1);
+    if (!this.muzKoyanlar) this.muzKoyanlar = new Map();
+    this.muzKoyanlar.set(no, { o: oid, cikti: false, an: this.saat() });
     this.olay({ tip: 'muz', h: 'koy', no, o: oid, x: yuvarla(x), y: yuvarla(y), a: Math.round(this.srnd() * 628) / 100 });
   }
 
@@ -2201,18 +2203,29 @@ export class HostMantik {
     if (!d.muzlar || d.asama !== 'oyun') return;
     const ks = Object.entries(d.muzlar);
     if (!ks.length) return;
-    const gid = this.tuttugu(oid);
-    if (gid === null) return;
-    const g = d.gruplar[gid];
-    if (!g || g.t2 !== null || g.yp || g.t !== oid) return;
     const s = d.yapboz.s;
+    const gid = this.tuttugu(oid);
+    let g = null;
+    if (gid !== null) {
+      g = d.gruplar[gid];
+      // iki elle ya da yapışık tutulan parça kaymaz
+      if (!g || g.t2 !== null || g.yp || g.t !== oid) return;
+    }
+    if (!this.muzKoyanlar) this.muzKoyanlar = new Map();
     const dt = Math.max(1, son.ts - once.ts) / 1000;
     const vx = (son.x - once.x) / dt;
     const vy = (son.y - once.y) / dt;
     const v = Math.hypot(vx, vy);
-    if (v < MZ.hizEsik * s) return;
+    const yeterli = v >= (g ? MZ.hizEsik : MZ.bosHizEsik) * s;
     for (const [no, k] of ks) {
-      if (k.o === oid) continue; // koyan kendi kabuğuna basmaz
+      // koyan, kabuğu koyduğu yerde durduğu için hemen kaymaz: eli bir kez uzaklaşınca o da kayar
+      const ky = this.muzKoyanlar.get(Number(no));
+      if (ky && ky.o === oid && !ky.cikti) {
+        // kabuktan ayrıldığı bu adımda kaymaz, sonrakilerde kayar
+        if (Math.hypot(son.x - k.x, son.y - k.y) > MZ.koyanPay * s && this.saat() - ky.an > MZ.koyanSure) ky.cikti = true;
+        continue;
+      }
+      if (!yeterli) continue;
       // kabuğun elin yoluna uzaklığı
       const ux = son.x - once.x;
       const uy = son.y - once.y;
@@ -2220,13 +2233,21 @@ export class HostMantik {
       const t = Math.max(0, Math.min(1, ((k.x - once.x) * ux + (k.y - once.y) * uy) / l2));
       const l = Math.hypot(once.x + ux * t - k.x, once.y + uy * t - k.y);
       if (l > MZ.yaricap * s) continue;
+      this.muzKoyanlar.delete(Number(no));
+      const dx = Math.round((vx / v) * 100) / 100;
+      const dy = Math.round((vy / v) * 100) / 100;
+      if (!g) {
+        // boş el kısa bir an kayıp savrulur, kabuk gider
+        this.olay({ tip: 'muz', h: 'kaydi', no: Number(no), o: oid, el: true, dx, dy, k: { x: k.x, y: k.y, a: k.a } });
+        return;
+      }
       // parça elden kaçar: tutulduğu yerden, elin gidişi yönünde kayar
       const x0 = son.x - g.ox;
       const y0 = son.y - g.oy;
       const yol = aralikta(this.srnd, MZ.yol) * s;
       const hedef = this.kaymaSonu(g, x0, y0, vx / v, vy / v, yol);
       this.tasima.delete(gid);
-      this.olay({ tip: 'muz', h: 'kaydi', no: Number(no), o: oid, g: gid, x0: yuvarla(x0), y0: yuvarla(y0), x: hedef.x, y: hedef.y, sure: MZ.sure, don: this.srnd() < 0.5 ? -1 : 1, k: { x: k.x, y: k.y, a: k.a } });
+      this.olay({ tip: 'muz', h: 'kaydi', no: Number(no), o: oid, g: gid, dx, dy, x0: yuvarla(x0), y0: yuvarla(y0), x: hedef.x, y: hedef.y, sure: MZ.sure, don: this.srnd() < 0.5 ? -1 : 1, k: { x: k.x, y: k.y, a: k.a } });
       return;
     }
   }

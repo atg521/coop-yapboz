@@ -336,6 +336,12 @@ export const AYARLAR = {
     // topOrdek: hiç kullanılmayan top (yapbozda bir kez) giderken baktığı yöne uzak parça boyu ötesine bir lastik
     // ördek ateşler (sure ms uçar); ördek inerken öter ve masada her zamanki ördek olarak kalır.
     topOrdek: { acik: true, uzak: 3.5, sure: 1100 },
+    // kaplumbagaMuz: yürüyen kaplumbağanın yolu bir muz kabuğundan geçerse kabuğuna çekilip yol parça boyu
+    // döne döne kayar (sure ms), bekle ms kabuğunda durur, sonra çıkar. Sırtındaki parça onunla gider.
+    kaplumbagaMuz: { acik: true, yol: 3, sure: 1600, bekle: 1400 },
+    // ugurIpucu: uğur böceği elden inince uzak parça boyu içindeki bir parçaya, bekle ms sonra onun masadaki
+    // gerçek komşusuna yürür (yapbozda en çok enCok kez)
+    ugurIpucu: { acik: true, uzak: 5, bekle: 2400, enCok: 2 },
     bitisBalon: { acik: true, adet: 5, aralik: 750, yukselme: [2600, 3800], yukseklik: 1.0, omur: 20000, salinim: 18, kayma: [10, 26], yaricap: 0.8, tekrarsizBekle: 3200 },
   },
   ordek: { acik: true, ilk: [90000, 180000], ara: [240000, 420000], omur: [90000, 150000], boy: 0.95, dusSure: 700, sikSure: 380, sikAra: 300, gitSure: 700 },

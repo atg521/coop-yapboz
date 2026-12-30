@@ -6,6 +6,7 @@ import { AYARLAR } from '../ayarlar.js';
 import { bitisBalonYeri } from './surpriz-balon.js';
 import { balonGorunen } from './balon.js';
 import { yavrularSuresi } from './surpriz-yavru.js';
+import { dondur } from './durum.js';
 
 const SP = AYARLAR.surpriz;
 
@@ -43,6 +44,7 @@ export const SurprizYontemleri = {
       this.ordekSikSayisi = 0;
       this.yavruOldu = false;
       this.topOrdekOldu = false;
+      this.ugurIpucuSayisi = 0;
     }
     if (o.tip === 'ordek' && o.h === 'sik') this.yavruDenetle();
     if (o.tip === 'elele') this.kelebeklerBaslat(o);
@@ -192,6 +194,109 @@ export const SurprizYontemleri = {
       this.zamanla(aralikta(this.srnd, AYARLAR.ordek.omur), () => this.ordekGit(on));
       this.topGit(no);
     });
+  },
+
+  // --- kaplumbağa muz kabuğuna basar: kabuğuna çekilip döne döne kayar (sırtındaki parça da onunla) ---
+  // p: yürüyeceği yer. Yolu bir kabuğun üstünden geçiyorsa kabuğa kadar yürür, sonra kayar. Kaydıysa true.
+  kaplumbagaMuzYolu(sn, p) {
+    const d = this.durum;
+    const KM = SP.kaplumbagaMuz;
+    if (!KM || !KM.acik || sn.tur !== 'kaplumbaga' || !d.muzlar || d.asama !== 'oyun') return false;
+    const s = d.yapboz.s;
+    const ux = p.x - sn.x;
+    const uy = p.y - sn.y;
+    const l2 = ux * ux + uy * uy;
+    if (l2 < 1) return false;
+    for (const [no, k] of Object.entries(d.muzlar)) {
+      const t = Math.max(0, Math.min(1, ((k.x - sn.x) * ux + (k.y - sn.y) * uy) / l2));
+      if (Math.hypot(sn.x + ux * t - k.x, sn.y + uy * t - k.y) > AYARLAR.muz.yaricap * s) continue;
+      const T = AYARLAR.sinek.turler.kaplumbaga;
+      const hedef = { x: Math.round(sn.x + ux * t), y: Math.round(sn.y + uy * t) };
+      sn.muzHedef = { no: Number(no), dx: ux / Math.sqrt(l2), dy: uy / Math.sqrt(l2) };
+      this.sinekHareket('yuru', sn.x, sn.y, hedef.x, hedef.y, this.yurumeSuresi(sn, hedef, T.hiz), 0);
+      return true;
+    }
+    return false;
+  },
+
+  // yürüyen hayvanın sıradaki adımı sürprize aitse onu yapar (true)
+  surprizSinekAdim(sn) {
+    if (sn.muzHedef) {
+      const mh = sn.muzHedef;
+      sn.muzHedef = null;
+      const d = this.durum;
+      const k = d.muzlar && d.muzlar[mh.no];
+      if (!k) return false;
+      const KM = SP.kaplumbagaMuz;
+      const yb = d.yapboz;
+      const m = yb.masa;
+      const pay = 0.8 * yb.s;
+      const L = KM.yol * yb.s;
+      const x = Math.round(Math.min(Math.max(sn.x + mh.dx * L, m.x + pay), m.x + m.w - pay));
+      const y = Math.round(Math.min(Math.max(sn.y + mh.dy * L, m.y + pay), m.y + m.h - pay));
+      if (this.muzKoyanlar) this.muzKoyanlar.delete(mh.no);
+      this.olay({ tip: 'muz', h: 'kaydi', no: mh.no, kaplumbaga: true, dx: Math.round(mh.dx * 100) / 100, dy: Math.round(mh.dy * 100) / 100, k: { x: k.x, y: k.y, a: k.a } });
+      const T = AYARLAR.sinek.turler.kaplumbaga;
+      this.sinekHareket('kay', sn.x, sn.y, x, y, KM.sure, 0, false, { don: this.srnd() < 0.5 ? -1 : 1 });
+      // kaydıktan sonra bir süre kabuğunda durur, sonra çıkar ve yoluna devam eder
+      const adim = sn.adim;
+      this.zamanla(KM.sure + KM.bekle, () => {
+        if (this.sinek !== sn || sn.adim !== adim) return;
+        this.sinekHareket('cik', sn.x, sn.y, sn.x, sn.y, T.cikmaSure, 400 + this.srnd() * 600);
+      });
+      return true;
+    }
+    if (sn.ipucu) {
+      const b = sn.ipucu;
+      sn.ipucu = null;
+      const T = AYARLAR.sinek.turler[sn.tur];
+      this.sinekHareket('yuru', sn.x, sn.y, b.x, b.y, this.yurumeSuresi(sn, b, T.hiz), SP.ugurIpucu.bekle);
+      return true;
+    }
+    return false;
+  },
+
+  // --- uğur böceği elden inince bir parçaya, sonra o parçanın gerçek komşusuna yürür (yazısız ipucu) ---
+  ugurIpucu(sn) {
+    const U = SP.ugurIpucu;
+    const d = this.durum;
+    if (!U || !U.acik || sn.tur !== 'ugur' || d.asama !== 'oyun') return false;
+    if ((this.ugurIpucuSayisi || 0) >= U.enCok) return false;
+    const yb = d.yapboz;
+    const s = yb.s;
+    // gevşek, masada duran tek parçaların ortaları
+    const yer = new Map(); // pid -> { x, y, g }
+    for (const [k, g] of Object.entries(d.gruplar)) {
+      if (g.o || g.t !== null || g.s || g.k || g.yp) continue;
+      for (const pid of g.p) {
+        if (pid >= yb.adet) continue;
+        const hx = (pid % yb.sutun) * yb.pw + yb.pw / 2;
+        const hy = Math.floor(pid / yb.sutun) * yb.ph + yb.ph / 2;
+        const [rx, ry] = dondur(g.a || 0, hx, hy);
+        yer.set(pid, { x: g.x + rx, y: g.y + ry, g: Number(k) });
+      }
+    }
+    let en = null;
+    for (const [pid, a] of yer) {
+      const l = Math.hypot(a.x - sn.x, a.y - sn.y);
+      if (l > U.uzak * s || (en && l >= en.l)) continue;
+      const c = pid % yb.sutun;
+      const komsu = [c > 0 ? pid - 1 : -1, c < yb.sutun - 1 ? pid + 1 : -1, pid - yb.sutun, pid + yb.sutun];
+      for (const q of komsu) {
+        const b = yer.get(q);
+        if (!b || b.g === a.g || Math.hypot(b.x - a.x, b.y - a.y) < 1.5 * s) continue;
+        en = { l, a, b };
+        break;
+      }
+    }
+    if (!en) return false;
+    this.ugurIpucuSayisi = (this.ugurIpucuSayisi || 0) + 1;
+    const T = AYARLAR.sinek.turler.ugur;
+    const A = { x: Math.round(en.a.x), y: Math.round(en.a.y) };
+    sn.ipucu = { x: Math.round(en.b.x), y: Math.round(en.b.y) };
+    // elden kaçarak iner (her zamanki kaçış hızı), sonra komşuya ağır ağır
+    this.sinekHareket('kac', sn.x, sn.y, A.x, A.y, this.yurumeSuresi(sn, A, T.kacisHiz), U.bekle);
+    return true;
   },
 
   kelebeklerDagil() {

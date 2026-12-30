@@ -2670,6 +2670,7 @@ export class HostMantik {
     const p = this.sinekYeri(sn, 2.5, 4.5);
     const T = sinekTuru(sn.tur);
     if (T.yurur) {
+      if (this.ugurIpucu(sn)) return;
       // karınca elden iner, yürüyerek uzaklaşır
       const q = this.sinekYeri(sn, 1.5, 2.5, true);
       this.sinekHareket('kac', sn.x, sn.y, q.x, q.y, this.yurumeSuresi(sn, q, T.kacisHiz), 400 + this.srnd() * 900);
@@ -2693,7 +2694,7 @@ export class HostMantik {
     sn.hareket = { h, x0, y0, x, y, bas: simdi, sure };
     const adim = ++sn.adim;
     this.olay({ tip: 'sinek', h, x0: yuvarla(x0), y0: yuvarla(y0), x, y, sure: Math.round(sure), dur: Math.round(Math.min(dur, 60000)), ovus, tur: sn.tur, ...(ek || {}) });
-    if (h === 'kon' || h === 'saklan') return; // elde ya da kabuğunda: bitişi el belirler
+    if (h === 'kon' || h === 'saklan' || h === 'kay') return; // elde ya da kabuğunda: bitişi el (kayarken sürpriz) belirler
     this.zamanla(sure + dur, () => {
       if (this.sinek !== sn || sn.adim !== adim) return;
       this.sinekAdim();
@@ -2709,7 +2710,9 @@ export class HostMantik {
     }
     const T = sinekTuru(sn.tur);
     if (T.yurur) {
+      if (this.surprizSinekAdim(sn)) return;
       const p = this.sinekYeri(sn, T.adim[0], T.adim[1], true);
+      if (this.kaplumbagaMuzYolu(sn, p)) return;
       this.sinekHareket('yuru', sn.x, sn.y, p.x, p.y, this.yurumeSuresi(sn, p, T.hiz));
       return;
     }

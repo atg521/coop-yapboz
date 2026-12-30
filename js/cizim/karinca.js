@@ -182,9 +182,27 @@ export class KaplumbagaGorunumu extends KarincaGorunumu {
     super('kaplumbaga');
   }
 
+  // muz kabuğunda kayış: kabuğuna çekilmiş, yavaşlayarak kayar ve döner
+  durum(simdi) {
+    const a = this.ad;
+    if (a && a.h === 'kay') {
+      const t = Math.min(1, (simdi - this.bas) / Math.max(1, a.sure));
+      const e = 1 - (1 - t) * (1 - t);
+      if (this.kayYon === undefined || this.kayBas !== this.bas) {
+        this.kayBas = this.bas;
+        this.kayYon = this.yon;
+      }
+      const yon = this.kayYon + (a.don || 1) * e * Math.PI * 3;
+      if (t >= 1) this.yon = yon;
+      return { x: a.x0 + (a.x - a.x0) * e, y: a.y0 + (a.y - a.y0) * e, h: 0, yon, is: 'dur', t: simdi - this.bas };
+    }
+    return super.durum(simdi);
+  }
+
   kare(bilgi, L, simdi) {
     const a = this.ad;
     const c = bilgi.cekil;
+    if (a && c && c.length && a.h === 'kay') return c[c.length - 1];
     if (a && c && c.length && (a.h === 'saklan' || a.h === 'cik')) {
       const tr = AYARLAR.sinek.turler.kaplumbaga;
       const gecen = simdi - this.bas;

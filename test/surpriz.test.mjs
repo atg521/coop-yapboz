@@ -183,3 +183,68 @@ test('kullanılmayan top giderken bir lastik ördek ateşler (yapbozda bir kez);
   assert.equal(d.top, null);
   ozetlerAyni(o, 'top ördekten sonra');
 });
+
+test('kaplumbağa muz kabuğuna basınca kabuğuna çekilip kayar, sonra çıkar; kabuk gider', () => {
+  const o = kur(5156, 60);
+  o.sim.ilerle(1500);
+  const hm = o.host.host;
+  hm.srnd = rastgeleUret(13);
+  const d = hm.durum;
+  const kayit = olayKaydi(hm);
+  hm.sinekGetir(true, 'kaplumbaga');
+  o.sim.ilerle(6000);
+  const sn = hm.sinek;
+  assert.ok(sn, 'kaplumbağa gelmedi');
+  // kabuk tam önüne konur: bir sonraki yürüyüşünün yolu kabuktan geçsin diye host'un yer seçimine kabuğu verelim
+  const ilk = hm.sinekYeri.bind(hm);
+  const s = d.yapboz.s;
+  const k = { x: Math.round(sn.x + 1.2 * s), y: Math.round(sn.y) };
+  o.host.oturum.elHareket(k.x + 8 * s, k.y + 8 * s);
+  o.sim.ilerle(300);
+  hm.olay({ tip: 'muz', h: 'koy', no: 77, o: 'M', x: k.x, y: k.y, a: 0 });
+  hm.sinekYeri = (sn2, a, b, c) => (sn2.tur === 'kaplumbaga' && !sn2.muzHedef ? { x: k.x + 1.5 * s, y: k.y } : ilk(sn2, a, b, c));
+  o.sim.ilerle(30000);
+  const kay = kayit.find((x) => x.tip === 'sinek' && x.h === 'kay');
+  assert.ok(kay, 'kaymadı');
+  assert.ok(kayit.some((x) => x.tip === 'muz' && x.h === 'kaydi' && x.kaplumbaga), 'kabuk gitmedi');
+  assert.equal(d.muzlar[77], undefined);
+  assert.ok(kayit.findIndex((x) => x.tip === 'sinek' && x.h === 'cik') > kayit.indexOf(kay), 'kabuğundan çıkmadı');
+  ozetlerAyni(o, 'kaplumbağa kayınca');
+});
+
+test('uğur böceği elden inince bir parçaya, sonra onun gerçek komşusuna yürür', () => {
+  const o = kur(5157, 60);
+  o.sim.ilerle(1500);
+  const hm = o.host.host;
+  hm.srnd = rastgeleUret(14);
+  const d = hm.durum;
+  const yb = d.yapboz;
+  const kayit = olayKaydi(hm);
+  hm.sinekGetir(true, 'ugur');
+  o.sim.ilerle(3000);
+  const sn = hm.sinek;
+  assert.ok(sn);
+  hm.eldenKalk(sn, 'H');
+  o.sim.ilerle(100);
+  assert.ok(sn.ipucu, 'ipucu yolu yok');
+  const kac = kayit.filter((x) => x.tip === 'sinek' && x.h === 'kac').pop();
+  const b = { ...sn.ipucu };
+  // A ve B'nin altındaki parçalar komşu
+  const altta = (x, y) => {
+    for (const g of Object.values(d.gruplar)) for (const pid of g.p) {
+      const hx = (pid % yb.sutun) * yb.pw + yb.pw / 2;
+      const hy = Math.floor(pid / yb.sutun) * yb.ph + yb.ph / 2;
+      const a = (((g.a || 0) % 4) + 4) % 4;
+      const [rx, ry] = a === 0 ? [hx, hy] : a === 1 ? [-hy, hx] : a === 2 ? [-hx, -hy] : [hy, -hx];
+      if (Math.hypot(g.x + rx - x, g.y + ry - y) < 2) return pid;
+    }
+    return null;
+  };
+  const pa = altta(kac.x, kac.y);
+  const pb = altta(b.x, b.y);
+  assert.ok(pa !== null && pb !== null, 'parçaların ortasına gitmedi');
+  assert.ok(Math.abs(pa - pb) === 1 || Math.abs(pa - pb) === yb.sutun, `komşu değil: ${pa} ${pb}`);
+  o.sim.ilerle(20000);
+  const yuru = kayit.find((x) => x.tip === 'sinek' && x.h === 'yuru' && x.x === b.x && x.y === b.y);
+  assert.ok(yuru, 'komşuya yürümedi');
+});

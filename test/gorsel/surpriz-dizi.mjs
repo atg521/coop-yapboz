@@ -180,6 +180,41 @@ if (S === 'topOrdek') {
   sonuc.iyi = !!sonuc.ordek && sonuc.top === null;
 }
 
+if (S === 'kaplumbagaMuz') {
+  await sayfa.evaluate(() => window.__yapboz.oyun.oda.host.sinekGetir(true, 'kaplumbaga'));
+  await bekle(4000);
+  await sayfa.evaluate(() => {
+    const o = window.__yapboz.oyun;
+    const h = o.oda.host;
+    const sn = h.sinek;
+    const s = h.durum.yapboz.s;
+    const k = { x: Math.round(sn.x + 1.2 * s), y: Math.round(sn.y) };
+    h.olay({ tip: 'muz', h: 'koy', no: 99, o: 'deneme-el', x: k.x, y: k.y, a: 1 });
+    const ilk = h.sinekYeri.bind(h);
+    h.sinekYeri = (sn2, a, b, c) => (sn2.tur === 'kaplumbaga' && !sn2.muzHedef ? { x: k.x + 1.5 * s, y: k.y } : ilk(sn2, a, b, c));
+    window.__kaySay = () => window.__olay.filter((x) => x[0] === 'sinek').length;
+    if (o.gorus) {
+      o.gorus.cx = k.x + s;
+      o.gorus.cy = k.y;
+      o.gorus.zoom = 2;
+    }
+    const f = h.olay.bind(h);
+    h.olay = (ol) => {
+      if (ol.tip === 'sinek' && ol.h === 'kay') window.__kayAn = performance.now();
+      return f(ol);
+    };
+  });
+  for (let i = 0; i < 80; i++) {
+    await bekle(250);
+    if (await sayfa.evaluate(() => !!window.__kayAn)) break;
+  }
+  await bekle(700);
+  await resim('1-kayiyor');
+  sonuc.kaydi = await sayfa.evaluate(() => !!window.__kayAn);
+  sonuc.muz = await sayfa.evaluate(() => Object.keys(window.__yapboz.oyun.oda.durum.muzlar || {}).length);
+  sonuc.iyi = sonuc.kaydi && sonuc.muz === 0;
+}
+
 sonuc.olaylar = await sayfa.evaluate(() => window.__olay);
 console.log(JSON.stringify({ ...sonuc, hatalar }));
 await kapat();

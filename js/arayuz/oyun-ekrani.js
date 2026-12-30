@@ -1261,7 +1261,8 @@ export class OyunEkrani {
         this.muz.olay(o, simdi);
         // kabuk masada görünür ama konduğu arkadaşa söylenmez (şaka bozulmasın)
         if (o.h === 'koy' && o.o === this.ben) this.ipucu(M.muzKoydun, 3200);
-        if (o.h === 'kaydi' && o.el) {
+        if (o.h === 'kaydi' && o.kaplumbaga) ses.cal('kayma', 0.5);
+        else if (o.h === 'kaydi' && o.el) {
           // boş el kabukta kaydı: el kayma yönüne savrulup geri gelir
           ses.cal('kayma', 0.6);
           const L = (this.elBoyu || 60) * AYARLAR.muz.elItme;
